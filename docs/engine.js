@@ -4,10 +4,22 @@
   'use strict';
 
   const FORMATS = {
-    americano: { title: 'Американо', pairs: false, dynamic: false, about: 'каждый сам за себя, напарники меняются каждый раунд' },
-    mexicano: { title: 'Мексиканка', pairs: false, dynamic: true, about: 'каждый сам за себя, после каждого раунда соперников сводят по таблице' },
-    roundrobin: { title: 'Круговой парами', pairs: true, dynamic: false, about: 'пары постоянные, каждая играет с каждой' },
-    king: { title: 'Король корта', pairs: true, dynamic: true, about: 'пары постоянные, победители поднимаются на корт выше, проигравшие спускаются' },
+    americano: {
+      title: 'Американо', pairs: false, dynamic: false, about: 'каждый сам за себя, напарники меняются каждый раунд',
+      rules: 'Каждый играет сам за себя. Всё расписание составляется сразу: в каждом раунде новый напарник и новые соперники. Счёт матча получают оба игрока пары: при 10:6 победители получают по 10 очков, проигравшие по 6. Если игроков больше, чем мест на кортах, отдыхают по очереди. Побеждает тот, у кого больше очков',
+    },
+    mexicano: {
+      title: 'Мексиканка', pairs: false, dynamic: true, about: 'каждый сам за себя, после каждого раунда соперников сводят по таблице',
+      rules: 'Каждый сам за себя, очки как в американо. Первый раунд случайный, следующий составляется после счёта: четвёрки берутся по местам в таблице, 1-е и 3-е место играют против 2-го и 4-го. Сильные встречаются с сильными, матчи выходят ровнее',
+    },
+    roundrobin: {
+      title: 'Круговой парами', pairs: true, dynamic: false, about: 'пары постоянные, каждая играет с каждой',
+      rules: 'Пары постоянные на весь турнир, каждая пара играет с каждой. Места по победам, ничья считается за половину победы, при равенстве смотрим разницу очков. Если игроков нечётное число, трое играют одной командой и выходят по очереди',
+    },
+    king: {
+      title: 'Король корта', pairs: true, dynamic: true, about: 'пары постоянные, победители поднимаются на корт выше, проигравшие спускаются',
+      rules: 'Пары постоянные. Следующий раунд составляется после счёта: победители поднимаются на корт выше, проигравшие спускаются. Победитель верхнего корта остаётся, проигравший на нижнем уходит в очередь, если она есть. На одном корте это «победитель остаётся». Ничьих не бывает, нужен победитель',
+    },
   };
 
   const plural = (n, one, few, many) => {
@@ -15,12 +27,43 @@
     return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many;
   };
 
+  // sum: счёт в сумме равен N. race: кто первым набрал N; в геймах бывает 7:5, поэтому больше N не ошибка
   const SCORING = {
-    total: { title: 'До N розыгрышей в сумме', text: (n) => `до ${n} розыгрышей в сумме` },
-    first: { title: 'До N очков', text: (n) => `до ${n} ${plural(n, 'очка', 'очков', 'очков')}` },
-    games: { title: 'Ровно N геймов', text: (n) => `ровно ${n} ${plural(n, 'гейм', 'гейма', 'геймов')}` },
-    bestof: { title: 'До N побед в геймах', text: (n) => `до ${n} ${plural(n, 'победы', 'побед', 'побед')} в геймах` },
+    total: { title: 'До N розыгрышей в сумме', kind: 'sum', text: (n) => `до ${n} розыгрышей в сумме` },
+    first: { title: 'До N очков', kind: 'race', text: (n) => `до ${n} ${plural(n, 'очка', 'очков', 'очков')}` },
+    games: { title: 'Ровно N геймов', kind: 'sum', text: (n) => `ровно ${n} ${plural(n, 'гейм', 'гейма', 'геймов')}` },
+    bestof: { title: 'До N побед в геймах', kind: 'race', text: (n) => `до ${n} ${plural(n, 'победы', 'побед', 'побед')} в геймах` },
   };
+
+  const filled = (x) => x != null && x !== '';
+
+  // Что не так со счётом. error: матч не идёт в таблицу, пока не исправят. warn: только подсветка
+  function scoreIssue(scoring, sa, sb) {
+    if (!filled(sa) || !filled(sb)) return null;
+    const a = Number(sa), b = Number(sb), n = Number(scoring.target), s = SCORING[scoring.type];
+    if (s.kind === 'sum') {
+      if (a + b > n) return { level: 'error', text: `В сумме ${a + b}, а матч ${s.text(n)}. В таблицу не попадёт` };
+      if (a + b < n) return { level: 'warn', text: `В сумме ${a + b} из ${n}: матч доигран?` };
+    } else if (Math.max(a, b) < n) return { level: 'warn', text: `Никто не набрал ${n}: матч доигран?` };
+    else if (a === b) return { level: 'warn', text: 'Ничья? В таком матче обычно есть победитель' };
+    return null;
+  }
+
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+
+  // Отдых при N игроках на C кортах за R раундов. Отдых идёт по кругу, разница между игроками не больше одного раза,
+  // поэтому поровну выходит, только когда раундов кратно cycle
+  function restPlan(N, C, R) {
+    const k = Math.max(0, N - 4 * C), total = k * R, low = Math.floor(total / N);
+    const cycle = k ? N / gcd(N, k) : 1;
+    return { k, cycle, low, extra: total % N, fair: total % N === 0 };
+  }
+
+  // Раундов по умолчанию: целое число кругов отдыха и не меньше 10, а если круг длинный, то один круг
+  function defaultRounds(N, C) {
+    const { cycle } = restPlan(N, C, 1);
+    return cycle >= 7 ? cycle : cycle * Math.ceil(10 / cycle);
+  }
 
   // mulberry32: одинаковый seed даёт одинаковое расписание, это нужно тестам
   function rng(seed) {
@@ -252,7 +295,25 @@
   }
 
   function roundDone(r) {
-    return r.matches.every((m) => m.sa != null && m.sb != null && m.sa !== '' && m.sb !== '');
+    return r.matches.every((m) => filled(m.sa) && filled(m.sb));
+  }
+
+  // Кто сколько играет и отдыхает в уже составленных раундах. Игрок тройки, который пропускает матч, тоже отдыхает
+  function participation(t) {
+    const rows = {};
+    t.players.forEach((p) => (rows[p] = { id: p, played: 0, rested: 0 }));
+    for (const r of t.rounds) {
+      const busy = new Set(r.matches.flatMap((m) => m.a.concat(m.b)));
+      t.players.forEach((p) => (busy.has(p) ? rows[p].played++ : rows[p].rested++));
+    }
+    return t.players.map((p) => rows[p]);
+  }
+
+  // Напарники, которые встречаются больше одного раза: [игрок, игрок, сколько раз]
+  function partnerRepeats(t) {
+    const c = {};
+    for (const r of t.rounds) for (const m of r.matches) for (const s of [m.a, m.b]) c[key(s[0], s[1])] = (c[key(s[0], s[1])] || 0) + 1;
+    return Object.entries(c).filter(([, n]) => n > 1).map(([k, n]) => k.split('|').concat(n));
   }
 
   // Почему нельзя сделать следующий раунд, или пусто, если можно
@@ -292,7 +353,9 @@
     (pairs ? t.teams.map((_, i) => i) : t.players).forEach((id) => (rows[id] = { id, played: 0, wins: 0, draws: 0, losses: 0, pf: 0, pa: 0 }));
     for (const r of t.rounds) {
       for (const m of r.matches) {
-        if (m.sa == null || m.sb == null || m.sa === '' || m.sb === '') continue;
+        if (!filled(m.sa) || !filled(m.sb)) continue;
+        const bad = scoreIssue(t.scoring, m.sa, m.sb);
+        if (bad && bad.level === 'error') continue;
         const sa = Number(m.sa), sb = Number(m.sb);
         const sides = pairs ? [[[m.ta], sa, sb], [[m.tb], sb, sa]] : [[m.a, sa, sb], [m.b, sb, sa]];
         for (const [who, f, a] of sides) {
@@ -351,7 +414,7 @@
 
   function scheduleText(t, name, onlyLast) {
     const f = FORMATS[t.format];
-    const head = [`${f.title}: ${f.about}`, `Каждый матч ${SCORING[t.scoring.type].text(t.scoring.target)}`];
+    const head = [`${t.name ? t.name + '. ' : ''}${f.title}: ${f.about}`, `Каждый матч ${SCORING[t.scoring.type].text(t.scoring.target)}`];
     if (f.pairs) head.push('', 'Пары:', ...t.teams.map((team, i) => `${i + 1}. ${team.map(name).join(' + ')}`));
     const out = onlyLast ? [] : head;
     t.rounds.forEach((r, i) => {
@@ -378,7 +441,7 @@
     return out.join('\n');
   }
 
-  const Engine = { FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, fairStops, roundTime, scheduleText, resultsText };
+  const Engine = { FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, fairStops, roundTime, scheduleText, resultsText, scoreIssue, restPlan, defaultRounds, participation, partnerRepeats };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else root.Engine = Engine;
 })(this);

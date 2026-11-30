@@ -5,7 +5,7 @@
   const E = window.Engine, C = window.Cards;
   const tg = window.Telegram && Telegram.WebApp && Telegram.WebApp.initData ? Telegram.WebApp : null;
   const API = new URLSearchParams(location.search).get('api') || '';
-  const S = { players: [], events: [], votes: [], tournaments: [], chat: '', tab: 'games', view: null, draft: null, swap: null };
+  const S = { players: [], events: [], votes: [], tournaments: [], chat: '', sheet: '', tab: 'games', view: null, draft: null, swap: null, editId: null };
   const $app = document.getElementById('app');
 
   /* ---------- связь с бэкендом ---------- */
@@ -170,143 +170,230 @@
 
   /* ---------- турниры ---------- */
 
-  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  const cnt = (n, one, few, many) => `${n} ${E.plural(n, one, few, many)}`;
 
   function newDraft() {
     const ev = S.events.filter((e) => e.date >= todayIso()).sort((a, b) => (a.date < b.date ? -1 : 1))[0] || S.events[0];
     return {
-      format: 'americano', courts: ev ? ev.courts : 2, scoring: { type: 'total', target: 16 }, double: false,
-      start: ev ? ev.time : '09:00', total: ev ? C.LENGTHS[ev.length] || 90 : 90, minutes: 12, roundsPlanned: null,
+      name: '', format: 'americano', courts: ev ? ev.courts : 2, scoring: { type: 'total', target: 16 }, double: false, roundsPlanned: null,
       players: ev ? going(ev) : [], date: ev ? ev.date : todayIso(), fromEvent: ev ? ev.id : '',
     };
   }
 
   function draftTour(d) {
-    const t = { format: d.format, courts: d.courts, players: d.players.slice(), rounds: [], scoring: d.scoring, double: d.double, start: d.start, minutes: d.minutes };
-    t.roundsPlanned = d.roundsPlanned || Math.max(1, Math.floor(d.total / d.minutes));
+    const t = { name: (d.name || '').trim(), format: d.format, courts: d.courts, players: d.players.slice(), rounds: [], scoring: d.scoring, double: d.double, date: d.date };
     if (E.FORMATS[d.format].pairs) t.teams = E.makeTeams(d.players);
+    if (d.format === 'americano') t.roundsPlanned = d.roundsPlanned || E.defaultRounds(t.players.length, E.courtsUsed(t));
     return t;
   }
 
+  // Как пройдёт турнир, до составления расписания: кто сколько сыграет и отдохнёт, когда можно честно закончить
+  function planHtml(t) {
+    const f = E.FORMATS[t.format], N = t.players.length;
+    if (N < 4) return '<div class="hint">Нужно хотя бы 4 игрока</div>';
+    const C = E.courtsUsed(t), lines = [];
+    let warn = '';
+    if (!f.pairs) {
+      const p = E.restPlan(N, C, t.roundsPlanned || 1);
+      lines.push(p.k ? `На ${cnt(C, 'корте', 'кортах', 'кортах')} ${4 * C} мест, а игроков ${N}: каждый раунд ${p.k === 1 ? 'отдыхает 1' : 'отдыхают ' + p.k}. Отдыхают по очереди` : `Игроков ровно на ${cnt(C, 'корт', 'корта', 'кортов')}: играют все, без отдыха`);
+      if (t.format === 'americano') {
+        const R = t.roundsPlanned, most = R - p.low;
+        if (p.fair) lines.push(`<b>${cnt(R, 'раунд', 'раунда', 'раундов')}: каждый сыграет ${cnt(most, 'раз', 'раза', 'раз')}${p.low ? ' и отдохнёт ' + cnt(p.low, 'раз', 'раза', 'раз') : ''}</b>`);
+        else {
+          const lo = Math.floor(R / p.cycle) * p.cycle, hi = lo + p.cycle;
+          warn = `${cnt(R, 'раунд', 'раунда', 'раундов')}: поровну не выйдет. ${cnt(N - p.extra, 'игрок сыграет', 'игрока сыграют', 'игроков сыграют')} ${cnt(most, 'раз', 'раза', 'раз')}, а ${cnt(p.extra, 'игрок', 'игрока', 'игроков')} на раз меньше. Поровну выходит при ${lo ? lo + ' или ' : ''}${hi} раундах
+            <div class="btns">${[lo, hi].filter(Boolean).map((n) => `<button class="btn ghost small" data-act="setRounds" data-id="${n}">Сделать ${n}</button>`).join('')}</div>`;
+        }
+        const stops = [];
+        for (let r = p.cycle; r <= R; r += p.cycle) stops.push(r);
+        if (p.k && stops.length) lines.push(`Честно закончить можно после раундов: ${stops.join(', ')}. Если время кончится раньше, остановитесь на ближайшем из них`);
+        if (most > N - 1) lines.push(`Разных напарников у каждого ${N - 1}, а игр до ${most}: часть напарников повторится, это неизбежно`);
+      } else if (p.k) lines.push(`Раунды составляются по одному после счёта. Поровну все сыграют после каждых ${cnt(p.cycle, 'раунда', 'раундов', 'раундов')}`);
+    } else {
+      const P = t.teams.length;
+      if (t.format === 'roundrobin') {
+        const games = (P * (P - 1)) / 2 * (t.double ? 2 : 1);
+        lines.push(`${cnt(P, 'пара', 'пары', 'пар')}, ${cnt(games, 'матч', 'матча', 'матчей')}, раундов около ${Math.ceil(games / Math.max(1, C))}. Каждая пара сыграет ${cnt((P - 1) * (t.double ? 2 : 1), 'матч', 'матча', 'матчей')}`);
+        if (P > 2 * C) lines.push(`На кортах помещается ${cnt(C, 'матч', 'матча', 'матчей')}, поэтому в каждом раунде кто-то из пар отдыхает`);
+      } else lines.push(`${cnt(P, 'пара', 'пары', 'пар')} на ${cnt(C, 'корт', 'корта', 'кортов')}. Раунды составляются по одному после счёта${P > 2 * C ? ', лишние пары ждут в очереди' : ''}`);
+      if (N % 2) lines.push('Нечётное число игроков: последние трое играют тройкой, в матч выходят двое, кто играл меньше');
+    }
+    if (C < t.courts) lines.push(`Игроков хватает только на ${cnt(C, 'корт', 'корта', 'кортов')}`);
+    return (warn ? `<div class="note warn">${warn}</div>` : '') + lines.map((l) => `<div class="plan-line">${l}</div>`).join('');
+  }
+
+  const rulesHtml = (current) => `<details class="rules"><summary>Чем отличаются форматы</summary>
+    ${Object.entries(E.FORMATS).map(([k, x]) => `<p${k === current ? ' class="cur"' : ''}><b>${x.title}.</b> ${esc(x.rules)}</p>`).join('')}</details>`;
+
   function newTourView() {
     const d = S.draft, f = E.FORMATS[d.format], t = draftTour(d), N = d.players.length;
-    const used = N >= 4 ? E.courtsUsed(t) : 0;
-    let plan = '';
-    if (N >= 4 && d.format === 'americano') {
-      const k = N - 4 * used, L = k ? N / gcd(N, k) : 1;
-      plan = `Раундов: ${t.roundsPlanned}. ` + (L === 1 ? 'Все играют каждый раунд, отдыхающих нет' : `Все сыграют поровну после каждых ${L} ${E.plural(L, 'раунда', 'раундов', 'раундов')}`);
-    } else if (N >= 4 && d.format === 'roundrobin') {
-      const P = t.teams.length, games = (P * (P - 1)) / 2 * (d.double ? 2 : 1);
-      plan = `${P} ${E.plural(P, 'пара', 'пары', 'пар')}, ${games} ${E.plural(games, 'матч', 'матча', 'матчей')}, раундов около ${Math.ceil(games / Math.max(1, used))}`;
-    } else if (N >= 4) plan = `Раунды составляются по одному после счёта. Ориентир по времени: ${t.roundsPlanned} ${E.plural(t.roundsPlanned, 'раунд', 'раунда', 'раундов')}`;
-    const courtsNote = N >= 4 && used < d.courts ? `<div class="hint">Игроков хватает на ${used} ${E.plural(used, 'корт', 'корта', 'кортов')}</div>` : '';
     const upcoming = S.events.slice().sort((a, b) => (a.date < b.date ? 1 : -1));
     return `
       <div class="card"><div class="row"><button class="btn ghost" data-act="tab" data-id="tours">‹ Турниры</button></div>
         <h2 style="margin-top:10px">Новый турнир</h2>
+        <label>Название, по желанию</label><input id="d-name" value="${esc(d.name)}" placeholder="${esc(f.title + ', ' + short(d.date))}">
         <label>Состав из игры</label><select id="d-event"><option value="">Выбрать вручную</option>
           ${upcoming.map((e) => `<option value="${esc(e.id)}"${e.id === d.fromEvent ? ' selected' : ''}>${esc(C.title(e))}, ${going(e).length} чел.</option>`).join('')}</select>
         <label>Формат</label><select id="d-format">${Object.entries(E.FORMATS).map(([k, x]) => `<option value="${k}"${k === d.format ? ' selected' : ''}>${x.title}</option>`).join('')}</select>
-        <div class="hint" style="margin-top:4px">${esc(f.about)}</div>
+        <div class="hint" style="margin-top:4px">${esc(f.about[0].toUpperCase() + f.about.slice(1))}</div>
+        ${rulesHtml(d.format)}
         <div class="grid2">
           <div><label>Кортов</label><select id="d-courts">${[1, 2, 3].map((c) => `<option${c === d.courts ? ' selected' : ''}>${c}</option>`).join('')}</select></div>
           <div><label>Счёт матча</label><select id="d-stype">${Object.entries(E.SCORING).map(([k, x]) => `<option value="${k}"${k === d.scoring.type ? ' selected' : ''}>${x.title}</option>`).join('')}</select></div>
           <div><label>N</label><input id="d-target" type="number" inputmode="numeric" min="1" value="${d.scoring.target}"></div>
-          <div><label>Начало</label><input id="d-start" type="time" value="${esc(d.start)}"></div>
-          <div><label>Всего минут</label><input id="d-total" type="number" inputmode="numeric" min="10" value="${d.total}"></div>
-          <div><label>Минут на раунд</label><input id="d-minutes" type="number" inputmode="numeric" min="3" value="${d.minutes}"></div>
+          ${d.format === 'americano' ? `<div><label>Раундов</label><input id="d-rounds" type="number" inputmode="numeric" min="1" value="${t.roundsPlanned}"></div>` : ''}
         </div>
-        ${d.format === 'americano' ? `<label>Раундов (пусто: по времени)</label><input id="d-rounds" type="number" inputmode="numeric" min="1" value="${d.roundsPlanned || ''}">` : ''}
         ${d.format === 'roundrobin' ? `<label class="row"><input type="checkbox" id="d-double"${d.double ? ' checked' : ''}> <span>Двойной круг: каждая пара с каждой дважды</span></label>` : ''}
-        ${courtsNote}<div class="hint" style="margin-top:8px">${esc(plan)}</div>
       </div>
-      <div class="card"><h3>Игроки: ${N}</h3>
-        ${S.players.map((p) => `<label class="item" style="margin:0;color:inherit"><input type="checkbox" data-pl="${esc(p.id)}"${d.players.includes(p.id) ? ' checked' : ''}>${avaHtml(p, 32)}<span class="grow">${esc(p.name)}</span></label>`).join('')}
+      <div class="card"><h3>Игроки: ${N} из ${S.players.length}</h3>
+        ${S.players.map((p) => `<div class="pickline">${S.editId === p.id
+          ? `<input data-rename="${esc(p.id)}" value="${esc(p.name)}" class="grow" enterkeyhint="done">`
+          : `<label class="pickrow"><input type="checkbox" data-pl="${esc(p.id)}"${d.players.includes(p.id) ? ' checked' : ''}>${avaHtml(p, 36)}<span class="grow">${esc(p.name)}</span></label>
+             <button class="icon" data-act="editName" data-id="${esc(p.id)}" aria-label="Переименовать">✎</button>`}</div>`).join('') || '<div class="hint">Игроков пока нет, добавь ниже</div>'}
+        <div class="row" style="margin-top:10px"><input id="d-new" class="grow" placeholder="Новые игроки через запятую"><button class="btn ghost" data-act="addPlayers" data-id="draft">Добавить</button></div>
       </div>
-      ${f.pairs && N >= 4 ? `<div class="card"><h3>Пары</h3><div class="hint">Нажми на двух игроков, чтобы поменять их местами${N % 2 ? '. Нечётное число: последние трое играют тройкой по очереди' : ''}</div>
+      ${f.pairs && N >= 4 ? `<div class="card"><h3>Пары</h3><div class="hint">Нажми на двух игроков, чтобы поменять их местами</div>
         ${t.teams.map((team, i) => `<div class="item"><div class="num">${i + 1}</div><div class="row wrap grow">${team.map((id) => `<span class="pick tap${S.swap === id ? ' sel' : ''}" data-act="swapPick" data-id="${esc(id)}">${esc(name(id))}</span>`).join('')}</div></div>`).join('')}
         <div class="btns"><button class="btn ghost" data-act="shufflePairs">Перемешать</button></div></div>` : ''}
-      <div class="card"><button class="btn" data-act="createTour"${N >= 4 ? '' : ' disabled'}>Составить расписание</button>
-        ${N < 4 ? '<div class="hint" style="margin-top:6px">Нужно хотя бы 4 игрока</div>' : ''}</div>`;
+      <div class="card"><h3>Как пройдёт турнир</h3>${planHtml(t)}
+        <div class="btns"><button class="btn wide" data-act="createTour"${N >= 4 ? '' : ' disabled'}>Составить расписание</button></div></div>`;
   }
 
   function readDraft() {
     const d = S.draft, v = (id) => document.getElementById(id);
     if (!v('d-format')) return d;
+    d.name = v('d-name').value;
     d.format = v('d-format').value;
     d.courts = Number(v('d-courts').value);
     d.scoring = { type: v('d-stype').value, target: Number(v('d-target').value) || 16 };
-    d.start = v('d-start').value;
-    d.total = Number(v('d-total').value) || 90;
-    d.minutes = Number(v('d-minutes').value) || 12;
-    d.roundsPlanned = v('d-rounds') ? Number(v('d-rounds').value) || null : null;
+    if (v('d-rounds')) d.roundsPlanned = Number(v('d-rounds').value) || null;
     d.double = v('d-double') ? v('d-double').checked : d.double;
     return d;
   }
 
-  const tourTitle = (t) => `${E.FORMATS[t.format].title}, ${short(t.date)}`;
+  const tourTitle = (t) => t.name || `${E.FORMATS[t.format].title}, ${short(t.date)}`;
+
+  const sheetBtn = () => (S.sheet ? '<button class="btn ghost" data-act="openSheet">Таблица с данными ↗</button>' : '');
 
   function toursView() {
     const list = S.tournaments.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id > a.id ? 1 : -1));
     return `
-      <div class="card"><div class="row"><h2 class="grow">Турниры</h2><button class="btn" data-act="newTour">+ Турнир</button></div></div>
+      <div class="card"><div class="row"><h2 class="grow">Турниры</h2><button class="btn" data-act="newTour">+ Турнир</button></div>
+        ${S.sheet ? `<div class="btns">${sheetBtn()}</div>` : ''}</div>
       <div class="card">${list.length ? list.map((t) => {
         const done = t.rounds.filter(E.roundDone).length;
         return `<div class="item tap" data-act="openTour" data-id="${esc(t.id)}"><div class="grow"><div>${esc(tourTitle(t))}</div>
-          <div class="hint">${t.players.length} игроков, сыграно раундов: ${done} из ${E.FORMATS[t.format].dynamic ? t.roundsPlanned || t.rounds.length : t.rounds.length}</div></div></div>`;
+          <div class="hint">${E.FORMATS[t.format].title}, ${t.players.length} игроков, сыграно раундов: ${done} из ${t.rounds.length}</div></div><div class="hint">›</div></div>`;
       }).join('') : '<div class="hint">Турниров пока нет</div>'}</div>`;
   }
 
-  function standingsHtml(t) {
-    const pairs = E.FORMATS[t.format].pairs, table = E.standings(t);
-    const who = (x) => (pairs ? t.teams[x.id].map(name).join(' + ') : name(x.id));
-    const head = pairs ? '<th class="r">Победы</th><th class="r">±</th>' : table.byAverage ? '<th class="r">Очки</th><th class="r">Раунды</th><th class="r">Среднее</th>' : '<th class="r">Очки</th><th class="r">±</th>';
-    const cells = (x) => (pairs ? `<td class="r">${x.wins + x.draws / 2}</td><td class="r">${x.diff > 0 ? '+' : ''}${x.diff}</td>`
-      : table.byAverage ? `<td class="r">${x.pf}</td><td class="r">${x.played}</td><td class="r">${x.avg.toFixed(1)}</td>` : `<td class="r">${x.pf}</td><td class="r">${x.diff > 0 ? '+' : ''}${x.diff}</td>`);
-    return `<table><tr><th>#</th><th>${pairs ? 'Пара' : 'Игрок'}</th>${head}</tr>
-      ${table.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(who(x))}</td>${cells(x)}</tr>`).join('')}</table>
-      ${table.byAverage ? '<div class="hint" style="margin-top:6px">Раундов сыграно не поровну, места по среднему за раунд</div>' : ''}`;
+  // Победа, ничья или поражение стороны матча. Ошибочный счёт не подсвечиваем
+  function sideClass(t, m, side) {
+    if (!E.roundDone({ matches: [m] })) return '';
+    const bad = E.scoreIssue(t.scoring, m.sa, m.sb);
+    if (bad && bad.level === 'error') return '';
+    const f = Number(side === 'a' ? m.sa : m.sb), a = Number(side === 'a' ? m.sb : m.sa);
+    return f > a ? 'won' : f === a ? 'draw' : 'lost';
   }
 
+  const wdl = (x) => `<span class="w">${x.wins}</span>-<span class="d">${x.draws}</span>-<span class="l">${x.losses}</span>`;
+
+  function standingsHtml(t) {
+    const pairs = E.FORMATS[t.format].pairs, table = E.standings(t);
+    const who = (x) => (pairs ? esc(t.teams[x.id].map(name).join(' + ')) : `<div class="who">${avaHtml(player(x.id), 22)}<span>${esc(name(x.id))}</span></div>`);
+    const sign = (n) => (n > 0 ? '+' : '') + n;
+    const head = pairs ? '<th class="r">Побед</th><th class="r">В-Н-П</th><th class="r">±</th>'
+      : table.byAverage ? '<th class="r">Сред.</th><th class="r">Очки</th><th class="r">В-Н-П</th>' : '<th class="r">Очки</th><th class="r">В-Н-П</th><th class="r">±</th>';
+    const cells = (x) => (pairs ? `<td class="r"><b>${x.wins + x.draws / 2}</b></td><td class="r">${wdl(x)}</td><td class="r">${sign(x.diff)}</td>`
+      : table.byAverage ? `<td class="r"><b>${x.avg.toFixed(1)}</b></td><td class="r">${x.pf}</td><td class="r">${wdl(x)}</td>`
+      : `<td class="r"><b>${x.pf}</b></td><td class="r">${wdl(x)}</td><td class="r">${sign(x.diff)}</td>`);
+    return `<table><tr><th>#</th><th>${pairs ? 'Пара' : 'Игрок'}</th>${head}</tr>
+      ${table.map((x, i) => `<tr><td>${i + 1}</td><td>${who(x)}</td>${cells(x)}</tr>`).join('')}</table>
+      <div class="hint" style="margin-top:6px">В-Н-П: победы, ничьи, поражения${table.byAverage ? '. Раундов сыграно не поровну, поэтому места по среднему за раунд' : ''}</div>`;
+  }
+
+  // Кто сколько играет и отдыхает в этом расписании и почему, плюс повторы напарников
+  function fairnessHtml(t) {
+    const f = E.FORMATS[t.format], part = E.participation(t);
+    const most = Math.max(...part.map((x) => x.played)), least = Math.min(...part.map((x) => x.played));
+    const even = most === least;
+    const stops = f.dynamic ? [] : E.fairStops(t);
+    const summary = f.dynamic ? `Пока сыграно раундов: ${t.rounds.length}. ${even ? 'Все сыграли поровну' : `От ${least} до ${most} игр, выравнивается по ходу`}`
+      : even ? `Все сыграют поровну: по ${cnt(most, 'игре', 'игры', 'игр')}` : `Не поровну: от ${least} до ${most} игр. Поровну после раундов: ${stops.join(', ') || 'нет'}`;
+    const reps = f.pairs ? [] : E.partnerRepeats(t);
+    return `<details class="fair${even || f.dynamic ? '' : ' uneven'}"><summary>${esc(summary)}</summary>
+      <table><tr><th>Игрок</th><th class="r">Игр</th><th class="r">Отдых</th></tr>
+        ${part.slice().sort((a, b) => b.played - a.played).map((x) => `<tr${x.played < most ? ' class="less"' : ''}><td>${esc(name(x.id))}</td><td class="r">${x.played}</td><td class="r">${x.rested}</td></tr>`).join('')}</table>
+      ${f.pairs ? '' : `<div class="hint" style="margin-top:6px">${reps.length ? 'Напарники повторяются: ' + reps.map(([a, b, n]) => `${esc(name(a))} + ${esc(name(b))} ${cnt(n, 'раз', 'раза', 'раз')}`).join(', ') : 'Напарники ни у кого не повторяются'}</div>`}</details>`;
+  }
+
+  function matchHtml(t, m, ri, mi) {
+    const bad = E.scoreIssue(t.scoring, m.sa, m.sb), val = (x) => (x == null ? '' : x);
+    const people = (ids) => ids.map((id) => `<div class="who">${avaHtml(player(id), 22)}<span>${esc(name(id))}</span></div>`).join('');
+    const inp = (side, v) => `<input inputmode="numeric" maxlength="2" data-score="${ri}:${mi}:${side}" value="${val(v)}"${bad && bad.level === 'error' ? ' class="bad"' : ''}>`;
+    const label = t.format === 'king' && t.rounds[ri].matches.length > 1 ? (m.court === 1 ? 'верхний корт' : `корт ${m.court}`) : `корт ${m.court}`;
+    return `<div class="court">${label}</div><div class="match">
+      <div class="side ${sideClass(t, m, 'a')}">${people(m.a)}</div>${inp('a', m.sa)}<div class="colon">:</div>${inp('b', m.sb)}
+      <div class="side b ${sideClass(t, m, 'b')}">${people(m.b)}</div></div>
+      <div class="msg ${bad ? bad.level : ''}" id="msg-${ri}-${mi}">${bad ? esc(bad.text) : ''}</div>`;
+  }
+
+  let lastSaved = '';
   function tourView(t) {
     const f = E.FORMATS[t.format], stops = f.dynamic ? [] : E.fairStops(t), block = f.dynamic ? E.nextBlocker(t) : '';
-    const val = (x) => (x == null ? '' : x);
     const rounds = t.rounds.map((r, ri) => {
       const time = E.roundTime(t, ri), last = ri === t.rounds.length - 1;
-      return `<div class="card"><h3>Раунд ${ri + 1}${time ? ', ' + time : ''}${stops.includes(ri + 1) && ri + 1 < t.rounds.length ? ' <span class="hint">после него можно честно закончить</span>' : ''}</h3>
-        ${r.matches.map((m, mi) => {
-          const wa = m.sa != null && m.sb != null && Number(m.sa) > Number(m.sb), wb = m.sa != null && m.sb != null && Number(m.sb) > Number(m.sa);
-          const label = t.format === 'king' && t.rounds[ri].matches.length > 1 ? (m.court === 1 ? 'верхний корт' : `корт ${m.court}`) : `корт ${m.court}`;
-          return `<div class="hint" style="font-size:12px;margin-top:4px">${label}</div><div class="match">
-            <div class="${wa ? 'won' : ''}">${m.a.map((id) => esc(name(id))).join('<br>')}</div>
-            <input inputmode="numeric" data-score="${ri}:${mi}:a" value="${val(m.sa)}"><div style="text-align:center">:</div>
-            <input inputmode="numeric" data-score="${ri}:${mi}:b" value="${val(m.sb)}">
-            <div class="b ${wb ? 'won' : ''}">${m.b.map((id) => esc(name(id))).join('<br>')}</div></div>`;
-        }).join('')}
-        ${r.rest.length ? `<div class="hint" style="margin-top:6px">Отдыхают: ${r.rest.map((id) => esc(name(id))).join(', ')}</div>` : ''}
+      return `<div class="card"><h3>Раунд ${ri + 1}${time ? ', ' + time : ''}</h3>
+        ${r.matches.map((m, mi) => matchHtml(t, m, ri, mi)).join('')}
+        ${r.rest.length ? `<div class="hint" style="margin-top:8px">Отдыхают: ${r.rest.map((id) => esc(name(id))).join(', ')}</div>` : ''}
         ${f.dynamic && last && t.format === 'king' && r.queue && r.queue.length ? `<div class="hint">Очередь: ${r.queue.map((i) => esc(t.teams[i].map(name).join(' + '))).join(', ')}</div>` : ''}
+        ${stops.includes(ri + 1) && !last ? '<div class="stop">После этого раунда все сыграли поровну, здесь можно честно закончить</div>' : ''}
       </div>`;
     }).join('');
     return `
       <div class="card"><div class="row"><button class="btn ghost" data-act="tab" data-id="tours">‹ Турниры</button><div class="grow"></div>
         <button class="btn danger" data-act="deleteTour">Удалить</button></div>
         <h2 style="margin-top:10px">${esc(tourTitle(t))}</h2>
-        <div class="hint">${esc(f.about[0].toUpperCase() + f.about.slice(1))}. Матч ${esc(E.SCORING[t.scoring.type].text(t.scoring.target))}</div>
+        <div class="hint">${t.name ? esc(f.title) + ', ' : ''}${esc(f.about)}. Матч ${esc(E.SCORING[t.scoring.type].text(t.scoring.target))}</div>
         ${f.pairs ? `<div style="margin-top:8px">${t.teams.map((team, i) => `${i + 1}. ${team.map((id) => esc(name(id))).join(' + ')}`).join('<br>')}</div>` : ''}
-        ${!f.dynamic && stops.length ? `<div class="hint" style="margin-top:8px">Все сыграли поровну после раундов: ${stops.join(', ')}</div>` : ''}
+        ${rulesHtml(t.format)}
+        ${fairnessHtml(t)}
+        <div id="saved" class="saved ok">${lastSaved ? 'Сохранено в ' + lastSaved : 'Всё сохранено в таблице'}</div>
         <div class="btns"><button class="btn ghost" data-act="sendSchedule"${S.chat ? '' : ' disabled'}>${f.dynamic ? 'Раунд в чат' : 'Расписание в чат'}</button>
-          <button class="btn ghost" data-act="sendResults"${S.chat ? '' : ' disabled'}>Итоги в чат</button></div>
+          <button class="btn ghost" data-act="sendResults"${S.chat ? '' : ' disabled'}>Итоги в чат</button>${sheetBtn()}</div>
       </div>
       ${rounds}
-      ${f.dynamic ? `<div class="card"><button class="btn" data-act="nextRound"${block ? ' disabled' : ''}>Следующий раунд</button>
+      ${f.dynamic ? `<div class="card"><button class="btn wide" data-act="nextRound"${block ? ' disabled' : ''}>Следующий раунд</button>
         ${block ? `<div class="hint" style="margin-top:6px">${esc(block)}</div>` : ''}</div>` : ''}
       <div class="card"><h3>Таблица</h3><div id="standings">${standingsHtml(t)}</div></div>`;
   }
 
+  function setSaved(cls, text) {
+    const el = document.getElementById('saved');
+    if (el) {
+      el.className = 'saved ' + cls;
+      el.textContent = text;
+    }
+  }
+
+  // Пока счёт не сохранён, Telegram переспросит перед закрытием страницы
+  const guardClose = (on) => tg && tg.isVersionAtLeast('6.2') && (on ? tg.enableClosingConfirmation() : tg.disableClosingConfirmation());
+
   let saveTimer;
   function saveTourSoon(t) {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => api('saveTournament', { tournament: t }).catch((e) => toast(e.message, true)), 700);
+    setSaved('wait', 'Сохраняю…');
+    guardClose(true);
+    saveTimer = setTimeout(() => api('saveTournament', { tournament: t })
+      .then(() => {
+        lastSaved = new Date().toTimeString().slice(0, 5);
+        setSaved('ok', 'Сохранено в ' + lastSaved);
+        guardClose(false);
+      })
+      .catch((e) => {
+        setSaved('err', 'Не сохранилось: ' + e.message + '. Счёт на экране остался, сохраню при следующем вводе');
+        toast('Счёт не сохранился, проверь связь', true);
+      }), 700);
   }
 
   /* ---------- игроки ---------- */
@@ -315,7 +402,7 @@
     return `
       <div class="card"><h2>Игроки</h2>
         <div class="hint">Голосующие появляются сами, с именем и фото из Telegram. Имя можно поменять, оно пойдёт в карточки</div>
-        <div class="row" style="margin-top:10px"><input id="p-new" class="grow" placeholder="Имя игрока без Telegram"><button class="btn ghost" data-act="addPlayer">Добавить</button></div></div>
+        <div class="row" style="margin-top:10px"><input id="p-new" class="grow" placeholder="Имена через запятую"><button class="btn ghost" data-act="addPlayers">Добавить</button></div></div>
       <div class="card">${S.players.map((p) => `<div class="item">${avaHtml(p, 44)}
         <div class="grow"><input data-rename="${esc(p.id)}" value="${esc(p.name)}">
           <div class="hint" style="margin-top:2px">${p.tg_id ? esc(p.tg_name) + (p.username ? ' @' + esc(p.username) : '') : 'без Telegram'}</div>
@@ -425,9 +512,18 @@
       render();
     },
     shufflePairs: () => { readDraft(); S.draft.players.sort(() => Math.random() - 0.5); render(); },
+    setRounds: (n) => { readDraft(); S.draft.roundsPlanned = Number(n); render(); },
+    editName: (id) => {
+      readDraft();
+      S.editId = id;
+      render();
+      const el = document.querySelector(`[data-rename="${id}"]`);
+      if (el) el.focus();
+    },
+    openSheet: () => (tg ? tg.openLink(S.sheet) : window.open(S.sheet, '_blank')),
     createTour: () => run(async () => {
-      const d = readDraft(), t = draftTour(d);
-      Object.assign(t, { id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: d.date });
+      const t = draftTour(readDraft());
+      t.id = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       E.generate(t);
       await api('saveTournament', { tournament: t });
       S.tournaments.push(t);
@@ -451,12 +547,17 @@
     }),
     sendSchedule: () => run(() => api('sendText', { text: E.scheduleText(S.view.t, name, E.FORMATS[S.view.t.format].dynamic) }), 'Отправлено'),
     sendResults: () => run(() => api('sendText', { text: E.resultsText(S.view.t, name, `Итоги: ${tourTitle(S.view.t).toLowerCase()}`) }), 'Отправлено'),
-    addPlayer: () => run(async () => {
-      const n = document.getElementById('p-new').value.trim();
-      if (!n) throw new Error('Впиши имя');
-      S.players.push((await api('addPlayer', { name: n })).player);
+    // Несколько имён за один запрос: каждый запрос к Google идёт пару секунд
+    addPlayers: (where) => run(async () => {
+      const draft = where === 'draft', el = document.getElementById(draft ? 'd-new' : 'p-new');
+      const names = el.value.split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
+      if (!names.length) throw new Error('Впиши имя');
+      if (draft) readDraft();
+      const { players } = await api('addPlayers', { names });
+      S.players.push(...players);
+      if (draft) S.draft.players.push(...players.map((p) => p.id));
       render();
-    }),
+    }, 'Добавлено'),
     tgPhoto: (id) => run(async () => {
       Object.assign(player(id), (await api('refreshAvatar', { id })).player);
       render();
@@ -485,8 +586,18 @@
     const el = e.target;
     if (el.dataset.rename) {
       const p = player(el.dataset.rename), n = el.value.trim();
-      if (!n || n === p.name) return;
-      run(async () => Object.assign(p, (await api('savePlayer', { player: { id: p.id, name: n } })).player), 'Имя сохранено');
+      // переименование прямо в списке турнира: после сохранения строка снова становится галочкой
+      const done = () => {
+        if (S.editId && S.view && S.view.type === 'newTour') {
+          S.editId = null;
+          render();
+        }
+      };
+      if (!n || n === p.name) return done();
+      run(async () => {
+        Object.assign(p, (await api('savePlayer', { player: { id: p.id, name: n } })).player);
+        done();
+      }, 'Имя сохранено');
     } else if (el.dataset.photo && el.files[0]) {
       run(async () => {
         const avatar = await shrinkPhoto(el.files[0]);
@@ -510,7 +621,7 @@
     } else if (el.id === 'd-event') {
       const ev = byId(S.events, el.value);
       readDraft();
-      Object.assign(S.draft, ev ? { players: going(ev), fromEvent: ev.id, courts: ev.courts, start: ev.time, total: C.LENGTHS[ev.length] || 90, date: ev.date } : { fromEvent: '' });
+      Object.assign(S.draft, ev ? { players: going(ev), fromEvent: ev.id, courts: ev.courts, date: ev.date } : { fromEvent: '' });
       render();
     } else if (el.id && el.id.startsWith('d-')) {
       readDraft();
@@ -529,8 +640,12 @@
     const v = el.value.trim() === '' ? null : Math.max(0, parseInt(el.value, 10) || 0);
     const m = t.rounds[ri].matches[mi], row = el.closest('.match');
     m[side === 'a' ? 'sa' : 'sb'] = v;
-    row.firstElementChild.classList.toggle('won', m.sa != null && m.sb != null && m.sa > m.sb);
-    row.lastElementChild.classList.toggle('won', m.sa != null && m.sb != null && m.sb > m.sa);
+    const bad = E.scoreIssue(t.scoring, m.sa, m.sb), msg = document.getElementById(`msg-${ri}-${mi}`);
+    row.firstElementChild.className = 'side ' + sideClass(t, m, 'a');
+    row.lastElementChild.className = 'side b ' + sideClass(t, m, 'b');
+    row.querySelectorAll('input').forEach((x) => x.classList.toggle('bad', !!bad && bad.level === 'error'));
+    msg.className = 'msg ' + (bad ? bad.level : '');
+    msg.textContent = bad ? bad.text : '';
     document.getElementById('standings').innerHTML = standingsHtml(t);
     decorate();
     saveTourSoon(t);

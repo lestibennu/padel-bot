@@ -15,7 +15,7 @@
 
   const ready = (async () => {
     await loadScript('../test/fakes.js');
-    const src = await (await fetch('../apps_script/Code.gs')).text();
+    const src = await (await fetch('../apps_script/Code.gs', { cache: 'no-store' })).text();
     fake = window.Fakes.create();
     gs = window.Fakes.load(src, fake.globals);
     Object.assign(fake.props, { BOT_TOKEN: 'test', ADMIN_ID: '1', CHAT_ID: '-100', CHAT_TITLE: 'Падел (тест)' });
