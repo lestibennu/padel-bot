@@ -338,6 +338,13 @@
     return t;
   }
 
+  // Перемешать заново: новый случайный порядок игроков (а значит и пары) и новое расписание, весь счёт сбрасывается
+  function reshuffle(t, seed) {
+    t.players = shuffle(t.players, rng(seed));
+    if (FORMATS[t.format].pairs) t.teams = makeTeams(t.players);
+    return generate(t, seed == null ? null : seed + 1);
+  }
+
   function nextRound(t, seed) {
     const err = nextBlocker(t);
     if (err) throw new Error(err);
@@ -441,7 +448,7 @@
     return out.join('\n');
   }
 
-  const Engine = { FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, fairStops, roundTime, scheduleText, resultsText, scoreIssue, restPlan, defaultRounds, participation, partnerRepeats };
+  const Engine = { FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, fairStops, roundTime, scheduleText, resultsText, scoreIssue, reshuffle, restPlan, defaultRounds, participation, partnerRepeats };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else root.Engine = Engine;
 })(this);

@@ -338,6 +338,15 @@
       <div class="msg ${bad ? bad.level : ''}" id="msg-${ri}-${mi}">${bad ? esc(bad.text) : ''}</div>`;
   }
 
+  // Подтверждение перемешивания: кнопку надо удерживать 2 секунды, чтобы случайно не стереть внесённый счёт
+  function reshuffleHtml(t) {
+    const scored = t.rounds.reduce((s, r) => s + r.matches.filter((m) => m.sa != null || m.sb != null).length, 0);
+    return `<div class="confirm"><div>Составить ${E.FORMATS[t.format].pairs ? 'пары и ' : ''}расписание заново, с новым случайным составом?
+        ${scored ? `<b>Счёт в ${cnt(scored, 'матче', 'матчах', 'матчах')} удалится.</b>` : 'Счёт ещё не вносили, ничего не потеряется.'}</div>
+      <div class="btns"><button class="btn hold" data-hold="reshuffle"><span>Удерживай 2 секунды</span></button>
+        <button class="btn ghost" data-act="cancelReshuffle">Отмена</button></div></div>`;
+  }
+
   let lastSaved = '';
   function tourView(t) {
     const f = E.FORMATS[t.format], stops = f.dynamic ? [] : E.fairStops(t), block = f.dynamic ? E.nextBlocker(t) : '';
@@ -345,7 +354,7 @@
       const time = E.roundTime(t, ri), last = ri === t.rounds.length - 1;
       return `<div class="card"><h3>Раунд ${ri + 1}${time ? ', ' + time : ''}</h3>
         ${r.matches.map((m, mi) => matchHtml(t, m, ri, mi)).join('')}
-        ${r.rest.length ? `<div class="hint" style="margin-top:8px">Отдыхают: ${r.rest.map((id) => esc(name(id))).join(', ')}</div>` : ''}
+        ${r.rest.length ? `<div class="rest"><span class="hint">Отдыхают:</span>${r.rest.map((id) => `<span class="who">${avaHtml(player(id), 22)}<span>${esc(name(id))}</span></span>`).join('')}</div>` : ''}
         ${f.dynamic && last && t.format === 'king' && r.queue && r.queue.length ? `<div class="hint">Очередь: ${r.queue.map((i) => esc(t.teams[i].map(name).join(' + '))).join(', ')}</div>` : ''}
         ${stops.includes(ri + 1) && !last ? '<div class="stop">После этого раунда все сыграли поровну, здесь можно честно закончить</div>' : ''}
       </div>`;
@@ -360,7 +369,9 @@
         ${fairnessHtml(t)}
         <div id="saved" class="saved ok">${lastSaved ? 'Сохранено в ' + lastSaved : 'Всё сохранено в таблице'}</div>
         <div class="btns"><button class="btn ghost" data-act="sendSchedule"${S.chat ? '' : ' disabled'}>${f.dynamic ? 'Раунд в чат' : 'Расписание в чат'}</button>
-          <button class="btn ghost" data-act="sendResults"${S.chat ? '' : ' disabled'}>Итоги в чат</button>${sheetBtn()}</div>
+          <button class="btn ghost" data-act="sendResults"${S.chat ? '' : ' disabled'}>Итоги в чат</button>${sheetBtn()}
+          ${S.reshuffle ? '' : '<button class="btn ghost" data-act="askReshuffle">Перемешать заново</button>'}</div>
+        ${S.reshuffle ? reshuffleHtml(t) : ''}
       </div>
       ${rounds}
       ${f.dynamic ? `<div class="card"><button class="btn wide" data-act="nextRound"${block ? ' disabled' : ''}>Следующий раунд</button>
@@ -454,7 +465,7 @@
   }
 
   const ACTIONS = {
-    tab: (id) => { S.tab = id; S.view = null; render(); },
+    tab: (id) => { S.tab = id; S.view = null; S.reshuffle = false; render(); },
     openGame: (id) => {
       S.view = { type: 'game', id, ev: byId(S.events, id) };
       render();
@@ -530,7 +541,9 @@
       S.view = { type: 'tour', t };
       render();
     }),
-    openTour: (id) => { S.view = { type: 'tour', t: byId(S.tournaments, id) }; render(); },
+    openTour: (id) => { S.reshuffle = false; S.view = { type: 'tour', t: byId(S.tournaments, id) }; render(); },
+    askReshuffle: () => { S.reshuffle = true; render(); },
+    cancelReshuffle: () => { S.reshuffle = false; render(); },
     deleteTour: async () => {
       if (!(await ask('Удалить турнир со всеми результатами?'))) return;
       run(async () => {
@@ -574,6 +587,35 @@
       render();
     }, edit ? 'Карточки в чате обновлены' : 'Карточки в чате');
   }
+
+  const HOLD = {
+    reshuffle: () => run(async () => {
+      const t = S.view.t;
+      E.reshuffle(t);
+      S.reshuffle = false;
+      await api('saveTournament', { tournament: t });
+      lastSaved = new Date().toTimeString().slice(0, 5);
+      render();
+    }, 'Расписание составлено заново'),
+  };
+
+  // Удержание: полоска заполняется 2 секунды, отпустил раньше или повёл пальцем, значит отмена
+  let holdTimer;
+  const stopHold = () => {
+    clearTimeout(holdTimer);
+    document.querySelectorAll('.holding').forEach((b) => b.classList.remove('holding'));
+  };
+  document.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('[data-hold]');
+    if (!b || b.disabled) return;
+    b.classList.add('holding');
+    holdTimer = setTimeout(() => {
+      stopHold();
+      HOLD[b.dataset.hold]();
+    }, 2000);
+  });
+  ['pointerup', 'pointercancel'].forEach((ev) => document.addEventListener(ev, stopHold));
+  document.addEventListener('contextmenu', (e) => e.target.closest('[data-hold]') && e.preventDefault());
 
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act],[data-tab]');
