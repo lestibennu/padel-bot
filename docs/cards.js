@@ -27,7 +27,11 @@
     return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
   }
 
+  // Цвета, которые можно выбрать для карточки: на всех белый текст читается. Пустой выбор: цвет по дню недели
+  const PALETTE = [['#6A45EE', 'Фиолетовый'], ['#0C73FE', 'Синий'], ['#2D6BF6', 'Васильковый'], ['#219ADA', 'Голубой'], ['#11946A', 'Зелёный'], ['#FD8F22', 'Рыжий']];
+
   function eventColor(e) {
+    if (e.color && PALETTE.some(([c]) => c === e.color)) return e.color;
     const d = parseDate(e.date), pair = DAY_COLORS[d.getDay()];
     return pair ? pair[isoWeek(d) % 2 === 0 ? 1 : 0] : COLORS[(isoWeek(d) + d.getDay()) % COLORS.length];
   }
@@ -286,7 +290,7 @@
       ? Promise.resolve()
       : new FontFace('Inter', `url(${url})`, { weight: '100 900' }).load().then((f) => document.fonts.add(f));
 
-  const Cards = { CLUB, LENGTHS, eventColor, capacity, slots, isRes, status, title, endTime, going, drawMain, drawList, fontReady, parseDate, DAYS, MONTHS };
+  const Cards = { CLUB, LENGTHS, PALETTE, eventColor, capacity, slots, isRes, status, title, endTime, going, drawMain, drawList, fontReady, parseDate, DAYS, MONTHS };
   if (typeof module !== 'undefined' && module.exports) module.exports = Cards;
   else root.Cards = Cards;
 })(this);

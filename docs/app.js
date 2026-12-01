@@ -144,6 +144,10 @@
           <button class="btn ghost" data-act="vote">Добавить</button></div>
       </div>
       <div class="card"><h3>Карточки</h3>
+        <label>Цвет</label><div class="swatches">
+          <button class="swatch auto${ev.color ? '' : ' on'}" data-act="pickColor" data-id="">Авто</button>
+          ${C.PALETTE.map(([c, title]) => `<button class="swatch${ev.color === c ? ' on' : ''}" style="background:${c}" data-act="pickColor" data-id="${c}" aria-label="${title}" title="${title}"></button>`).join('')}</div>
+        <div class="hint" style="margin-top:4px">${ev.color ? 'Цвет выбран вручную' : 'Авто: вторник фиолетовый или синий, пятница зелёная или рыжая, через неделю меняются'}. Сохраняется кнопкой «Сохранить» или при отправке</div>
         <div class="previews"><img id="pv1" alt=""><img id="pv2" alt=""></div>
         <label>Текст под карточками</label><textarea id="f-caption">${esc(ev.caption || ev.question || C.title(ev))}</textarea>
         <div class="btns"><button class="btn" data-act="sendCards"${S.chat ? '' : ' disabled'}>${ev.card_msgs && ev.card_msgs.length ? 'Отправить заново' : 'Отправить в чат'}</button>
@@ -781,6 +785,7 @@
     sendCards: () => sendCards(false),
     editCards: () => sendCards(true),
     newTour: () => { S.draft = newDraft(); S.view = { type: 'newTour' }; render(); },
+    pickColor: (c) => { S.view.ev = Object.assign(S.view.ev, readGame(S.view.ev), { color: c }); render(); },
     newPlay: () => { S.draft = Object.assign(newDraft(), { format: 'fixed' }); S.view = { type: 'newTour' }; render(); },
     swapPick: (id) => {
       readDraft();

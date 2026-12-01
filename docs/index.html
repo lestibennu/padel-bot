@@ -68,6 +68,10 @@
   .who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .side.b .who { flex-direction: row-reverse; }
   .who.tap { border-radius: 8px; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .swatch { width: 34px; height: 34px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line); }
+  .swatch.auto { width: auto; padding: 0 12px; border-radius: 20px; background: var(--bg2); color: var(--text); font-size: 14px; font-weight: 600; }
+  .swatch.on { outline: 3px solid var(--text); outline-offset: 2px; }
   .who.sel { outline: 2px solid var(--btn); outline-offset: 2px; }
   .side.won { color: var(--ok); font-weight: 700; }
   .side.draw { color: var(--warn); font-weight: 600; }
@@ -127,8 +131,8 @@
 <main id="app"><div class="card hint">Загружаю…</div></main>
 <div id="toast"></div>
 <!-- ?v= меняем при каждой выкладке: иначе телефон может взять старые скрипты из кэша -->
-<script src="engine.js?v=7"></script>
-<script src="cards.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="engine.js?v=8"></script>
+<script src="cards.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
