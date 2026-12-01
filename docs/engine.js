@@ -13,11 +13,15 @@
       rules: 'Каждый сам за себя, очки как в американо. Первый раунд случайный, следующий составляется после счёта: четвёрки берутся по местам в таблице, 1-е и 3-е место играют против 2-го и 4-го. Сильные встречаются с сильными, матчи выходят ровнее',
     },
     roundrobin: {
-      title: 'Круговой парами', pairs: true, dynamic: false, about: 'пары постоянные, каждая играет с каждой',
+      title: 'Круговой парами', pairs: true, teamTable: true, dynamic: false, about: 'пары постоянные, каждая играет с каждой',
       rules: 'Пары постоянные на весь турнир, каждая пара играет с каждой. Места по победам, ничья считается за половину победы, при равенстве смотрим разницу очков. Если игроков нечётное число, трое играют одной командой и выходят по очереди',
     },
+    fixed: {
+      title: 'Фиксированные пары', pairs: true, dynamic: false, about: 'пары и соперники не меняются, на каждом корте весь вечер одна и та же четвёрка',
+      rules: 'Пары и соперники постоянные, случайного ничего нет. Пары 1 и 2 играют на корте 1, пары 3 и 4 на корте 2 и так далее, каждый раунд те же матчи. Если пар больше, чем мест на кортах, лишние отдыхают по очереди с конца списка. Если игроков нечётное число, трое играют одной командой и выходят по очереди. По ходу игры можно поменять любых двоих в раунде, например, кто играет, а кто ждёт. Таблица по игрокам: замены не путают очки',
+    },
     king: {
-      title: 'Король корта', pairs: true, dynamic: true, about: 'пары постоянные, победители поднимаются на корт выше, проигравшие спускаются',
+      title: 'Король корта', pairs: true, teamTable: true, dynamic: true, about: 'пары постоянные, победители поднимаются на корт выше, проигравшие спускаются',
       rules: 'Пары постоянные. Следующий раунд составляется после счёта: победители поднимаются на корт выше, проигравшие спускаются. Победитель верхнего корта остаётся, проигравший на нижнем уходит в очередь, если она есть. На одном корте это «победитель остаётся». Ничьих не бывает, нужен победитель',
     },
   };
@@ -27,13 +31,44 @@
     return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many;
   };
 
-  // sum: счёт в сумме равен N. race: кто первым набрал N; в геймах бывает 7:5, поэтому больше N не ошибка
+  // sum: счёт в сумме равен N. race: кто первым набрал N; в сете бывает 7:5, поэтому больше N не ошибка.
+  // unit: в чём счёт. Розыгрыши и геймы в статистике не смешиваем
   const SCORING = {
-    total: { title: 'До N розыгрышей в сумме', kind: 'sum', text: (n) => `до ${n} розыгрышей в сумме` },
-    first: { title: 'До N очков', kind: 'race', text: (n) => `до ${n} ${plural(n, 'очка', 'очков', 'очков')}` },
-    games: { title: 'Ровно N геймов', kind: 'sum', text: (n) => `ровно ${n} ${plural(n, 'гейм', 'гейма', 'геймов')}` },
-    bestof: { title: 'До N побед в геймах', kind: 'race', text: (n) => `до ${n} ${plural(n, 'победы', 'побед', 'побед')} в геймах` },
+    total: {
+      title: 'Розыгрыши: N на матч', kind: 'sum', unit: 'points', target: 16, text: (n) => `${n} ${plural(n, 'розыгрыш', 'розыгрыша', 'розыгрышей')} на матч`,
+      rules: 'Играете ровно N розыгрышей. Каждый розыгрыш даёт 1 очко паре, которая его выиграла. Геймов нет, счёт сразу в очках: при N = 16 бывает 10:6, 9:7, ничья 8:8. Все матчи идут примерно одинаковое время, поэтому так обычно играют американо и мексиканку',
+    },
+    first: {
+      title: 'Розыгрыши: до N очков', kind: 'race', unit: 'points', target: 16, text: (n) => `до ${n} ${plural(n, 'очка', 'очков', 'очков')}`,
+      rules: 'Каждый розыгрыш даёт 1 очко, матч идёт, пока одна пара не наберёт N: 16:9, 16:15. Ничьих нет, но длина матча плавает: 16:2 короче, чем 16:15',
+    },
+    games: {
+      title: 'Геймы: N на матч', kind: 'sum', unit: 'games', target: 6, text: (n) => `${n} ${plural(n, 'гейм', 'гейма', 'геймов')} на матч`,
+      rules: 'Играете ровно N геймов, в счёт идут выигранные геймы: при N = 6 бывает 4:2, 5:1, ничья 3:3. Как устроен гейм и что делать при 40:40, ниже',
+    },
+    bestof: {
+      title: 'Геймы: сет до N', kind: 'race', unit: 'games', target: 6, text: (n) => `сет до ${n} ${plural(n, 'гейма', 'геймов', 'геймов')}`,
+      rules: 'Обычный сет: побеждает пара, которая первой выиграла N геймов с перевесом в 2. Сет до 6 по правилам FIP: при 5:5 играют до 7 (7:5), при 6:6 тай-брейк, сет заканчивается 7:6. Мини-сет до 4: при 4:4 тай-брейк. Ничьих нет',
+    },
   };
+
+  // Что делать при 40:40 в геймах. Выбирают при создании турнира, по умолчанию золотой мяч
+  const DEUCE = {
+    golden: { title: 'Золотой мяч', text: 'при 40:40 золотой мяч' },
+    star: { title: 'Star Point', text: 'при 40:40 Star Point' },
+    adv: { title: 'Больше-меньше', text: 'при 40:40 больше-меньше' },
+  };
+
+  // Как устроены гейм, сет и тай-брейк. Источник: FIP Rules of Padel, редакция 01.01.2026, Rule 1 и смена сторон
+  const GAME_RULES = [
+    ['Гейм', 'Очки в гейме: 15, 30, 40, гейм. Счёта 45 нет: после 40 следующее выигранное очко забирает гейм. При 40:40 говорят «ровно», дальше одно из трёх правил ниже, о нём договариваются до матча'],
+    ['Больше-меньше', 'Классика. После «ровно» выиграл очко, у тебя «больше», выиграл следующее, гейм твой. Проиграл, снова «ровно». Нужно два очка подряд, поэтому гейм может тянуться сколько угодно'],
+    ['Золотой мяч', 'При 40:40 разыгрывают одно решающее очко, кто его выиграл, тот взял гейм. Принимающая пара выбирает, кто из них принимает: справа или слева. Самый быстрый вариант'],
+    ['Star Point', 'Правило FIP с 2026 года, середина между двумя первыми. Сначала дважды играют «больше-меньше». Если и после второго «больше» снова «ровно», третье 40:40 решает одно очко, как золотой мяч. Сторону приёма тоже выбирает принимающая пара'],
+    ['Сет', 'До 6 геймов с перевесом в 2. При 5:5 играют ещё два гейма, до 7:5. При 6:6 тай-брейк. Стороной корта меняются после 1-го, 3-го и каждого следующего нечётного гейма'],
+    ['Тай-брейк', 'Счёт обычными числами: 1, 2, 3. Побеждает тот, кто первым набрал 7 с перевесом в 2: 7:5, 8:6, 10:8. Первым подаёт тот, чья очередь: одну подачу справа. Дальше подают по две подачи по очереди. Стороной меняются каждые 6 очков. Сет записывают 7:6'],
+    ['Короткие варианты', 'Правила FIP разрешают договориться заранее: мини-сет до 4 геймов (при 4:4 тай-брейк) или супер тай-брейк до 10 очков с перевесом в 2 вместо решающего сета'],
+  ];
 
   const filled = (x) => x != null && x !== '';
 
@@ -110,7 +145,7 @@
     if (t.players.length < 4) return 'Нужно хотя бы 4 игрока';
     if (new Set(t.players).size !== t.players.length) return 'Игрок указан дважды';
     if (!(t.courts >= 1)) return 'Нужен хотя бы 1 корт';
-    if (t.format === 'americano' && !(t.roundsPlanned >= 1)) return 'Укажи число раундов';
+    if ((t.format === 'americano' || t.format === 'fixed') && !(t.roundsPlanned >= 1)) return 'Укажи число раундов';
     return '';
   }
 
@@ -261,6 +296,41 @@
     return rounds;
   }
 
+  // Сколько пар отдыхает каждый раунд в «Фиксированных парах» и через сколько раундов отдых выравнивается
+  function fixedPlan(P, C) {
+    const M = Math.min(C, Math.floor(P / 2)), k = P - 2 * M;
+    return { M, k, cycle: k ? P / gcd(P, k) : 1 };
+  }
+
+  // Фиксированные пары: пары по порядку, 1 и 2 на корте 1, 3 и 4 на корте 2. Лишние пары отдыхают по очереди с конца списка,
+  // остальные играют в том же порядке. Случайности нет. В тройке выходит тот, кто играл меньше
+  function fixedRounds(t) {
+    const P = t.teams.length, { M, k } = fixedPlan(P, t.courts), played = {};
+    return Array.from({ length: t.roundsPlanned }, (_, r) => {
+      const rest = new Set(Array.from({ length: k }, (_, j) => (((P - 1 - r * k - j) % P) + P) % P));
+      const on = [...Array(P).keys()].filter((i) => !rest.has(i));
+      return withRest(t, Array.from({ length: M }, (_, i) => blank({
+        court: i + 1, ta: on[2 * i], tb: on[2 * i + 1], a: lineup(t.teams[on[2 * i]], played), b: lineup(t.teams[on[2 * i + 1]], played),
+      })));
+    });
+  }
+
+  // Поменять двух игроков местами в раунде ri: только в нём или в нём и во всех следующих.
+  // Счёт остаётся у матча: так же исправляют ошибку, кто на самом деле играл. «И дальше» в форматах с парами меняет и состав пар
+  function swapPlayers(t, ri, x, y, onward) {
+    const sw = (id) => (id === x ? y : id === y ? x : id);
+    t.rounds.forEach((r, i) => {
+      if (i < ri || (i > ri && !onward)) return;
+      r.matches.forEach((m) => {
+        m.a = m.a.map(sw);
+        m.b = m.b.map(sw);
+      });
+      r.rest = r.rest.map(sw);
+    });
+    if (onward && FORMATS[t.format].pairs) t.teams = t.teams.map((team) => team.map(sw));
+    return t;
+  }
+
   // Король корта: победитель верхнего корта остаётся, победители ниже поднимаются на корт выше, проигравшие спускаются.
   // Проигравший на нижнем корте уходит в конец очереди, если она есть. На 1 корте это «победитель остаётся»
   function kingNext(t, rand) {
@@ -334,6 +404,7 @@
     t.rounds = [];
     if (t.format === 'americano') t.rounds = americano(t, rand);
     else if (t.format === 'roundrobin') t.rounds = roundRobin(t);
+    else if (t.format === 'fixed') t.rounds = fixedRounds(t);
     else t.rounds.push(t.format === 'mexicano' ? mexicanoNext(t, rand) : kingNext(t, rand));
     return t;
   }
@@ -353,9 +424,9 @@
   }
 
   // Таблица. Личный зачёт: сумма очков, а если раундов сыграно поровну не у всех, то среднее за раунд.
-  // Пары: победы (ничья за половину), потом разница очков
+  // Круговой и король, таблица по парам: победы (ничья за половину), потом разница очков
   function standings(t) {
-    const pairs = FORMATS[t.format].pairs;
+    const pairs = !!FORMATS[t.format].teamTable;
     const rows = {};
     (pairs ? t.teams.map((_, i) => i) : t.players).forEach((id) => (rows[id] = { id, played: 0, wins: 0, draws: 0, losses: 0, pf: 0, pa: 0 }));
     for (const r of t.rounds) {
@@ -396,7 +467,7 @@
 
   // После каких раундов все сыграли поровну: в эти моменты можно честно закончить
   function fairStops(t) {
-    const pairs = FORMATS[t.format].pairs, cnt = {}, stops = [];
+    const pairs = !!FORMATS[t.format].teamTable, cnt = {}, stops = [];
     const units = pairs ? t.teams.map((_, i) => i) : t.players;
     t.rounds.forEach((r, i) => {
       for (const m of r.matches) {
@@ -421,9 +492,15 @@
 
   function scheduleText(t, name, onlyLast) {
     const f = FORMATS[t.format];
-    const head = [`${t.name ? t.name + '. ' : ''}${f.title}: ${f.about}`, `Каждый матч ${SCORING[t.scoring.type].text(t.scoring.target)}`];
+    const head = [`${t.name ? t.name + '. ' : ''}${f.title}: ${f.about}`, `Счёт матча: ${scoreText(t)}`];
     if (f.pairs) head.push('', 'Пары:', ...t.teams.map((team, i) => `${i + 1}. ${team.map(name).join(' + ')}`));
     const out = onlyLast ? [] : head;
+    // фиксированные пары: раунды одинаковые, расписывать каждый незачем
+    if (t.format === 'fixed') {
+      out.push('', `${t.rounds.length} ${plural(t.rounds.length, 'раунд', 'раунда', 'раундов')}, соперники не меняются:`);
+      t.rounds[0].matches.forEach((m) => out.push(`Корт ${m.court}: ${teamName(t, m.ta, name)} vs ${teamName(t, m.tb, name)}`));
+      return out.join('\n').trim();
+    }
     t.rounds.forEach((r, i) => {
       if (onlyLast && i !== t.rounds.length - 1) return;
       const time = roundTime(t, i);
@@ -434,21 +511,97 @@
     return out.join('\n').trim();
   }
 
-  function resultsText(t, name, title) {
-    const pairs = FORMATS[t.format].pairs, table = standings(t);
-    const out = [title || `Итоги: ${FORMATS[t.format].title.toLowerCase()}`, ''];
-    table.forEach((x, i) => {
-      const who = pairs ? teamName(t, x.id, name) : name(x.id);
-      const sign = x.diff > 0 ? '+' : '';
-      if (pairs) out.push(`${i + 1}. ${who}: ${x.wins} ${plural(x.wins, 'победа', 'победы', 'побед')}, ${sign}${x.diff}`);
-      else if (table.byAverage) out.push(`${i + 1}. ${who}: ${x.avg.toFixed(1).replace('.', ',')} за раунд (${x.pf} за ${x.played})`);
-      else out.push(`${i + 1}. ${who}: ${x.pf}`);
+  // Формат и счёт матча одной строкой: по ней сравнивают турниры между собой
+  const scoreText = (t) => {
+    const s = SCORING[t.scoring.type];
+    return s.text(t.scoring.target) + (s.unit === 'games' ? ', ' + DEUCE[t.scoring.deuce || 'golden'].text : '');
+  };
+  const rulesText = (t) => `${FORMATS[t.format].title}, ${scoreText(t)}`;
+
+  // Таблица текстом для чата: место, очки или победы, в скобках победы-ничьи-поражения
+  function tableLines(t, name) {
+    const pairs = !!FORMATS[t.format].teamTable, table = standings(t);
+    const out = table.map((x, i) => {
+      const who = pairs ? teamName(t, x.id, name) : name(x.id), wdl = `(${x.wins}-${x.draws}-${x.losses})`;
+      if (pairs) return `${i + 1}. ${who}: ${x.wins} ${plural(x.wins, 'победа', 'победы', 'побед')} ${wdl}`;
+      if (table.byAverage) return `${i + 1}. ${who}: ${x.avg.toFixed(1).replace('.', ',')} за раунд, ${x.pf} за ${x.played} ${wdl}`;
+      return `${i + 1}. ${who}: ${x.pf} ${wdl}`;
     });
-    if (table.byAverage) out.push('', 'Раундов сыграно не поровну, поэтому места по среднему за раунд');
+    out.push('', 'В скобках победы, ничьи, поражения');
+    if (table.byAverage) out.push('Раундов сыграно не поровну, поэтому места по среднему за раунд');
+    return out;
+  }
+
+  function resultsText(t, name, title) {
+    return [title || `Итоги: ${FORMATS[t.format].title.toLowerCase()}`, rulesText(t), '', ...tableLines(t, name)].join('\n');
+  }
+
+  // Итог одного раунда: счёт матчей и таблица после этого раунда
+  function roundText(t, ri, name, title) {
+    const r = t.rounds[ri], side = (ids) => ids.map(name).join(' + '), sc = (x) => (filled(x) ? x : '?');
+    const out = [`${title || FORMATS[t.format].title}. Раунд ${ri + 1}`, rulesText(t), ''];
+    r.matches.forEach((m) => out.push(`Корт ${m.court}: ${side(m.a)} ${sc(m.sa)}:${sc(m.sb)} ${side(m.b)}`));
+    if (r.rest.length) out.push(`Отдыхали: ${r.rest.map(name).join(', ')}`);
+    out.push('', `Таблица после ${ri + 1}-го раунда:`, ...tableLines(Object.assign({}, t, { rounds: t.rounds.slice(0, ri + 1) }), name));
     return out.join('\n');
   }
 
-  const Engine = { FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, fairStops, roundTime, scheduleText, resultsText, scoreIssue, reshuffle, restPlan, defaultRounds, participation, partnerRepeats };
+  /* ---------- статистика по всем турнирам ---------- */
+
+  // Меньше стольких матчей процент ещё случайный: такие строки в конце таблицы
+  const MIN_MATCHES = 3;
+
+  // Сыгранные матчи для статистики: только с верным счётом, в одних единицах (розыгрыши или геймы), нужного формата и дат
+  function statMatches(tours, f) {
+    const out = [];
+    for (const t of tours) {
+      if (SCORING[t.scoring.type].unit !== f.unit || (f.format && t.format !== f.format) || (f.from && t.date < f.from) || (f.to && t.date > f.to)) continue;
+      for (const r of t.rounds) {
+        for (const m of r.matches) {
+          if (!filled(m.sa) || !filled(m.sb)) continue;
+          const bad = scoreIssue(t.scoring, m.sa, m.sb);
+          if (!bad || bad.level !== 'error') out.push({ a: m.a, b: m.b, sa: Number(m.sa), sb: Number(m.sb) });
+        }
+      }
+    }
+    return out;
+  }
+
+  // rate: доля побед, ничья за половину. share: доля выигранных очков или геймов от всех сыгранных
+  function tally(fill) {
+    const rows = {};
+    fill((id, f, a) => {
+      const x = rows[id] || (rows[id] = { id, played: 0, wins: 0, draws: 0, losses: 0, pf: 0, pa: 0 });
+      x.played++;
+      x.pf += f;
+      x.pa += a;
+      if (f > a) x.wins++;
+      else if (f === a) x.draws++;
+      else x.losses++;
+    });
+    return Object.values(rows)
+      .map((x) => Object.assign(x, { rate: (x.wins + x.draws / 2) / x.played, share: x.pf + x.pa ? x.pf / (x.pf + x.pa) : 0, few: x.played < MIN_MATCHES }))
+      .sort((x, y) => x.few - y.few || y.rate - x.rate || y.share - x.share || y.played - x.played);
+  }
+
+  function playerStats(tours, f) {
+    const ms = statMatches(tours, f);
+    return tally((put) => ms.forEach((m) => {
+      m.a.forEach((id) => put(id, m.sa, m.sb));
+      m.b.forEach((id) => put(id, m.sb, m.sa));
+    }));
+  }
+
+  // С кем в паре игрок me выигрывает чаще и реже
+  function partnerStats(tours, f, me) {
+    const ms = statMatches(tours, f);
+    return tally((put) => ms.forEach((m) => {
+      const mine = m.a.includes(me) ? [m.a, m.sa, m.sb] : m.b.includes(me) ? [m.b, m.sb, m.sa] : null;
+      if (mine) mine[0].forEach((id) => id !== me && put(id, mine[1], mine[2]));
+    }));
+  }
+
+  const Engine = { FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, playerStats, partnerStats, scoreIssue, reshuffle, restPlan, defaultRounds, participation, partnerRepeats };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else root.Engine = Engine;
 })(this);

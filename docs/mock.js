@@ -1,8 +1,11 @@
 // Тестовый режим: страница без ?api= гоняет настоящий apps_script/Code.gs на подделках Google и Telegram.
-// Работает только локально из корня репозитория (python3 -m http.server), на GitHub Pages этих файлов нет
+// Работает только локально из корня репозитория (python3 -m http.server), на GitHub Pages этих файлов нет.
+// ?demo: сразу три турнира. ?as=51: смотреть глазами участника чата с Telegram id 51 (Борис), а не организатора
 (function () {
   'use strict';
   const PEOPLE = ['Анна', 'Борис', 'Вера', 'Глеб', 'Дина', 'Егор', 'Жанна', 'Зоя', 'Илья', 'Кира'];
+  const q = new URLSearchParams(location.search), ADMIN = { id: '1', admin: true };
+  const WHO = q.get('as') ? { id: q.get('as'), admin: false } : ADMIN;
   let gs, fake;
 
   const loadScript = (src) => new Promise((ok, fail) => {
@@ -20,7 +23,31 @@
     gs = window.Fakes.load(src, fake.globals);
     Object.assign(fake.props, { BOT_TOKEN: 'test', ADMIN_ID: '1', CHAT_ID: '-100', CHAT_TITLE: 'Падел (тест)' });
     gs.setup();
+    if (q.has('demo') || q.has('as')) demo();
   })();
+
+  // Турнир организатора, мексиканка Анны (tg 50) и круговой организатора, где право вносить счёт есть у Бориса (tg 51)
+  function demo() {
+    const E = window.Engine, H = (action, data, who) => gs.handle(Object.assign({ action }, data), who || ADMIN);
+    const day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+    const ev = H('saveEvent', { event: { date: day(0), time: '09:30', length: '1,5 часа', courts: 2, options: ['Иду', 'Не смогу'] } }).event;
+    fakeVotes(H('publishPoll', { eventId: ev.id }).event.poll_id);
+    gs.sync();
+    const ids = H('state').players.map((p) => p.id).slice(0, 8), rand = E.rng(3);
+    const score = (r, n) => r.matches.forEach((m) => { m.sa = Math.floor(rand() * (n + 1)); m.sb = n - m.sa; });
+    const make = (id, name, date, format, who, rounds, extra) => {
+      const t = Object.assign({ id, name, date, format, courts: 2, players: ids.slice(), rounds: [], scoring: { type: 'total', target: 16 }, double: false }, extra);
+      if (E.FORMATS[format].pairs) t.teams = E.makeTeams(t.players);
+      E.generate(t, 7);
+      t.rounds.slice(0, rounds).forEach((r) => score(r, t.scoring.target));
+      return H('saveTournament', { tournament: t }, who);
+    };
+    make('tA', 'Кубок ноября', day(14), 'americano', ADMIN, 7, { roundsPlanned: 7 });
+    make('tB', '', day(7), 'mexicano', { id: '50', admin: false }, 1);
+    make('tC', 'Пары, вторник', day(0), 'roundrobin', ADMIN, 2, { editors: ['51'], scoring: { type: 'games', target: 6, deuce: 'star' } });
+    // start и minutes как в турнирах первой версии страницы
+    make('tD', 'Октябрьский', day(40), 'americano', ADMIN, 7, { roundsPlanned: 7, start: '09:30', minutes: 11 });
+  }
 
   // После публикации опроса «голосуют» десять выдуманных людей, один передумывает
   function fakeVotes(pollId) {
@@ -31,7 +58,7 @@
 
   window.MockApi = async (action, data) => {
     await ready;
-    const out = JSON.parse(JSON.stringify(gs.handle(Object.assign({ action }, data))));
+    const out = JSON.parse(JSON.stringify(gs.handle(Object.assign({ action }, data), WHO)));
     if (action === 'publishPoll') fakeVotes(out.event.poll_id);
     const last = fake.tg.calls[fake.tg.calls.length - 1];
     if (last && /^send|^edit/.test(last.method)) console.log('[тест] в Telegram ушло:', last.method, last.payload);

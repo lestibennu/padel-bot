@@ -60,11 +60,15 @@
   .match { display: grid; grid-template-columns: 1fr 48px 8px 48px 1fr; align-items: center; gap: 6px; padding: 4px 0; font-size: 15px; }
   .match input { text-align: center; padding: 0; height: 44px; font-size: 19px; font-weight: 600; }
   .match input.bad { border-color: var(--danger); color: var(--danger); }
+  .match input[readonly] { background: none; border-color: var(--line2); }
+  .rules-line { font-size: 14px; font-weight: 600; margin: 4px 0 6px; }
   .colon { text-align: center; color: var(--hint); }
   .side { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .who { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .side.b .who { flex-direction: row-reverse; }
+  .who.tap { border-radius: 8px; }
+  .who.sel { outline: 2px solid var(--btn); outline-offset: 2px; }
   .side.won { color: var(--ok); font-weight: 700; }
   .side.draw { color: var(--warn); font-weight: 600; }
   .side.lost { color: var(--hint); }
@@ -80,8 +84,14 @@
   details p { margin: 8px 0; color: var(--hint); }
   details p.cur { color: var(--text); }
   details.fair summary { color: var(--ok); }
+  details.rights .item { padding: 6px 0; }
   details.fair.uneven summary { color: var(--warn); }
   tr.less td { color: var(--warn); }
+  tr.few td { color: var(--hint); }
+  tr.few .w, tr.few .d, tr.few .l { color: inherit; font-weight: 400; }
+  .seg { display: flex; gap: 4px; padding: 3px; border-radius: 12px; background: var(--bg2); margin-bottom: 4px; }
+  .seg button { flex: 1; background: none; color: var(--hint); font-weight: 600; padding: 8px 4px; border-radius: 9px; }
+  .seg button.on { background: var(--card); color: var(--text); box-shadow: 0 0 0 1px var(--line2); }
   .saved { font-size: 13px; margin-top: 10px; color: var(--hint); }
   .saved.err { color: var(--danger); }
   .pickline { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line2); min-height: 56px; }
@@ -109,15 +119,16 @@
 </head>
 <body>
 <header>
-  <button data-tab="games">Игры</button>
-  <button data-tab="tours">Турниры</button>
+  <button data-tab="games">Анонсы</button>
+  <button data-tab="tours">Игры</button>
+  <button data-tab="results">Итоги</button>
   <button data-tab="players">Игроки</button>
 </header>
 <main id="app"><div class="card hint">Загружаю…</div></main>
 <div id="toast"></div>
 <!-- ?v= меняем при каждой выкладке: иначе телефон может взять старые скрипты из кэша -->
-<script src="engine.js?v=3"></script>
-<script src="cards.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="engine.js?v=7"></script>
+<script src="cards.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
