@@ -742,7 +742,7 @@
     openGame: (id) => {
       S.view = { type: 'game', id, ev: byId(S.events, id) };
       render();
-      ACTIONS.refresh(true);
+      ACTIONS.refresh(true).then(autoUpdateCards);
     },
     // Свежие голоса: сервер забирает их из Telegram при каждом запросе состояния
     refresh: (quiet) => run(async () => {
@@ -896,15 +896,31 @@
     }, 'Фото обновлено'),
   };
 
-  async function sendCards(edit) {
+  // auto: состав поменялся после отправки, страница перерисовывает отправленные карточки сама
+  async function sendCards(edit, auto) {
     await run(async () => {
-      const ev = await saveGame(S.view.ev);
+      await saveGame(S.view.ev);
+      // голоса могли поменяться, пока страница открыта: рисуем по свежим, сервер забирает их из Telegram
+      Object.assign(S, await api('state'));
+      const ev = (S.view.ev = byId(S.events, S.view.id));
       if (!edit && ev.card_msgs && ev.card_msgs.length && !(await ask('Карточки уже отправлялись. Отправить ещё раз новым сообщением?'))) return;
       const images = await cardImages(ev);
-      const { event } = await api('sendCards', { eventId: ev.id, images, caption: ev.caption, edit });
+      const { event } = await api('sendCards', { eventId: ev.id, images, caption: ev.caption, edit, going: going(ev) });
       Object.assign(ev, event);
       render();
-    }, edit ? 'Карточки в чате обновлены' : 'Карточки в чате');
+    }, auto ? 'Состав поменялся, карточки в чате перерисованы' : edit ? 'Карточки в чате обновлены' : 'Карточки в чате');
+  }
+
+  // Карточки в чате устарели: кто-то записался или передумал после отправки. Только у организатора и только для игр
+  // с сегодняшнего дня. Одна попытка на каждый новый состав, чтобы при ошибке не перерисовывать по кругу
+  let autoCardsTried = '';
+  async function autoUpdateCards() {
+    const v = S.view, ev = v && v.type === 'game' && v.ev;
+    if (!ev || !S.me.admin || !(ev.card_msgs && ev.card_msgs.length) || ev.date < todayIso()) return;
+    const now = going(ev).join(','), sig = ev.id + ':' + now;
+    if (now === (ev.cards_going || '') || sig === autoCardsTried) return;
+    autoCardsTried = sig;
+    await sendCards(true, true);
   }
 
   const HOLD = {
