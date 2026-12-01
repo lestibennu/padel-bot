@@ -119,20 +119,108 @@
   .pick.sel { outline: 2px solid var(--btn); }
   #toast { position: fixed; left: 12px; right: 12px; bottom: 16px; z-index: 5; background: #141a26; color: #fff; border-radius: 12px; padding: 12px 14px; display: none; }
   #toast.err { background: var(--danger); }
+  /* Вкладка «Статистика»: цвета карточек анонса, соперники фиолетовым из той же палитры, медали золото, серебро, бронза */
+  .st { --sb: #0c73fe; --sv: #6a45ee; --sg: #a3a9b5; --soft: rgba(12, 115, 254, .1); --gold: #e0a800; --silver: #9aa3ad; --bronze: #c27a45; }
+  /* выпадающий выбор: видна кнопка со стрелкой, нажатие открывает системный список телефона */
+  .st .dd { position: relative; display: inline-flex; align-items: center; gap: 6px; background: var(--bg2); border-radius: 999px; padding: 8px 14px; font-weight: 600; font-size: 15px; max-width: 100%; margin: 0; color: var(--text); }
+  .st .kindbar .dd { background: var(--card); }
+  .st .dd select { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; font-size: 16px; cursor: pointer; padding: 0; border: 0; }
+  .st .caret { width: 10px; height: 10px; flex: none; }
+  .st .dd.person { display: flex; background: none; padding: 0; border-radius: 0; gap: 12px; }
+  .st .dd.person b { font-size: 20px; }
+  .st .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .st .link { background: none; color: var(--sb); padding: 0; font-weight: 600; font-size: 15px; }
+  .st .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .st .tiles.top { margin-bottom: 12px; }
+  .st .tile { background: var(--bg2); border-radius: 12px; padding: 10px 12px; min-width: 0; display: grid; align-content: space-between; gap: 2px; }
+  .st .tiles.top .tile { background: var(--card); }
+  .st .tile b { display: block; font-size: 26px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .st .tile b.cnt { display: inline; font-size: 16px; margin-right: 4px; }
+  .st .tile span { font-size: 13px; color: var(--hint); }
+  .st .tile .lbl { color: var(--text); font-weight: 600; }
+  .st .wins { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .st .win { background: var(--soft); border-radius: 12px; padding: 10px 12px; display: grid; gap: 2px; align-content: start; min-width: 0; }
+  .st .win .k { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--sb); }
+  .st .win b { font-size: 20px; font-variant-numeric: tabular-nums; }
+  .st .win b small { font-size: 13px; font-weight: 600; color: var(--hint); }
+  .st .win span { font-size: 13px; color: var(--hint); }
+  .st .kindbar { display: grid; gap: 8px; margin-bottom: 12px; }
+  .st .seg button { flex: 1 1 auto; min-width: 0; font-size: 14px; padding: 8px 6px; }
+  .st .seg.big { background: var(--card); margin: 0; }
+  .st .seg.big button { font-size: 16px; padding: 10px 4px; }
+  .st .seg.big button.on { background: var(--sb); color: #fff; box-shadow: none; }
+  .st .seg.big button span { opacity: .7; font-weight: 500; }
+  .st button.item { width: 100%; text-align: left; background: none; color: var(--text); font: inherit; }
+  .st .item.last { border-bottom: 0; }
+  .st .medal { width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid; place-items: center; font-weight: 800; font-size: 14px; background: var(--bg2); color: var(--hint); }
+  .st .medal.m1, .st .medal.m2, .st .medal.m3 { color: #fff; }
+  .st .medal.m1 { background: var(--gold); } .st .medal.m2 { background: var(--silver); } .st .medal.m3 { background: var(--bronze); }
+  .st .medals { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .st .medals .medal { width: 22px; height: 22px; font-size: 12px; }
+  .st .res { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; font-size: 12px; font-weight: 800; flex: none; }
+  .st .res.w { background: var(--sb); color: #fff; } .st .res.l { background: var(--sg); color: #fff; } .st .res.d { box-shadow: inset 0 0 0 1.5px var(--sb); color: var(--sb); }
+  .st .won { color: var(--sb); } .st .lost { color: var(--hint); }
+  /* табло: слева пара игрока, по центру счёт, справа соперники */
+  .st .board2 { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; font-size: 14px; }
+  .st .team { display: grid; gap: 3px; min-width: 0; }
+  .st .team.r { justify-items: end; }
+  .st .pl { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+  .st .pl .ava { font-size: 11px; }
+  .st .team.r .pl { flex-direction: row-reverse; }
+  .st .pl span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .st .pl.me span { font-weight: 700; }
+  .st .sc { text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; display: flex; gap: 6px; justify-content: center; }
+  .st .matches { padding: 4px 0 10px; display: grid; gap: 10px; justify-items: start; }
+  .st .mrow { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; align-items: center; width: 100%; }
+  /* места по турнирам: столбик на турнир, клеток столько, сколько мест, первое сверху */
+  .st .ladder { display: flex; gap: 5px; overflow-x: auto; padding: 4px 2px; align-items: flex-start; }
+  .st .col { display: grid; gap: 2px; flex: none; justify-items: center; }
+  .st .col i { width: var(--cw, 22px); height: 7px; border-radius: 2px; background: var(--line2); display: block; }
+  .st .col i.no { visibility: hidden; }
+  .st .col i.me { background: var(--sb); box-shadow: 0 0 0 1.5px var(--card), 0 0 0 2.5px var(--text); }
+  .st .col i.me.m1 { background: var(--gold); } .st .col i.me.m2 { background: var(--silver); } .st .col i.me.m3 { background: var(--bronze); }
+  .st .col small { font-size: 10px; color: var(--hint); margin-top: 2px; height: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .st .lines { display: grid; gap: 6px; font-size: 14px; }
+  .st .lines div { display: flex; justify-content: space-between; gap: 10px; }
+  .st .bar { height: 6px; border-radius: 3px; background: var(--line2); overflow: hidden; margin-top: 4px; }
+  .st .bar i { display: block; height: 100%; border-radius: 3px; background: var(--c); }
+  .st .pt { --c: var(--sb); } .st .rv { --c: var(--sv); }
+  .st .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px; }
+  .st .duo button { background: var(--bg2); border-radius: 12px; padding: 10px 12px; text-align: left; display: grid; gap: 2px; min-width: 0; color: var(--text); font: inherit; }
+  .st .duo .k { font-size: 12px; color: var(--hint); }
+  .st .duo b { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .st .duo span { font-size: 13px; color: var(--hint); }
+  .st .duo .best b { color: var(--c); } .st .duo .worst b { color: var(--hint); }
+  .st .pct { width: 46px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; flex: none; }
+  .st .few { opacity: .45; }
+  /* таблица игроков: заголовки сортируют */
+  .st .lb { display: grid; gap: 0 8px; align-items: center; font-size: 15px; }
+  .st .lb.tour { grid-template-columns: 20px minmax(0, 1fr) 34px auto 44px; }
+  .st .lb.game { grid-template-columns: 20px minmax(0, 1fr) 34px 44px; }
+  .st .lb > * { padding: 7px 0; border-bottom: 1px solid var(--line2); min-width: 0; }
+  .st .lb .h { color: var(--hint); font-size: 12px; padding-top: 0; background: none; text-align: right; font-weight: 600; }
+  .st .lb .h.on { color: var(--sb); }
+  .st .lb .n { color: var(--hint); font-variant-numeric: tabular-nums; }
+  .st .lb .r { text-align: right; font-variant-numeric: tabular-nums; justify-self: end; }
+  .st .lb button.p { background: none; text-align: left; display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text); font: inherit; }
+  .st .lb .ava { font-size: 13px; }
+  .st .lb .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .st .lb .nm.me { font-weight: 700; }
+  .st .lb .medal { width: 20px; height: 20px; font-size: 11px; }
 </style>
 </head>
 <body>
 <header>
+  <button data-tab="stats">Статистика</button>
   <button data-tab="games">Анонсы</button>
   <button data-tab="tours">Игры</button>
-  <button data-tab="results">Итоги</button>
   <button data-tab="players">Игроки</button>
 </header>
 <main id="app"><div class="card hint">Загружаю…</div></main>
 <div id="toast"></div>
 <!-- ?v= меняем при каждой выкладке: иначе телефон может взять старые скрипты из кэша -->
-<script src="engine.js?v=9"></script>
-<script src="cards.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="engine.js?v=13"></script>
+<script src="cards.js?v=13"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

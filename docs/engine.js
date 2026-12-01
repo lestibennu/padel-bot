@@ -548,60 +548,93 @@
 
   /* ---------- статистика по всем турнирам ---------- */
 
-  // Меньше стольких матчей процент ещё случайный: такие строки в конце таблицы
-  const MIN_MATCHES = 3;
+  /* ---------- вкладка «Статистика» ---------- */
 
-  // Сыгранные матчи для статистики: только с верным счётом, в одних единицах (розыгрыши или геймы), нужного формата и дат
-  function statMatches(tours, f) {
-    const out = [];
-    for (const t of tours) {
-      if (SCORING[t.scoring.type].unit !== f.unit || (f.format && t.format !== f.format) || (f.from && t.date < f.from) || (f.to && t.date > f.to)) continue;
-      for (const r of t.rounds) {
-        for (const m of r.matches) {
-          if (!filled(m.sa) || !filled(m.sb)) continue;
-          const bad = scoreIssue(t.scoring, m.sa, m.sb);
-          if (!bad || bad.level !== 'error') out.push({ a: m.a, b: m.b, sa: Number(m.sa), sb: Number(m.sb) });
-        }
-      }
-    }
-    return out;
+  // Меньше стольких матчей вместе (в играх игр) человек вне статистики напарников и соперников
+  const MIN_MATCHES = 2;
+
+  // Турнир для статистики: только матчи с верным счётом и место каждого игрока в таблице.
+  // kind: «+ Игра» (фиксированные пары) это игра, остальное турниры. unit: розыгрыши или геймы. null, если счёта ещё нет
+  function statTour(t) {
+    if (!t || !t.rounds || !t.scoring || !SCORING[t.scoring.type] || !FORMATS[t.format]) return null;
+    const matches = [];
+    t.rounds.forEach((r) => r.matches.forEach((m) => {
+      if (!filled(m.sa) || !filled(m.sb)) return;
+      const bad = scoreIssue(t.scoring, m.sa, m.sb);
+      if (!bad || bad.level !== 'error') matches.push([m.a, m.b, Number(m.sa), Number(m.sb)]);
+    }));
+    if (!matches.length) return null;
+    // равные по правилам таблицы делят место; в круговом и короле место пары
+    const st = standings(t), pairs = !!FORMATS[t.format].teamTable;
+    const key = (x) => (pairs ? [x.wins + x.draws / 2, x.diff, x.pf] : st.byAverage ? [x.avg, x.diff] : [x.pf, x.diff]).join('|');
+    const at = {};
+    st.forEach((x, i) => (at[x.id] = i && key(st[i - 1]) === key(x) ? at[st[i - 1].id] : i + 1));
+    const played = new Set(matches.flatMap(([a, b]) => a.concat(b))), places = {};
+    t.players.forEach((id) => {
+      if (!played.has(id)) return;
+      places[id] = pairs ? at[t.teams.findIndex((team) => team.includes(id))] : at[id];
+    });
+    return { id: t.id, date: t.date, format: t.format, kind: t.format === 'fixed' ? 'game' : 'tour', scoring: t.scoring.type, target: t.scoring.target, unit: SCORING[t.scoring.type].unit, n: st.length, pairs, places, matches };
   }
 
-  // rate: доля побед, ничья за половину. share: доля выигранных очков или геймов от всех сыгранных
+  // Матчи игрока с его стороны: своя пара, соперники, очки за (f) и против (g)
+  const sideMatches = (st, who) => st.matches.map(([a, b, sa, sb]) => (a.includes(who) ? { mine: a, them: b, f: sa, g: sb, t: st } : b.includes(who) ? { mine: b, them: a, f: sb, g: sa, t: st } : null)).filter(Boolean);
+
+  // Доля побед: ничья за половину победы
+  const rateOf = (list) => (list.length ? list.reduce((s, m) => s + (m.f > m.g ? 1 : m.f === m.g ? 0.5 : 0), 0) / list.length : 0);
+
+  // Итог игры пара на пару: больше выигранных матчей (в игре сетами матч это сет). f и g как у матча, чтобы считать долю побед
+  function gameResult(st, who) {
+    const ms = sideMatches(st, who), w = ms.filter((m) => m.f > m.g).length, l = ms.filter((m) => m.f < m.g).length;
+    return { t: st, ms, w, l, f: w, g: l };
+  }
+
+  // Таблица по людям: fill(put), put(id, за, против). Кто вне статистики, тот в конце
   function tally(fill) {
     const rows = {};
     fill((id, f, a) => {
-      const x = rows[id] || (rows[id] = { id, played: 0, wins: 0, draws: 0, losses: 0, pf: 0, pa: 0 });
+      const x = rows[id] || (rows[id] = { id, played: 0, wins: 0, draws: 0, losses: 0 });
       x.played++;
-      x.pf += f;
-      x.pa += a;
       if (f > a) x.wins++;
       else if (f === a) x.draws++;
       else x.losses++;
     });
     return Object.values(rows)
-      .map((x) => Object.assign(x, { rate: (x.wins + x.draws / 2) / x.played, share: x.pf + x.pa ? x.pf / (x.pf + x.pa) : 0, few: x.played < MIN_MATCHES }))
-      .sort((x, y) => x.few - y.few || y.rate - x.rate || y.share - x.share || y.played - x.played);
+      .map((x) => Object.assign(x, { rate: (x.wins + x.draws / 2) / x.played, few: x.played < MIN_MATCHES }))
+      .sort((x, y) => x.few - y.few || y.rate - x.rate || y.played - x.played);
   }
 
-  function playerStats(tours, f) {
-    const ms = statMatches(tours, f);
-    return tally((put) => ms.forEach((m) => {
-      m.a.forEach((id) => put(id, m.sa, m.sb));
-      m.b.forEach((id) => put(id, m.sb, m.sa));
-    }));
+  // Лучшие моменты игрока who за период f: { from, to, prev: [от, до] такой же срок перед ним или null, months: в периоде хотя бы два месяца }.
+  // Только хорошее: лучший турнир из верхней половины таблицы, лучший месяц от 50% побед, рост от 5 п.п. при 5+ матчах в обоих сроках
+  function highlights(list, who, f) {
+    const inside = (t, from, to) => (!from || t.date >= from) && (!to || t.date <= to);
+    const mine = list.filter((t) => t.places[who] != null).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
+    const now = mine.filter((t) => inside(t, f.from, f.to)), ms = now.flatMap((t) => sideMatches(t, who));
+    const out = {};
+    // крупнее та, где отрыв больше в долях: 16:4 и 6:0 сравнимы, хотя счёт разный
+    out.big = ms.filter((m) => m.f > m.g).sort((x, y) => (y.f - y.g) / (y.f + y.g) - (x.f - x.g) / (x.f + x.g) || y.f - x.f || (y.t.date > x.t.date ? 1 : -1))[0] || null;
+    // из нескольких одинаково хороших берём последний
+    out.top = now.filter((t) => t.kind === 'tour' && t.places[who] <= Math.ceil(t.n / 2))
+      .sort((x, y) => x.places[who] / x.n - y.places[who] / y.n || (y.date > x.date ? 1 : -1))[0] || null;
+    const before = f.prev ? mine.filter((t) => inside(t, f.prev[0], f.prev[1])).flatMap((t) => sideMatches(t, who)) : [];
+    out.grow = ms.length >= 5 && before.length >= 5 && rateOf(ms) - rateOf(before) >= 0.05 ? { now: rateOf(ms), before: rateOf(before) } : null;
+    out.month = null;
+    if (!out.grow && f.months) {
+      const by = {};
+      ms.forEach((m) => (by[m.t.date.slice(0, 7)] = (by[m.t.date.slice(0, 7)] || []).concat(m)));
+      const best = Object.entries(by).filter(([, l]) => l.length >= 4 && rateOf(l) >= 0.5).sort((x, y) => rateOf(y[1]) - rateOf(x[1]))[0];
+      if (best) out.month = { month: Number(best[0].slice(5)) - 1, rate: rateOf(best[1]), played: best[1].length };
+    }
+    // лидер по доле побед за всё время, от 10 матчей: обыграть его приятно даже тому, кто редко выигрывает
+    const leader = tally((put) => list.forEach((t) => t.matches.forEach(([a, b, sa, sb]) => { a.forEach((id) => put(id, sa, sb)); b.forEach((id) => put(id, sb, sa)); })))
+      .find((x) => x.played >= 10 && x.id !== who);
+    const beat = leader && ms.filter((m) => m.f > m.g && m.them.includes(leader.id)).sort((x, y) => (y.t.date > x.t.date ? 1 : -1))[0];
+    out.leader = beat ? { id: leader.id, rate: leader.rate, m: beat } : null;
+    out.first = mine.length && mine.length <= 2 && inside(mine[0], f.from, f.to) ? mine[0] : null;
+    return out;
   }
 
-  // С кем в паре игрок me выигрывает чаще и реже
-  function partnerStats(tours, f, me) {
-    const ms = statMatches(tours, f);
-    return tally((put) => ms.forEach((m) => {
-      const mine = m.a.includes(me) ? [m.a, m.sa, m.sb] : m.b.includes(me) ? [m.b, m.sb, m.sa] : null;
-      if (mine) mine[0].forEach((id) => id !== me && put(id, mine[1], mine[2]));
-    }));
-  }
-
-  const Engine = { FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, playerStats, partnerStats, scoreIssue, reshuffle, restPlan, defaultRounds, participation, partnerRepeats };
+  const Engine = { FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, gameResult, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, participation, partnerRepeats };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else root.Engine = Engine;
 })(this);
