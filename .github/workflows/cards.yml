@@ -1,0 +1,22 @@
+# Карточки анонса догоняют голоса без телефона. Запускает Apps Script (askRedraw), когда пришёл новый голос
+# в анонсе с карточками в чате. Расписания нет: нет и пустых запусков. Как включить: README.md, раздел «Карточки сами, без телефона»
+name: Карточки
+on:
+  # и кнопка «Run workflow», чтобы проверить руками
+  workflow_dispatch:
+# пока идёт запуск, следующий ждёт, а из нескольких ждущих GitHub оставляет последний: пачка голосов даёт один-два запуска
+concurrency:
+  group: cards
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  cards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: node render/render.js
+        env:
+          API_URL: ${{ secrets.API_URL }}
+          RENDER_KEY: ${{ secrets.RENDER_KEY }}
