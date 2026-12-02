@@ -187,20 +187,6 @@
   .st .pt { --c: var(--sb); } .st .rv { --c: var(--so); }
   .st .pct { width: 46px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; flex: none; }
   .st .few { opacity: .45; }
-  /* таблица игроков: заголовки сортируют */
-  .st .lb { display: grid; gap: 0 8px; align-items: center; font-size: 15px; }
-  .st .lb.tour { grid-template-columns: 20px minmax(0, 1fr) 34px auto 44px; }
-  .st .lb.game { grid-template-columns: 20px minmax(0, 1fr) 52px 52px; }
-  .st .lb > * { padding: 7px 0; border-bottom: 1px solid var(--line2); min-width: 0; }
-  .st .lb .h { color: var(--hint); font-size: 12px; padding-top: 0; background: none; text-align: right; font-weight: 600; }
-  .st .lb .h.on { color: var(--sb); }
-  .st .lb .n { color: var(--hint); font-variant-numeric: tabular-nums; }
-  .st .lb .r { text-align: right; font-variant-numeric: tabular-nums; justify-self: end; }
-  .st .lb button.p { background: none; text-align: left; display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text); font: inherit; }
-  .st .lb .ava { font-size: 13px; }
-  .st .lb .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .st .lb .nm.me { font-weight: 700; }
-  .st .lb .medal { width: 20px; height: 20px; font-size: 11px; }
   /* Игры и турниры: переключатель, жирные названия; форма новой игры: люди кружками, пары списком */
   .ttl { font-weight: 700; font-size: 17px; }
   .seg.big button { font-size: 16px; padding: 10px 4px; }
@@ -222,6 +208,37 @@
   .sheet .panel { background: var(--card); width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
   .sheet .pv { margin-top: 6px; }
   .pvtext { white-space: pre-wrap; font: 14px/1.4 -apple-system, system-ui, sans-serif; background: var(--bg2); border-radius: 10px; padding: 10px; max-height: 40vh; overflow: auto; margin: 0; }
+  /* Пояснение кнопкой «i» и таблицы статистики: шапка и строки в одной сетке, строка нажимается целиком */
+  .i { width: 22px; height: 22px; border-radius: 50%; flex: none; display: inline-grid; place-items: center; font: italic 700 13px Georgia, serif; color: var(--hint); background: var(--bg2); padding: 0; border: 0; }
+  .st .tiles.two { grid-template-columns: 1fr 1fr; }
+  .st .tt { display: grid; align-items: stretch; overflow-x: auto; font-size: 14px; }
+  .st .tt.tours { grid-template-columns: 34px minmax(0, 1fr) 30px 56px; margin-top: 10px; }
+  .st .tt.games { grid-template-columns: minmax(0, 1fr) 50px 54px 46px; }
+  .st .tt .h { color: var(--hint); font-size: 12px; font-weight: 600; text-align: right; padding: 0 0 6px; background: none; white-space: nowrap; }
+  .st .tt .h.l { text-align: left; }
+  .st .tt .h.on { color: var(--sb); }
+  .st .trow { display: contents; color: var(--text); font: inherit; text-align: left; }
+  .st .trow > span, .st .tt > .n { padding: 8px 0; border-top: 1px solid var(--line2); min-width: 0; display: flex; align-items: center; }
+  .st .trow.few > span, .st .tt > .n.few { opacity: .45; }
+  .st .tt .r, .st .tt .h { padding-left: 6px; }
+  .st .tt .r { justify-content: flex-end; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .st .tt .h { align-self: end; }
+  .st .tt .h.l:first-child, .st .tt .n + .h { padding-left: 0; }
+  .st .tt .pc { font-weight: 700; }
+  .st .tt .n { color: var(--hint); font-variant-numeric: tabular-nums; }
+  .st .tn { display: flex; flex-direction: column; justify-content: center; align-items: flex-start !important; min-width: 0; }
+  .st .tn.row { flex-direction: row; align-items: center !important; justify-content: flex-start; }
+  .st .tn b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .st .tn b.me { font-weight: 800; }
+  .st .tn small { color: var(--hint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .st .tfull { grid-column: 1 / -1; }
+  .st .tt .medal { width: 26px; height: 26px; font-size: 13px; }
+  .st .tt .medals { justify-content: flex-end; flex-wrap: nowrap; }
+  .st .tt .medals .medal { width: 20px; height: 20px; font-size: 11px; }
+  .st .sep { height: 1px; background: var(--line2); margin: 16px -14px 14px; }
+  .st .seg.small button { font-size: 13px; padding: 7px 4px; }
+  .st .avas { display: flex; gap: 2px; margin-bottom: 2px; }
+  .st div.trow { display: contents; }
 </style>
 </head>
 <body>
@@ -235,8 +252,8 @@
 <div id="toast"></div>
 <div id="sheet" class="sheet" hidden></div>
 <!-- ?v= меняем при каждой выкладке: иначе телефон может взять старые скрипты из кэша -->
-<script src="engine.js?v=16"></script>
-<script src="cards.js?v=16"></script>
-<script src="app.js?v=16"></script>
+<script src="engine.js?v=18"></script>
+<script src="cards.js?v=18"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>

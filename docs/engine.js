@@ -75,6 +75,8 @@
   ];
 
   const filled = (x) => x != null && x !== '';
+  // Счёт матча для таблиц и статистики. Не доиграли и вписали только одно поле: второе считаем нулём, «1 : пусто» это 1:0
+  const scoreOf = (m) => (filled(m.sa) || filled(m.sb) ? [filled(m.sa) ? Number(m.sa) : 0, filled(m.sb) ? Number(m.sb) : 0] : null);
 
   // Что не так со счётом. error: матч не идёт в таблицу, пока не исправят. warn: только подсветка
   function scoreIssue(scoring, sa, sb) {
@@ -481,10 +483,11 @@
     (pairs ? t.teams.map((_, i) => i) : t.players).forEach((id) => (rows[id] = { id, played: 0, wins: 0, draws: 0, losses: 0, pf: 0, pa: 0 }));
     for (const r of t.rounds) {
       for (const m of r.matches) {
-        if (!filled(m.sa) || !filled(m.sb)) continue;
-        const bad = scoreIssue(t.scoring, m.sa, m.sb);
+        const sc = scoreOf(m);
+        if (!sc) continue;
+        const bad = scoreIssue(t.scoring, sc[0], sc[1]);
         if (bad && bad.level === 'error') continue;
-        const sa = Number(m.sa), sb = Number(m.sb);
+        const [sa, sb] = sc;
         const sides = pairs ? [[[m.ta], sa, sb], [[m.tb], sb, sa]] : [[m.a, sa, sb], [m.b, sb, sa]];
         for (const [who, f, a] of sides) {
           for (const id of who) {
@@ -609,9 +612,10 @@
     if (!t || !t.rounds || !t.scoring || !SCORING[t.scoring.type] || !FORMATS[t.format]) return null;
     const matches = [];
     t.rounds.forEach((r) => r.matches.forEach((m) => {
-      if (!filled(m.sa) || !filled(m.sb)) return;
-      const bad = scoreIssue(t.scoring, m.sa, m.sb);
-      if (!bad || bad.level !== 'error') matches.push([m.a, m.b, Number(m.sa), Number(m.sb)]);
+      const sc = scoreOf(m);
+      if (!sc) return;
+      const bad = scoreIssue(t.scoring, sc[0], sc[1]);
+      if (!bad || bad.level !== 'error') matches.push([m.a, m.b, sc[0], sc[1]]);
     }));
     if (!matches.length) return null;
     // равные по правилам таблицы делят место; в круговом и короле место пары
@@ -624,7 +628,7 @@
       if (!played.has(id)) return;
       places[id] = pairs ? at[t.teams.findIndex((team) => team.includes(id))] : at[id];
     });
-    return { id: t.id, date: t.date, format: t.format, kind: t.format === 'fixed' || t.format === 'game' ? 'game' : 'tour', scoring: t.scoring.type, target: t.scoring.target, unit: SCORING[t.scoring.type].unit, n: st.length, pairs, places, matches };
+    return { id: t.id, name: t.name || '', date: t.date, format: t.format, kind: t.format === 'fixed' || t.format === 'game' ? 'game' : 'tour', scoring: t.scoring.type, target: t.scoring.target, unit: SCORING[t.scoring.type].unit, n: st.length, pairs, places, matches };
   }
 
   // Матчи игрока с его стороны: своя пара, соперники, очки за (f) и против (g)
