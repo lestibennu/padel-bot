@@ -88,11 +88,17 @@
   const name = (id) => (player(id) || { name: '?' }).name;
   const byId = (list, id) => list.find((x) => String(x.id) === String(id));
   const todayIso = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  // Даты в приложении короткие, как в гайде Сало: «1 дек», «Пн, 1 дек», время «09:30 – 11:00».
+  // Подписи опросов и постов в Telegram остаются прежними (C.title)
+  const MON = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+  const WD = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
   const short = (iso) => { const d = C.parseDate(iso); return `${d.getDate()}.${d.getMonth() + 1}`; };
+  const day = (iso) => { const [, m, d] = iso.split('-').map(Number); return d + ' ' + MON[m - 1]; };
   const dateLabel = (iso) => {
     const d = C.parseDate(iso), y = d.getFullYear() === new Date().getFullYear() ? '' : ' ' + d.getFullYear();
-    return `${C.DAYS[d.getDay()].toLowerCase()}, ${d.getDate()} ${C.MONTHS[d.getMonth()]}${y}`;
+    return `${WD[d.getDay()]}, ${d.getDate()} ${MON[d.getMonth()]}${y}`;
   };
+  const evTitle = (e) => { const d = C.parseDate(e.date); return `${C.DAYS[d.getDay()]}, ${d.getDate()} ${MON[d.getMonth()]}, ${e.time.padStart(5, '0')} – ${C.endTime(e).padStart(5, '0')}`; };
   const hhmm = () => new Date().toTimeString().slice(0, 5);
 
   // Права: организатор всё, автор турнира свой турнир, кому автор дал право, вносит счёт и правит дату
@@ -105,7 +111,7 @@
   function avaHtml(p, size) {
     const s = `width:${size || 40}px;height:${size || 40}px`;
     if (p && p.avatar) return `<img class="ava" style="${s}" src="${esc(p.avatar)}">`;
-    return `<div class="ava" style="${s};background:#8a8f99">${esc(((p && p.name) || '?')[0].toUpperCase())}</div>`;
+    return `<div class="ava" style="${s};background:var(--hint2)">${esc(((p && p.name) || '?')[0].toUpperCase())}</div>`;
   }
 
   const imgCache = {};
@@ -146,7 +152,7 @@
         const n = going(ev).length, [need, hi] = C.capacity(ev), [flag] = C.status(n, need, hi);
         return `<div class="item tap" data-act="openGame" data-id="${esc(ev.id)}">
           <div class="ava" style="background:${C.eventColor(ev)};width:14px;height:14px"></div>
-          <div class="grow"><div>${esc(C.title(ev))}</div><div class="hint">${n} записано, ${esc(flag.toLowerCase())}${ev.poll_id ? '' : ', опрос не опубликован'}</div></div></div>`;
+          <div class="grow"><div>${esc(evTitle(ev))}</div><div class="hint">${n} записано, ${esc(flag.toLowerCase())}${ev.poll_id ? '' : ', опрос не опубликован'}</div></div></div>`;
       }).join('') : '<div class="hint">Анонсов пока нет</div>'}</div>`;
   }
 
@@ -157,7 +163,7 @@
     return `
       <div class="card"><div class="row"><button class="btn ghost" data-act="tab" data-id="games">‹ Анонсы</button><div class="grow"></div>
         <button class="btn danger" data-act="deleteGame">Удалить</button></div>
-        <h2 style="margin-top:10px">${esc(C.title(ev))}</h2>
+        <h2 style="margin-top:12px">${esc(evTitle(ev))}</h2>
         <div class="grid2">
           <div><label>Дата</label><input type="date" id="f-date" value="${esc(ev.date)}"></div>
           <div><label>Начало</label><input type="time" id="f-time" value="${esc(ev.time)}"></div>
@@ -276,7 +282,7 @@
         <label>Название, если хочется</label><input id="g-name" value="${esc(d.name)}" placeholder="Например, Утро вторника">
         <div class="grid2"><div><label>Дата</label><input type="date" id="g-date" value="${esc(d.date)}"></div>
           <div><label>Кортов</label><select id="g-courts">${[1, 2, 3, 4].map((n) => `<option${d.courts === n ? ' selected' : ''}>${n}</option>`).join('')}</select></div></div>
-        ${evs.length ? `<label>Кто играет: из анонса</label><select id="g-event"><option value="">Выбрать анонс…</option>${evs.map((e) => `<option value="${esc(e.id)}"${e.id === d.fromEvent ? ' selected' : ''}>${esc(C.title(e))}</option>`).join('')}</select>` : '<label>Кто играет</label>'}
+        ${evs.length ? `<label>Кто играет: из анонса</label><select id="g-event"><option value="">Выбрать анонс…</option>${evs.map((e) => `<option value="${esc(e.id)}"${e.id === d.fromEvent ? ' selected' : ''}>${esc(evTitle(e))}</option>`).join('')}</select>` : '<label>Кто играет</label>'}
         <div class="chips" style="margin-top:8px">${d.players.map((id) => chip(id, 'gOff', false)).join('') || '<span class="hint">Пока никого</span>'}</div>
         <div class="hint" style="margin-top:6px">Нажми на человека, чтобы убрать</div>
         ${others.length ? `<select id="g-add" style="margin-top:8px"><option value="">Добавить игрока…</option>${others.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>` : ''}
@@ -367,9 +373,9 @@
     return `
       <div class="card"><div class="row"><button class="btn ghost" data-act="tab" data-id="tours">‹ Игры</button></div>
         <h2 style="margin-top:10px">${d.format === 'fixed' ? 'Новая игра' : 'Новый турнир'}</h2>
-        <label>Название, по желанию</label><input id="d-name" value="${esc(d.name)}" placeholder="${esc(f.title + ', ' + short(d.date))}">
+        <label>Название, по желанию</label><input id="d-name" value="${esc(d.name)}" placeholder="${esc(f.title + ', ' + day(d.date))}">
         <label>Состав из анонса</label><select id="d-event"><option value="">Выбрать вручную</option>
-          ${upcoming.map((e) => `<option value="${esc(e.id)}"${e.id === d.fromEvent ? ' selected' : ''}>${esc(C.title(e))}, ${going(e).length} чел.</option>`).join('')}</select>
+          ${upcoming.map((e) => `<option value="${esc(e.id)}"${e.id === d.fromEvent ? ' selected' : ''}>${esc(evTitle(e))}, ${going(e).length} чел.</option>`).join('')}</select>
         <label>Формат</label><select id="d-format">${Object.entries(E.FORMATS).filter(([k]) => !isGame({ format: k })).map(([k, x]) => `<option value="${k}"${k === d.format ? ' selected' : ''}>${x.title}</option>`).join('')}</select>
         <div class="hint" style="margin-top:4px">${esc(f.about[0].toUpperCase() + f.about.slice(1))}</div>
         ${rulesHtml(d.format)}
@@ -415,7 +421,8 @@
     return d;
   }
 
-  const tourTitle = (t) => t.name || `${E.FORMATS[t.format].title}, ${short(t.date)}`;
+  const tourTitle = (t) => t.name || `${E.FORMATS[t.format].title}, ${day(t.date)}`;
+  const tourTitleTg = (t) => t.name || `${E.FORMATS[t.format].title}, ${short(t.date)}`;
 
   const sheetBtn = () => (S.sheet ? '<button class="btn ghost" data-act="openSheet">Таблица с данными ↗</button>' : '');
 
@@ -426,9 +433,9 @@
   function toursView() {
     const kind = S.toursKind || 'tour', all = sortTours(S.tournaments), mine = (k) => all.filter((t) => isGame(t) === (k === 'game')), list = mine(kind);
     return `
-      <div class="card"><div class="seg big">${[['tour', 'Турниры'], ['game', 'Игры']].map(([k, t]) => `<button class="${kind === k ? 'on' : ''}" data-act="toursKind" data-id="${k}">${t}</button>`).join('')}</div>
-        <div class="btns" style="align-items:center">${kind === 'game' ? '<button class="btn" data-act="newPlay">+ Игра</button>' : '<button class="btn" data-act="newTour">+ Турнир</button>'}${sheetBtn()}
-          ${info(kind === 'game' ? 'Игра: просто играем, без формата турнира. Пары постоянные или меняются, порядок задаёшь сам, раунды добавляются по ходу. Мест и медалей нет' : 'Турнир: американо, мексиканка, круговой парами, король корта. Расписание составляется само, в таблице места')}</div></div>
+      <div class="card"><div class="row"><div class="seg big grow" style="margin:0">${[['tour', 'Турниры'], ['game', 'Игры']].map(([k, t]) => `<button class="${kind === k ? 'on' : ''}" data-act="toursKind" data-id="${k}">${t}</button>`).join('')}</div>
+          ${info(kind === 'game' ? 'Игра: просто играем, без формата турнира. Пары постоянные или меняются, порядок задаёшь сам, раунды добавляются по ходу. Мест и медалей нет' : 'Турнир: американо, мексиканка, круговой парами, король корта. Расписание составляется само, в таблице места')}</div>
+        <div class="btns">${kind === 'game' ? '<button class="btn" data-act="newPlay">+ Игра</button>' : '<button class="btn" data-act="newTour">+ Турнир</button>'}${sheetBtn()}</div></div>
       <div class="card">${list.length ? list.map((t) => `<div class="item tap" data-act="openTour" data-id="${esc(t.id)}"><div class="grow"><div class="ttl">${esc(tourTitle(t))}</div>
           <div class="hint">${esc(dateLabel(t.date))}. ${esc(E.rulesText(t))}</div>
           <div class="hint">${cnt(t.players.length, 'игрок', 'игрока', 'игроков')}, ${isGame(t) ? 'раундов: ' + t.rounds.length : progress(t)}. Автор: ${esc(userName(t.owner))}${canEdit(t) ? '' : ', только смотреть'}</div></div>
@@ -480,12 +487,12 @@
   const MONTH = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
   const RES = { w: 'В', l: 'П', d: 'Н' };
   const res = (f, g) => (f > g ? 'w' : f < g ? 'l' : 'd');
-  const day = (iso) => { const [, m, d] = iso.split('-').map(Number); return d + ' ' + C.MONTHS[m - 1]; };
   const shift = (iso, days, months) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + days); d.setUTCMonth(d.getUTCMonth() + months); return d.toISOString().slice(0, 10); };
   const caret = '<svg class="caret" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const kindName = (t) => (t.kind === 'game' ? 'Игра' : E.FORMATS[t.format].title);
   const scoreText = (t) => E.SCORING[t.scoring].text(t.target);
   const W = { round: ['раунд', 'раунда', 'раундов'] };
+  const LADDER_MIN = 3; // столбики мест рисуем от трёх турниров: из одного-двух картинки не выйдет
   const wdl3 = (x) => `${x.w}-${x.d}-${x.l}`;
 
   function stRange() {
@@ -507,36 +514,42 @@
     const [p, a, b] = (S.st.score || '').split(':');
     return p === 'u' ? t.unit === a : p === 'x' ? t.scoring === a && String(t.target) === b : true;
   };
-  // всё, что попадает в фильтры раздела: период, формат (у турниров), как считали счёт
-  const inSection = (t) => t.kind === S.st.kind && inRange(t.date, stRange()) && (S.st.kind === 'game' || !S.st.format || t.format === S.st.format) && scoreOk(t);
+  // фильтры шапки, кроме периода: «Турниры / Игры», формат (у турниров), как считали счёт. По ним и «Лучшие моменты»
+  const inFilters = (t) => t.kind === S.st.kind && (S.st.kind === 'game' || !S.st.format || t.format === S.st.format) && scoreOk(t);
+  const inSection = (t) => inFilters(t) && inRange(t.date, stRange());
 
   const stPl = (id, who) => `<span class="pl${id === who ? ' me' : ''}">${avaHtml(player(id), 22)}<span>${esc(name(id))}</span></span>`;
   // своя пара: сначала сам игрок, потом напарник
   const stTeam = (ids, who, right) => `<span class="team${right ? ' r' : ''}">${ids.slice().sort((x, y) => (y === who) - (x === who)).map((id) => stPl(id, who)).join('')}</span>`;
 
-  function stHead(who) {
-    const st = S.st, p = player(who) || { name: '?' }, mine = tgPlayer(S.me.id), per = PERIODS.find(([k]) => k === st.period);
-    const label = st.period === 'custom' ? `С ${st.from ? day(st.from) : '…'} по ${day(st.to || todayIso())}` : per[2];
+  // Шапка: чья статистика, часы и все фильтры в одном месте. Переключатель и фильтры действуют на всё, что ниже
+  function stHead(who, all) {
+    const st = S.st, p = player(who) || { name: '?' }, mine = tgPlayer(S.me.id), r = stRange(), today = todayIso();
+    const label = st.period === 'custom' ? `С ${st.from ? day(st.from) : '…'} по ${day(st.to || today)}` : PERIODS.find(([k]) => k === st.period)[2];
     const people = S.players.slice().sort((a, b) => a.name.localeCompare(b.name, 'ru'));
-    return `<div class="card" style="display:grid;gap:12px">
-      <label class="dd person">${avaHtml(p, 56)}<span class="grow"><b>${esc(p.name)}</b> ${caret}<br><span class="hint">${p.username ? '@' + esc(p.username) : 'без ника в Telegram'}</span></span>
+    // Часы из анонсов: длительность у каждого, кто записался (запас тоже играет) или сыграл в этот день игру или турнир.
+    // Будущие анонсы не считаем; игра без анонса в часы не попадает, её длительность неизвестна
+    const played = all.filter((t) => t.places[who] != null && inRange(t.date, r)), days = new Set(played.map((t) => t.date));
+    const hours = S.events.filter((e) => e.date <= today && inRange(e.date, r) && (going(e).includes(who) || days.has(e.date))).reduce((s, e) => s + (C.LENGTHS[e.length] || 0) / 60, 0);
+    // счёт только тот, что есть за период: фильтр подстраивается под сыгранное
+    const fmts = [...new Set(all.filter((t) => t.kind === 'tour').map((t) => t.format))];
+    const base = all.filter((t) => t.kind === st.kind && inRange(t.date, r) && (st.kind === 'game' || !st.format || t.format === st.format));
+    const exact = [...new Set(base.map((t) => 'x:' + t.scoring + ':' + t.target))].sort();
+    const opt = (k) => `<option value="${k}"${st.score === k ? ' selected' : ''}>${esc(scoreLabel(k))}</option>`;
+    const group = (unit, title) => {
+      const xs = exact.filter((k) => E.SCORING[k.split(':')[1]].unit === unit);
+      return xs.length ? `<optgroup label="${title}">${opt('u:' + unit)}${xs.map(opt).join('')}</optgroup>` : '';
+    };
+    return `<div class="card">
+      <div class="head"><label class="dd person">${avaHtml(p, 48)}<span class="grow"><b>${esc(p.name)}</b> ${caret}<br><span class="hint">${p.username ? '@' + esc(p.username) : 'без ника в Telegram'}</span></span>
         <select id="st-who" aria-label="Чья статистика">${people.map((x) => `<option value="${esc(x.id)}"${x.id === who ? ' selected' : ''}>${esc(x.name)}${mine && x.id === mine.id ? ' (я)' : ''}</option>`).join('')}</select></label>
-      <div class="filters"><label class="dd">${label} ${caret}<select id="st-period" aria-label="Период">${PERIODS.map(([k, t]) => `<option value="${k}"${st.period === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
-        ${mine && who !== mine.id ? '<button class="link" data-act="stHome">Вернуться к себе</button>' : ''}</div>
+        <div class="hours"><span>Часов сыграно</span><b>${String(Math.round(hours * 10) / 10).replace('.', ',')}</b></div></div>
+      ${mine && who !== mine.id ? '<button class="link" data-act="stHome">Вернуться к себе</button>' : ''}
+      <div class="seg big">${[['tour', 'Турниры'], ['game', 'Игры']].map(([k, t]) => `<button class="${st.kind === k ? 'on' : ''}" data-act="stKind" data-id="${k}">${t} <span>${played.filter((x) => x.kind === k).length}</span></button>`).join('')}</div>
+      <div class="filters"><label class="dd${st.period !== '2w' ? ' on' : ''}">${label} ${caret}<select id="st-period" aria-label="Период">${PERIODS.map(([k, t]) => `<option value="${k}"${st.period === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+        ${st.kind === 'tour' ? `<label class="dd${st.format ? ' on' : ''}">${st.format ? E.FORMATS[st.format].title : 'Все форматы'} ${caret}<select id="st-format" aria-label="Формат"><option value="">Все форматы</option>${fmts.map((f) => `<option value="${f}"${st.format === f ? ' selected' : ''}>${E.FORMATS[f].title}</option>`).join('')}</select></label>` : ''}
+        <label class="dd${st.score ? ' on' : ''}">${esc(scoreLabel(st.score))} ${caret}<select id="st-score" aria-label="Как считали счёт">${opt('')}${group('points', 'Розыгрыши')}${group('games', 'Геймы')}</select></label></div>
       ${st.period === 'custom' ? `<div class="grid2"><div><label for="st-from">С</label><input type="date" id="st-from" value="${esc(st.from)}"></div><div><label for="st-to">По</label><input type="date" id="st-to" value="${esc(st.to)}"></div></div>` : ''}</div>`;
-  }
-
-  // Часы из анонсов: длительность у каждого, кто записался (запас тоже играет) или сыграл в этот день игру или турнир.
-  // Будущие анонсы не считаем; игра без анонса в часы не попадает, её длительность неизвестна
-  function stSummary(who, list) {
-    const r = stRange(), today = todayIso();
-    const played = new Set(list.filter((t) => t.places[who] != null).map((t) => t.date));
-    const hours = S.events.filter((e) => e.date <= today && inRange(e.date, r) && (going(e).includes(who) || played.has(e.date))).reduce((s, e) => s + (C.LENGTHS[e.length] || 0) / 60, 0);
-    const mine = list.filter((t) => t.places[who] != null && inRange(t.date, r));
-    return `<div class="tiles top">
-      <div class="tile"><span class="lbl">Часов сыграно</span><b>${String(Math.round(hours * 10) / 10).replace('.', ',')}</b></div>
-      <div class="tile"><span class="lbl">Турниров</span><b>${mine.filter((t) => t.kind === 'tour').length}</b></div>
-      <div class="tile"><span class="lbl">Игр</span><b>${mine.filter((t) => t.kind === 'game').length}</b></div></div>`;
   }
 
   // Лучшие моменты: турниры синим, игры рыжим, общие серым
@@ -558,22 +571,6 @@
     return `<div class="card"><h3>Лучшие моменты</h3><div class="wins">${out.map((x) => `<div class="win${x.c ? ' ' + x.c : ' all'}"><div class="k">${esc(x.k)}</div><b>${esc(x.b)}${x.u ? ` <small>${x.u}</small>` : ''}</b><span>${esc(x.s)}</span></div>`).join('')}</div></div>`;
   }
 
-  // Переключатель «Турниры / Игры» и фильтры: действуют и на свою статистику, и на таблицу всех игроков ниже в той же карточке
-  function stKindBar(list) {
-    const st = S.st, r = stRange(), fmts = [...new Set(list.filter((t) => t.kind === 'tour').map((t) => t.format))];
-    // счёт только тот, что есть за период: фильтр подстраивается под сыгранное
-    const base = list.filter((t) => t.kind === st.kind && inRange(t.date, r) && (st.kind === 'game' || !st.format || t.format === st.format));
-    const exact = [...new Set(base.map((t) => 'x:' + t.scoring + ':' + t.target))].sort();
-    const opt = (k) => `<option value="${k}"${st.score === k ? ' selected' : ''}>${esc(scoreLabel(k))}</option>`;
-    const group = (unit, title) => {
-      const xs = exact.filter((k) => E.SCORING[k.split(':')[1]].unit === unit);
-      return xs.length ? `<optgroup label="${title}">${opt('u:' + unit)}${xs.map(opt).join('')}</optgroup>` : '';
-    };
-    return `<div class="seg big">${[['tour', 'Турниры'], ['game', 'Игры']].map(([k, t]) => `<button class="${st.kind === k ? 'on' : ''}" data-act="stKind" data-id="${k}">${t}</button>`).join('')}</div>
-      <div class="filters" style="margin:10px 0">${st.kind === 'tour' ? `<label class="dd">${st.format ? E.FORMATS[st.format].title : 'Все форматы'} ${caret}<select id="st-format" aria-label="Формат"><option value="">Все форматы</option>${fmts.map((f) => `<option value="${f}"${st.format === f ? ' selected' : ''}>${E.FORMATS[f].title}</option>`).join('')}</select></label>` : ''}
-        <label class="dd">${esc(scoreLabel(st.score))} ${caret}<select id="st-score" aria-label="Как считали счёт">${opt('')}${group('points', 'Розыгрыши')}${group('games', 'Геймы')}</select></label>${info('units')}</div>`;
-  }
-
   // Плитки по каждой сущности, что есть в матчах: розыгрыши, геймы, сеты, раунды. Одна цифра на плитку, без повторов ниже
   const unitTiles = (ms) => unitsOf(ms).map((k) => {
     const x = unitOf(ms, k);
@@ -588,7 +585,7 @@
   // Сортировка таблицы по заголовку: первое нажатие по убыванию, второе переворачивает
   function sortHead(scope, k, title, cur) {
     const on = cur.k === k;
-    return `<button class="h${on ? ' on' : ''}" data-act="stSort" data-id="${scope}|${k}">${title}${on ? (cur.dir < 0 ? ' ↓' : ' ↑') : ''}</button>`;
+    return `<button class="h${on ? ' on' : ''}" data-act="stSort" data-id="${scope}|${k}">${title}${on ? `<i class="ar ${cur.dir < 0 ? 'dn' : 'up'}"></i>` : ''}</button>`;
   }
   function sortRows(rows, cur) {
     const val = (x) => (cur.k === 'name' ? 0 : x[cur.k] == null ? -1 : x[cur.k]);
@@ -600,11 +597,8 @@
     const ms = list.flatMap((t) => E.sideMatches(t, who)), medals = [1, 2, 3].map((p) => list.filter((t) => t.places[who] === p).length);
     const shown = list.slice().reverse().slice(0, S.st.all.tours ? list.length : 5), maxN = Math.max(...list.map((t) => t.n));
     const every = Math.ceil(list.length / 7), narrow = list.length > 12;
-    return `<div class="tiles two">
-        <div class="tile"><span class="lbl">Медали</span><div class="medals" style="margin:6px 0 2px">${medals.map((c, i) => `<span class="medal m${i + 1}">${i + 1}</span><b class="cnt">${c}</b>`).join('')}</div></div>
-        ${unitTiles(ms)}</div>
-      <div class="row" style="margin-top:16px"><h3 class="grow" style="margin:0">Место в каждом турнире</h3>${info('ladder')}</div>
-      <div class="ladder" style="--cw:${narrow ? 12 : 22}px" role="img" aria-label="Места по турнирам">${list.map((t, i) => `<div class="col" title="${esc(kindName(t))}, ${day(t.date)}: ${t.places[who]} место из ${t.n}">${Array.from({ length: maxN }, (_, k) => `<i class="${k >= t.n ? 'no' : k + 1 === t.places[who] ? 'me m' + Math.min(t.places[who], 4) : ''}"></i>`).join('')}<small>${i % every === 0 || i === list.length - 1 ? short(t.date) : ''}</small></div>`).join('')}</div>
+    return `<div class="tiles"><div class="tile"><span class="lbl">Медали</span><div class="medals">${medals.map((c, i) => `<span class="medal m${i + 1}${c ? '' : ' zero'}">${c}</span>`).join('')}</div></div>${unitTiles(ms)}</div>
+      ${list.length >= LADDER_MIN ? `<div><div class="lbl">Место в каждом турнире</div><div class="ladder" style="--cw:${narrow ? 12 : 22}px" role="img" aria-label="Места по турнирам">${list.map((t, i) => `<div class="col" title="${esc(kindName(t))}, ${day(t.date)}: ${t.places[who]} место из ${t.n}">${Array.from({ length: maxN }, (_, k) => `<i class="${k >= t.n ? 'no' : k + 1 === t.places[who] ? 'me m' + Math.min(t.places[who], 4) : ''}"></i>`).join('')}<small>${i % every === 0 || i === list.length - 1 ? short(t.date) : ''}</small></div>`).join('')}</div></div>` : ''}
       <div class="tt tours"><span class="h l">Место</span><span class="h l">Турнир</span><span class="h">Из</span><span class="h">В-Н-П</span>
       ${shown.map((t) => {
         const mine = E.sideMatches(t, who), x = unitOf(mine, 'rounds'), open = S.st.open === t.id;
@@ -612,7 +606,7 @@
           <span class="tn"><b>${esc(t.name || kindName(t))}</b><small>${day(t.date)}, ${scoreText(t)}</small></span><span class="r">${t.n}</span><span class="r">${wdl3(x)}</span></button>
           ${open ? `<div class="tfull">${stMatches(t, mine, who)}</div>` : ''}`;
       }).join('')}</div>
-      ${list.length > 5 ? `<button class="link" data-act="stAll" data-id="tours" style="margin-top:8px">${S.st.all.tours ? 'Свернуть' : `Все ${list.length}`}</button>` : ''}`;
+      ${list.length > 5 ? `<button class="link" data-act="stAll" data-id="tours">${S.st.all.tours ? 'Свернуть' : `Все ${list.length}`}</button>` : ''}`;
   }
 
   // Игры: каждый раунд считается отдельно, целую игру победой не считаем: за вечер парами играют с разными соперниками
@@ -620,15 +614,15 @@
     if (!list.length) return '<div class="hint">Игр с такими фильтрами нет. Выбери период подлиннее или другой счёт</div>';
     const ms = list.flatMap((t) => E.sideMatches(t, who)), share = unitsOf(ms).filter(isShare)[0];
     const shown = list.slice().reverse().slice(0, S.st.all.games ? list.length : 5);
-    return `<div class="tiles two">${unitTiles(ms)}</div>
-      <div class="tt games" style="margin-top:12px"><span class="h l">Игра</span><span class="h">Раунд.</span><span class="h">В-Н-П</span><span class="h">${share ? UNITS[share].head : ''}</span>
+    return `<div class="tiles">${unitTiles(ms)}</div>
+      <div class="tt games"><span class="h l">Игра</span><span class="h">Раунд.</span><span class="h">В-Н-П</span><span class="h">${share ? UNITS[share].head : ''}</span>
       ${shown.map((t) => {
         const mine = E.sideMatches(t, who), x = unitOf(mine, 'rounds'), u = share ? unitOf(mine, share) : null, open = S.st.open === t.id;
         return `<button class="trow" data-act="stOpen" data-id="${esc(t.id)}" aria-expanded="${open}"><span class="tn"><b>${esc(t.name || day(t.date))}</b><small>${t.name ? day(t.date) + ', ' : ''}${scoreText(t)}</small></span>
           <span class="r">${mine.length}</span><span class="r">${wdl3(x)}</span><span class="r">${u && u.n ? u.f + ':' + u.g : ''}</span></button>
           ${open ? `<div class="tfull">${stMatches(t, mine, who)}</div>` : ''}`;
       }).join('')}</div>
-      ${list.length > 5 ? `<button class="link" data-act="stAll" data-id="games" style="margin-top:8px">${S.st.all.games ? 'Свернуть' : `Все ${list.length}`}</button>` : ''}`;
+      ${list.length > 5 ? `<button class="link" data-act="stAll" data-id="games">${S.st.all.games ? 'Свернуть' : `Все ${list.length}`}</button>` : ''}`;
   }
 
   // Напарники или соперники таблицей: раунды, В-Н-П и проценты по каждой сущности столбцами, сортировка по заголовку.
@@ -645,7 +639,7 @@
       else put(mate(m).join('|') + '>' + them(m).join('|'), m);
     });
     const keys = Object.keys(by), scope = rivals ? 'rivals' + mode : 'partners';
-    const seg = rivals ? `<div class="seg small" style="margin-bottom:10px">${RMODES.map(([k, t]) => `<button class="${mode === k ? 'on' : ''}" data-act="stRmode" data-id="${k}">${t}</button>`).join('')}</div>` : '';
+    const seg = rivals ? `<div class="seg small">${RMODES.map(([k, t]) => `<button class="${mode === k ? 'on' : ''}" data-act="stRmode" data-id="${k}">${t}</button>`).join('')}</div>` : '';
     if (!keys.length) return seg + '<div class="hint">С такими фильтрами никого. Выбери период подлиннее или другой счёт</div>';
     const win = winUnit(ms), shares = unitsOf(ms).filter(isShare), cur = S.st.psort[scope] || (S.st.psort[scope] = { k: 'win', dir: rivals ? 1 : -1 });
     const rows = sortRows(keys.map((key) => {
@@ -662,11 +656,10 @@
     };
     const head = rivals ? (mode === 'one' ? 'Соперник' : mode === 'pair' ? 'Пара соперников' : 'Против пары') : 'Напарник';
     const shown = S.st.all[scope + S.st.kind] ? rows : rows.slice(0, 8);
-    return `<div class="${rivals ? 'rv' : 'pt'}">${seg}<div class="row" style="margin-bottom:4px"><span class="grow"></span>${info(rivals ? 'rivals' + mode : 'partners')}</div>
-      <div class="tt people" style="grid-template-columns:minmax(78px,1fr) 46px 50px 44px${' 50px'.repeat(shares.length)}"><span class="h l">${head}</span>${sortHead(scope, 'n', 'Раунд.', cur)}<span class="h">В-Н-П</span>${sortHead(scope, 'win', UNITS[win].head, cur)}${shares.map((k) => sortHead(scope, k, UNITS[k].head, cur)).join('')}
+    return `${seg}<div class="tt people" style="grid-template-columns:minmax(56px,1fr) auto auto${' auto'.repeat(shares.length)}"><span class="h l">${head}</span>${sortHead(scope, 'n', 'В-Н-П', cur)}${sortHead(scope, 'win', UNITS[win].head, cur)}${shares.map((k) => sortHead(scope, k, UNITS[k].head, cur)).join('')}
       ${shown.map((x) => `<${mode === 'one' ? `button class="trow${x.few ? ' few' : ''}" data-act="stWho" data-id="${esc(x.key)}"` : `div class="trow${x.few ? ' few' : ''}"`}>${nameCell(x.key)}
-        <span class="r">${x.n}</span><span class="r">${x.wdl}</span><span class="r pc">${pct(x.win)}</span>${shares.map((k) => `<span class="r">${x[k] == null ? '' : pct(x[k])}</span>`).join('')}</${mode === 'one' ? 'button' : 'div'}>`).join('')}</div>
-      ${rows.length > 8 ? `<button class="link" data-act="stAll" data-id="${scope + S.st.kind}" style="margin-top:8px">${S.st.all[scope + S.st.kind] ? 'Свернуть' : `Все ${rows.length}`}</button>` : ''}</div>`;
+        <span class="r">${x.wdl}</span><span class="r pc">${pct(x.win)}</span>${shares.map((k) => `<span class="r">${x[k] == null ? '' : pct(x[k])}</span>`).join('')}</${mode === 'one' ? 'button' : 'div'}>`).join('')}</div>
+      ${rows.length > 8 ? `<button class="link" data-act="stAll" data-id="${scope + S.st.kind}">${S.st.all[scope + S.st.kind] ? 'Свернуть' : `Все ${rows.length}`}</button>` : ''}`;
   }
 
   // Таблица всех игроков с теми же фильтрами: проценты по каждой сущности столбцами, сортировка по заголовку
@@ -684,20 +677,20 @@
       rows.push(row);
     });
     const sorted = sortRows(rows, cur);
-    return `<div class="sep"></div><div class="row"><h3 class="grow" style="margin:0">Все игроки</h3>${info('board')}</div>
-      <div class="tt board" style="grid-template-columns:20px minmax(78px,1fr)${tour ? ' 40px 62px' : ' 46px'} 44px${' 50px'.repeat(shares.length)}"><span class="h">#</span><span class="h l">Игрок</span>${tour ? sortHead(scope, 'tours', 'Турн.', cur) + sortHead(scope, 'medals', 'Медали', cur) : sortHead(scope, 'n', 'Раунд.', cur)}${sortHead(scope, 'win', UNITS[win].head, cur)}${shares.map((k) => sortHead(scope, k, UNITS[k].head, cur)).join('')}
-      ${sorted.map((x, i) => `<span class="n${x.few ? ' few' : ''}">${x.few ? '' : i + 1}</span><button class="trow${x.few ? ' few' : ''}" data-act="stWho" data-id="${esc(x.id)}"><span class="tn row" style="gap:6px">${avaHtml(player(x.id), 24)}<b class="${x.id === who ? 'me' : ''}">${esc(name(x.id))}</b></span>
-        ${tour ? `<span class="r">${x.tours}</span><span class="r"><span class="medals">${x.m.map((c, k) => (c ? `<span class="medal m${k + 1}">${c}</span>` : '')).join('')}</span></span>` : `<span class="r">${x.n}</span>`}<span class="r pc">${pct(x.win)}</span>${shares.map((k) => `<span class="r">${x[k] == null ? '' : pct(x[k])}</span>`).join('')}</button>`).join('')}</div>`;
+    return `<div class="card"><div class="row"><h3 class="grow">Все игроки</h3>${info('board')}</div>
+      <div class="tt board" style="grid-template-columns:auto minmax(56px,1fr)${tour ? ' auto' : ''} auto${' auto'.repeat(shares.length)}"><span class="h l">#</span><span class="h l">Игрок</span>${tour ? sortHead(scope, 'medals', 'Медали', cur) : ''}${sortHead(scope, 'win', UNITS[win].head, cur)}${shares.map((k) => sortHead(scope, k, UNITS[k].head, cur)).join('')}
+      ${sorted.map((x, i) => `<span class="n${x.few ? ' few' : ''}">${x.few ? '' : i + 1}</span><button class="trow${x.few ? ' few' : ''}" data-act="stWho" data-id="${esc(x.id)}"><span class="tn"><span class="nm">${avaHtml(player(x.id), 20)}<b class="${x.id === who ? 'me' : ''}">${esc(name(x.id))}</b></span><small>${tour ? cnt(x.tours, 'турнир', 'турнира', 'турниров') : cnt(x.n, ...W.round)}</small></span>
+        ${tour ? `<span class="r"><span class="medals">${x.m.map((c, k) => (c ? `<span class="medal m${k + 1}">${c}</span>` : '')).join('')}</span></span>` : ''}<span class="r pc">${pct(x.win)}</span>${shares.map((k) => `<span class="r">${x[k] == null ? '' : pct(x[k])}</span>`).join('')}</button>`).join('')}</div></div>`;
   }
 
-  // Одна карточка: переключатель и фильтры сверху действуют и на свою статистику, и на таблицу всех игроков внизу
+  // Своя статистика по вкладкам и ниже отдельной карточкой все игроки, с теми же фильтрами из шапки
   function stSection(who, all) {
     const st = S.st, list = all.filter(inSection), mine = list.filter((t) => t.places[who] != null), tour = st.kind === 'tour';
     const subs = tour ? [['places', 'Места'], ['partners', 'Напарники'], ['rivals', 'Соперники']] : [['results', 'Результаты'], ['partners', 'Напарники'], ['rivals', 'Соперники']];
     const body = st.sub === 'places' ? stPlaces(who, mine) : st.sub === 'results' ? stResults(who, mine) : stPeople(who, mine.flatMap((t) => E.sideMatches(t, who)), st.sub === 'rivals');
-    return `<div class="card">${stKindBar(all)}
-      <div class="seg" style="margin-bottom:12px">${subs.map(([k, t]) => `<button class="${st.sub === k ? 'on' : ''}" data-act="stSub" data-id="${k}">${t}</button>`).join('')}</div>
-      ${body}${stBoard(who, list)}</div>`;
+    const tip = st.sub === 'places' ? INFO.units + (mine.length >= LADDER_MIN ? '. ' + INFO.ladder : '') : st.sub === 'results' ? INFO.units : st.sub === 'partners' ? 'partners' : 'rivals' + st.rmode;
+    return `<div class="card"><div class="bar2"><div class="seg">${subs.map(([k, t]) => `<button class="${st.sub === k ? 'on' : ''}" data-act="stSub" data-id="${k}">${t}</button>`).join('')}</div>${info(tip)}</div>
+      ${body}</div>${stBoard(who, list)}`;
   }
 
   function statsView() {
@@ -707,7 +700,7 @@
     if (!player(S.st.who)) S.st.who = mine ? mine.id : ((S.players.find((p) => all.some((t) => t.places[p.id] != null)) || S.players[0] || {}).id || '');
     const who = S.st.who;
     if (!who) return '<div class="card hint">Игроков пока нет. Статистика появится после первых игр</div>';
-    return `<div class="st">${stHead(who)}${stSummary(who, all)}${stWins(who, all)}${stSection(who, all)}</div>`;
+    return `<div class="st">${stHead(who, all)}${stWins(who, all.filter(inFilters))}${stSection(who, all)}</div>`;
   }
 
   // Победа, ничья или поражение стороны матча. Ошибочный счёт не подсвечиваем
@@ -828,7 +821,7 @@
     return `
       <div class="card"><div class="row"><button class="btn ghost" data-act="tab" data-id="tours">‹ Игры</button><div class="grow"></div>
         ${manage ? '<button class="btn danger" data-act="deleteTour">Удалить</button>' : ''}</div>
-        <h2 style="margin-top:10px">${esc(tourTitle(t))}</h2>
+        <h2 style="margin-top:12px">${esc(tourTitle(t))}</h2>
         ${edit ? `<div class="row" style="margin-top:4px"><span class="hint">Дата</span><input type="date" id="t-date" value="${esc(t.date)}" style="width:auto"></div>`
           : `<div class="hint">${esc(dateLabel(t.date))}</div>`}
         <div class="rules-line">${esc(E.rulesText(t))}</div>
@@ -1007,13 +1000,13 @@
       <div class="card">${S.players.map((p) => `<div class="item">${avaHtml(p, 44)}
         <div class="grow"><input data-rename="${esc(p.id)}" value="${esc(p.name)}">
           ${p.tg_id ? `<div class="hint" style="margin-top:2px">${esc(p.tg_name) + (p.username ? ' @' + esc(p.username) : '')}</div>`
-            : `<input data-nick="${esc(p.id)}" value="${p.username ? '@' + esc(p.username) : ''}" placeholder="@ник в Telegram, если знаешь" style="margin-top:4px;font-size:14px;padding:6px 8px">`}
+            : `<input data-nick="${esc(p.id)}" value="${p.username ? '@' + esc(p.username) : ''}" placeholder="@ник в Telegram, если знаешь" style="margin-top:4px">`}
           <div class="row wrap" style="margin-top:6px;gap:6px">
-            <label class="btn ghost" style="margin:0;font-size:14px;padding:6px 10px;color:inherit">Фото<input type="file" accept="image/*" data-photo="${esc(p.id)}" hidden></label>
-            ${p.tg_id ? `<button class="btn ghost" style="font-size:14px;padding:6px 10px" data-act="tgPhoto" data-id="${esc(p.id)}">Фото из Telegram</button>` : ''}
-            <select data-merge="${esc(p.id)}" style="width:auto;font-size:14px;padding:6px 8px"><option value="">Это тот же, что…</option>
+            <label class="btn ghost small" style="margin:0;color:inherit">Фото<input type="file" accept="image/*" data-photo="${esc(p.id)}" hidden></label>
+            ${p.tg_id ? `<button class="btn ghost small" data-act="tgPhoto" data-id="${esc(p.id)}">Фото из Telegram</button>` : ''}
+            <select data-merge="${esc(p.id)}" style="width:auto"><option value="">Это тот же, что…</option>
               ${S.players.filter((x) => x.id !== p.id).map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select>
-            <button class="btn danger" style="font-size:14px;padding:6px 10px" data-act="delPlayer" data-id="${esc(p.id)}">Удалить</button>
+            <button class="btn danger small" data-act="delPlayer" data-id="${esc(p.id)}">Удалить</button>
           </div></div></div>`).join('') || '<div class="hint">Пока никого</div>'}</div>`;
   }
 
@@ -1201,8 +1194,8 @@
       window.scrollTo(0, document.body.scrollHeight);
     }),
     sendSchedule: () => sendTourText(E.FORMATS[S.view.t.format].dynamic ? 'Последний раунд текстом' : 'Расписание текстом', E.scheduleText(S.view.t, name, E.FORMATS[S.view.t.format].dynamic)),
-    sendResults: () => sendTourText('Итоги текстом: таблица', E.resultsText(S.view.t, name, `Итоги: ${tourTitle(S.view.t).toLowerCase()}`)),
-    sendRound: (ri) => sendTourText(`Итог раунда ${Number(ri) + 1} текстом`, E.roundText(S.view.t, Number(ri), name, tourTitle(S.view.t))),
+    sendResults: () => sendTourText('Итоги текстом: таблица', E.resultsText(S.view.t, name, `Итоги: ${tourTitleTg(S.view.t).toLowerCase()}`)),
+    sendRound: (ri) => sendTourText(`Итог раунда ${Number(ri) + 1} текстом`, E.roundText(S.view.t, Number(ri), name, tourTitleTg(S.view.t))),
     stKind: (k) => { Object.assign(S.st, { kind: k, sub: k === 'tour' ? 'places' : 'results', open: '', score: '' }); render(); },
     stSub: (k) => { S.st.sub = k; render(); },
     stOpen: (id) => { S.st.open = S.st.open === id ? '' : id; render(); },
@@ -1457,10 +1450,23 @@
     saveScoreSoon(t, ri, mi);
   });
 
+  // Палитра своя, от Telegram берём только светлую или тёмную тему; шапку и фон Telegram красим под страницу
+  function paintTheme() {
+    document.documentElement.dataset.theme = tg.colorScheme === 'dark' ? 'dark' : 'light';
+    const css = getComputedStyle(document.documentElement), v = (k) => css.getPropertyValue(k).trim();
+    if (tg.isVersionAtLeast('6.1')) tg.setBackgroundColor(v('--page'));
+    if (tg.isVersionAtLeast('6.9')) tg.setHeaderColor(v('--card'));
+  }
+
   async function start() {
     if (tg) {
       tg.ready();
       tg.expand();
+      paintTheme();
+      tg.onEvent('themeChanged', paintTheme);
+      // Свайп вниз по таблице, которая листается вбок, iPhone отдавал Telegram, и тот сворачивал приложение.
+      // Закрыть по-прежнему можно крестиком или свайпом за шапку Telegram
+      if (tg.isVersionAtLeast('7.7')) tg.disableVerticalSwipes();
     }
     if (!API && !window.MockApi) {
       await new Promise((ok, fail) => {
