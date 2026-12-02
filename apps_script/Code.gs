@@ -148,11 +148,18 @@ function checkKey(key) {
 function whoIs(user) {
   const id = String(user.id), admin = id === prop('ADMIN_ID'), cache = CacheService.getScriptCache();
   if (!cache.get('u' + id)) {
-    if (!admin && !isChatMember(id)) throw new Error(prop('ADMIN_ID') ? 'Нет доступа: «Падел» открыт только участникам чата падела' : 'Нет доступа. Если ты организатор, напиши боту /start');
+    if (!admin && !inList(user) && !isChatMember(id)) throw new Error(prop('ADMIN_ID') ? 'Нет доступа: «Падел» открыт только участникам чата падела' : 'Нет доступа. Если ты организатор, напиши боту /start');
     ensurePlayer(user);
     cache.put('u' + id, '1', 21600);
   }
   return { id, admin };
+}
+
+// Есть в «Игроках»: уже привязан по Telegram или организатор заранее вписал его @ник. Таких пускаем и без чата.
+// Ничего не отправляем: человек узнает о доступе, только если сам откроет «Падел»
+function inList(user) {
+  const id = String(user.id), nick = cleanNick(user.username);
+  return rows('players').some((p) => p.tg_id === id || (!!nick && !p.tg_id && cleanNick(p.username) === nick));
 }
 
 // Участник хотя бы одного привязанного чата. Telegram отвечает про чужих людей, только если бот админ в чате
