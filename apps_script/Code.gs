@@ -43,10 +43,12 @@ function setup() {
 // Раз в минуту по триггеру: забирает новые голоса и команды из Telegram.
 // Новый голос в анонсе, чьи карточки уже в чате: просим GitHub их перерисовать
 function sync() {
+  BOOK = null;
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) return;
   try {
     syncUpdates();
+    fillAvatars();
     if (prop('REDRAW')) {
       setProp('REDRAW', '');
       askRedraw();
@@ -84,13 +86,20 @@ function doGet() {
   return ContentService.createTextOutput('Падел-бот работает');
 }
 
-// Запросы страницы. Подпись Telegram проверяется ключом бота, дальше роль: организатор или участник чата падела
+// Запросы страницы. Подпись Telegram проверяется ключом бота, дальше роль: организатор или участник чата падела.
+// В очередь (блокировку) встаёт только запись. Открытие страницы (state) и турнир раз в 20 секунд её не ждут:
+// 20 человек, открывших «Падел» разом, читают таблицу параллельно, а не друг за другом по 25 секунд ожидания.
+// Не дождался очереди: отвечаем busy, страница повторит сама
+const BUSY = new Error('busy');
 function doPost(e) {
-  let out;
+  const t0 = Date.now();
+  BOOK = null;
+  let out, action = '';
   const lock = LockService.getScriptLock();
   let locked = false;
   try {
     const req = JSON.parse(e.postData.contents);
+    action = req.action;
     if (req.key !== undefined) {
       // GitHub Actions перерисовывает карточки по расписанию: входит по общему секрету, а не подписью Telegram
       checkKey(req.key);
@@ -103,18 +112,21 @@ function doPost(e) {
       const user = checkInit(req.initData);
       // старая страница пишет турнир целиком и затёрла бы чужой счёт, поэтому её не пускаем
       if (!(Number(req.v) >= 4)) throw new Error('Страница устарела: закрой «Падел» и открой заново');
-      // чтение турнира идёт раз в 20 секунд с каждого открытого телефона, ему блокировка не нужна.
-      // Первый запрос со страницы всегда state, поэтому новый человек записывается в игроки под блокировкой
-      if (req.action !== 'getTournament') {
-        lock.waitLock(25000);
+      const write = () => {
+        if (locked) return;
+        if (!lock.tryLock(25000)) throw BUSY;
         locked = true;
-      }
-      out = handle(req, whoIs(user));
+      };
+      const who = whoIs(user, write);
+      // state пишет только у организатора: он забирает свежие голоса из Telegram
+      if (req.action !== 'getTournament' && !(req.action === 'state' && !who.admin)) write();
+      out = handle(req, who);
     }
   } catch (err) {
-    out = { error: String((err && err.message) || err) };
+    out = err === BUSY ? { error: 'Сервер занят, попробуй ещё раз', busy: true } : { error: String((err && err.message) || err) };
   } finally {
     if (locked) lock.releaseLock();
+    console.log(action + ': ' + (Date.now() - t0) + ' мс' + (locked ? ', с очередью' : '') + (out && out.error ? ', ошибка: ' + out.error : ''));
   }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -144,12 +156,17 @@ function checkKey(key) {
 }
 
 // Организатор или участник чата падела. Членство спрашиваем у Telegram раз в 6 часов на человека:
-// вышедший из чата теряет доступ не сразу, а в пределах этих 6 часов
-function whoIs(user) {
+// вышедший из чата теряет доступ не сразу, а в пределах этих 6 часов.
+// write(): встать в очередь на запись. Нужна, только если человека ещё нет в «Игроках»: проверка раз в 6 часов
+// у всех истекает к утру, и без этого вся компания перед турниром снова стояла бы в очереди
+function whoIs(user, write) {
   const id = String(user.id), admin = id === prop('ADMIN_ID'), cache = CacheService.getScriptCache();
   if (!cache.get('u' + id)) {
     if (!admin && !inList(user) && !isChatMember(id)) throw new Error(prop('ADMIN_ID') ? 'Нет доступа: «Падел» открыт только участникам чата падела' : 'Нет доступа. Если ты организатор, напиши боту /start');
-    ensurePlayer(user);
+    if (!rows('players').some((p) => p.tg_id === id)) {
+      write();
+      ensurePlayer(user, true);
+    }
     cache.put('u' + id, '1', 21600);
   }
   return { id, admin };
@@ -177,8 +194,10 @@ function isChatMember(id) {
 
 /* ---------- таблица ---------- */
 
+// Таблицу открываем один раз за запуск: openById медленный, а за один вход листов читается пять-восемь
+let BOOK = null;
 function sheet(name) {
-  const ss = SpreadsheetApp.openById(prop('SHEET_ID'));
+  const ss = BOOK || (BOOK = SpreadsheetApp.openById(prop('SHEET_ID')));
   let sh = ss.getSheetByName(name);
   if (!sh) {
     sh = ss.insertSheet(name);
@@ -217,13 +236,15 @@ function upsert(name, obj) {
   writeRow(sh, i < 0 ? sh.getLastRow() + 1 : i + 2, toRow(name, obj));
 }
 
-// Перезаписать лист целиком: для удаления и массовой замены, строк у нас сотни, не миллионы
+// Перезаписать лист целиком: для удаления и массовой замены, строк у нас сотни, не миллионы.
+// Сначала новое поверх старого, потом стираем лишний хвост: чтение без очереди не застанет лист пустым
 function rewrite(name, list) {
   const sh = sheet(name), n = sh.getLastRow() - 1, w = SCHEMA[name].length;
-  if (n > 0) sh.getRange(2, 1, n, w).clearContent();
-  if (!list.length) return;
-  if (list.length + 1 > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), list.length + 200);
-  sh.getRange(2, 1, list.length, w).setNumberFormat('@').setValues(list.map((r) => toRow(name, r)));
+  if (list.length) {
+    if (list.length + 1 > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), list.length + 200);
+    sh.getRange(2, 1, list.length, w).setNumberFormat('@').setValues(list.map((r) => toRow(name, r)));
+  }
+  if (n > list.length) sh.getRange(list.length + 2, 1, n - list.length, w).clearContent();
 }
 
 const newId = (prefix) => prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -370,19 +391,31 @@ const sinceDay = () => new Date(Date.now() - 864e5).toISOString().slice(0, 10);
 
 // Новый голосующий становится игроком с именем и фото из Telegram. Имя потом можно поменять на странице.
 // Если организатор заранее вписал его @ник игроку без Telegram, голос попадает этому игроку: имя и фото остаются его
-function ensurePlayer(u) {
+// quick: человек открыл «Падел» впервые. Фото не качаем, это три запроса к Telegram: его подтянет sync в течение минуты
+function ensurePlayer(u, quick) {
   const all = rows('players'), found = all.find((p) => p.tg_id === String(u.id));
+  const photo = () => (quick ? '' : tgAvatar(u.id));
   if (found) return found;
   const tgName = [u.first_name, u.last_name].filter(Boolean).join(' ');
   const nick = cleanNick(u.username), waiting = nick && all.find((p) => !p.tg_id && cleanNick(p.username) === nick);
   if (waiting) {
-    Object.assign(waiting, { tg_id: String(u.id), tg_name: tgName, username: u.username, avatar: waiting.avatar || tgAvatar(u.id) });
+    Object.assign(waiting, { tg_id: String(u.id), tg_name: tgName, username: u.username, avatar: waiting.avatar || photo() });
     upsert('players', waiting);
     return waiting;
   }
-  const p = { id: 'tg' + u.id, name: tgName, tg_id: String(u.id), tg_name: tgName, username: u.username || '', avatar: tgAvatar(u.id) };
+  const p = { id: 'tg' + u.id, name: tgName, tg_id: String(u.id), tg_name: tgName, username: u.username || '', avatar: photo() };
   append('players', p);
   return p;
+}
+
+// Фото тех, кто вошёл без него (ensurePlayer quick). По три за запуск, у кого фото скрыто, пробуем раз в 6 часов
+function fillAvatars() {
+  const cache = CacheService.getScriptCache();
+  rows('players').filter((p) => p.tg_id && !p.avatar && !cache.get('av' + p.tg_id)).slice(0, 3).forEach((p) => {
+    cache.put('av' + p.tg_id, '1', 21600);
+    const avatar = tgAvatar(p.tg_id);
+    if (avatar) upsert('players', Object.assign(p, { avatar }));
+  });
 }
 
 function tgAvatar(userId) {
@@ -447,12 +480,15 @@ const ACTIONS = {
   state: (req, who) => {
     // свежие голоса нужны организатору для опросов, остальным хватает триггера раз в минуту
     if (who.admin) syncUpdates();
+    // читаем без очереди: пустые строки, если застали стирание хвоста листа, пропускаем
+    const players = rows('players').filter((p) => p.id), tournaments = rows('tournaments').map(parseTour).filter(Boolean);
     return {
-      me: who,
-      players: rows('players'),
-      events: rows('events').map(parseEvent),
-      votes: rows('votes'),
-      tournaments: rows('tournaments').map(parseTour).filter(Boolean),
+      // played: страница прячет кнопки создания и правки у того, кто ещё не играл; запрещает это сервер, в handle
+      me: Object.assign({}, who, { played: who.admin || played(who, players, tournaments) }),
+      players,
+      events: rows('events').filter((e) => e.id).map(parseEvent),
+      votes: rows('votes').filter((v) => v.event_id),
+      tournaments,
       chat: prop('CHAT_TITLE') || (prop('CHAT_ID') ? 'привязан' : ''),
       chats: who.admin ? chatList() : [],
       sheet: who.admin ? sheetUrl() : '',
@@ -643,10 +679,22 @@ const ACTIONS = {
         }));
       }
     } else t.owner = who.id;
+    // анонс задаётся при создании, дальше его меняет только организатор через linkTour: страница с устаревшим турниром не затрёт
+    t.event = old ? old.event || '' : String(t.event || '');
     t.editors = (t.editors || []).map(String).filter((x, i, a) => x !== t.owner && a.indexOf(x) === i);
     t.rev = Number(old ? old.rev || 0 : 0) + 1;
     writeTour(t);
     if (old) notifyOwner(t, who, 'меняет расписание, состав или дату');
+    return { tournament: t };
+  },
+
+  // Привязка турнира или игры к анонсу: по составу привязанных считаются часы. Пустой event отвязывает.
+  // Только организатор (нет в MEMBER_ACTIONS), автору турнира уведомление не шлём: расписание не меняется
+  linkTour: ({ id, event }) => {
+    const t = findTour(id);
+    if (!t) throw new Error('Турнир не найден');
+    t.event = event ? String(findEvent(event).id) : '';
+    writeTour(t);
     return { tournament: t };
   },
 
@@ -661,7 +709,7 @@ const ACTIONS = {
     m.sa = score(sa);
     m.sb = score(sb);
     writeTour(t);
-    notifyOwner(t, who, 'вносит счёт ' + (m.sa == null ? '?' : m.sa) + ':' + (m.sb == null ? '?' : m.sb) + ' (раунд ' + (Number(ri) + 1) + ', корт ' + m.court + ')');
+    notifyOwner(t, who, 'вносит счёт ' + (m.sa == null ? '?' : m.sa) + ':' + (m.sb == null ? '?' : m.sb) + ' (матч ' + (Number(ri) + 1) + ', корт ' + m.court + ')');
     return { tournament: t };
   },
 
@@ -758,10 +806,19 @@ function botName() {
 // Участнику чата можно только это, остальное только организатору
 // Писать в чаты (расписания, итоги, опросы, карточки) может только организатор
 const MEMBER_ACTIONS = ['state', 'getTournament', 'addPlayers', 'saveTournament', 'setScore', 'deleteTournament'];
+const READ_ACTIONS = ['state', 'getTournament'];
+
+// Сыграл хотя бы в одном турнире или игре: только такие участники создают турниры и вносят счёт
+function played(who, players, tours) {
+  const p = (players || rows('players')).find((x) => x.tg_id === who.id);
+  return !!p && (tours || rows('tournaments').map(parseTour).filter(Boolean)).some((t) => (t.players || []).indexOf(p.id) >= 0);
+}
 
 function handle(req, who) {
   const f = ACTIONS[req.action];
   if (!f) throw new Error('Неизвестное действие ' + req.action);
   if (!who || (!who.admin && MEMBER_ACTIONS.indexOf(req.action) < 0)) throw new Error('Это может только организатор');
+  // кто ещё ни разу не играл, только смотрит: ничего не создаёт и не правит
+  if (!who.admin && READ_ACTIONS.indexOf(req.action) < 0 && !played(who)) throw new Error('Смотреть можно, а создавать турниры и вносить счёт можно после первой игры');
   return f(req, who);
 }
