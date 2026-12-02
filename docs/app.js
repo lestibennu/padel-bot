@@ -17,10 +17,19 @@
     if (!API) return window.MockApi(action, JSON.parse(JSON.stringify(data || {})));
     // v: сервер не пускает старые страницы, которые писали турнир целиком
     const body = JSON.stringify(Object.assign({ action, v: 4, initData: tg ? tg.initData : '' }, data));
+    const read = ['state', 'getTournament'].includes(action), pause = (i) => new Promise((ok) => setTimeout(ok, 1000 * 2 ** i));
     // busy: сервер не дождался очереди на запись, ничего не записал. Повторяем через 1, 2 и 4 секунды
     for (let i = 0; ; i++) {
-      const j = await (await fetch(API, { method: 'POST', body })).json();
-      if (j.busy && i < 3) { await new Promise((ok) => setTimeout(ok, 1000 * 2 ** i)); continue; }
+      let j = null;
+      try {
+        j = await (await fetch(API, { method: 'POST', body })).json();
+      } catch (e) {
+        // нет сети или Google отдал страницу ошибки вместо ответа скрипта (Safari пишет «The string did not match the expected pattern»).
+        // Чтение повторяем, запись нет: она могла пройти, второй раз ушло бы два сообщения в чат
+        if (read && i < 2) { await pause(i); continue; }
+        throw new Error(read ? 'Сервер Google не ответил' : 'Сервер Google не ответил. Проверь, сохранилось ли, прежде чем повторять');
+      }
+      if (j.busy && i < 3) { await pause(i); continue; }
       if (j.error) throw Object.assign(new Error(j.error), { server: true, busy: !!j.busy });
       return j;
     }
@@ -331,24 +340,45 @@
 
   function newGameDraft() {
     const d = newDraft();
-    return { name: '', date: d.date, fromEvent: d.fromEvent, courts: 1, players: d.players, scoring: { type: 'bestof', target: 6, deuce: 'golden' }, mode: 'fixed', pairs: [] };
+    return { name: '', date: d.date, fromEvent: d.fromEvent, courts: 1, players: d.players, scoring: { type: 'bestof', target: 6, deuce: 'golden' }, mode: 'fixed', pairs: [], count: 0, seed: Math.floor(Math.random() * 1e9) };
   }
 
-  // Один полный круг при постоянных парах: каждая пара с каждой. Дальше порядок повторяется, матчи в игре добавляются по ходу
-  function gamePreviewHtml(d) {
-    const g = { format: 'game', mode: 'fixed', players: d.pairs.flat(), pairs: d.pairs, courts: d.courts, rounds: [] };
-    const k = (p) => p.slice().sort().join('|'), need = d.pairs.length * (d.pairs.length - 1) / 2, met = new Set();
-    while (met.size < need && g.rounds.length < 30) {
-      E.nextRound(g);
-      g.rounds[g.rounds.length - 1].matches.forEach((m) => met.add([k(m.a), k(m.b)].sort().join('>')));
+  // Матчи игры, которые создаются сразу. d.count не выбрано: постоянные пары на полный круг, меняющиеся на один-два круга отдыха.
+  // Постоянные пары идут по очереди, как «+ Матч». Меняются: как в американо, напарники почти не повторяются, отдыхают по очереди
+  function gamePlan(d) {
+    if (d.mode === 'fixed') {
+      if (d.pairs.length < 2) return null;
+      const g = { format: 'game', mode: 'fixed', players: d.pairs.flat(), pairs: d.pairs, courts: d.courts, rounds: [] };
+      const k = (p) => p.slice().sort().join('|'), need = d.pairs.length * (d.pairs.length - 1) / 2, met = new Set();
+      let circle = 0;
+      while ((!circle || g.rounds.length < (d.count || 0)) && g.rounds.length < 30) {
+        E.nextRound(g);
+        g.rounds[g.rounds.length - 1].matches.forEach((m) => met.add([k(m.a), k(m.b)].sort().join('>')));
+        if (!circle && met.size >= need) circle = g.rounds.length;
+      }
+      return { rounds: g.rounds.slice(0, d.count || circle || g.rounds.length), circle };
     }
+    const N = d.players.length;
+    if (N < 4) return null;
+    const { cycle } = E.restPlan(N, Math.min(d.courts, Math.floor(N / 4)), 1);
+    const a = { format: 'americano', players: d.players.slice(), courts: d.courts, roundsPlanned: d.count || Math.min(20, cycle * Math.ceil(4 / cycle)), scoring: d.scoring, rounds: [] };
+    return { rounds: E.generate(a, d.seed).rounds, circle: 0 };
+  }
+
+  function gamePreviewHtml(d) {
+    const plan = gamePlan(d);
+    if (!plan) return '';
+    const fixed = d.mode === 'fixed', rounds = plan.rounds, n = rounds.length, M = rounds[0].matches.length;
     const side = (p) => `<span class="pp"><span class="two">${p.map((id) => avaHtml(player(id), 22)).join('')}</span><span>${esc(p.map(name).join(' и '))}</span></span>`;
-    const rests = g.rounds.some((r) => r.rest.length), M = g.rounds[0].matches.length, n = g.rounds.length;
-    const sum = met.size < need ? `Первые ${cnt(n, 'матч', 'матча', 'матчей')}` : `Полный круг: ${cnt(n, 'матч', 'матча', 'матчей')}${M > 1 ? `, на ${M} кортах сразу` : ''}, каждая пара сыграет с каждой`;
-    return `<label>Так пойдут матчи</label>
-      <div class="hint">${sum}. Сколько матчей играть, решаете по ходу: в игре есть кнопка «+ Матч», после круга порядок повторяется</div>
+    const restOf = (r) => (fixed ? d.pairs.filter((p) => p.every((id) => r.rest.includes(id))) : r.rest.map((id) => [id])).map(side).join('');
+    const rests = rounds.some((r) => r.rest.length);
+    const about = fixed ? (plan.circle ? `Полный круг, каждая пара с каждой: ${cnt(plan.circle, 'матч', 'матча', 'матчей')}${M > 1 ? `, на ${M} кортах сразу` : ''}. ` : '')
+      : 'Напарники меняются, как в американо: повторов как можно меньше, отдыхают по очереди. ';
+    return `<label>Сколько матчей создать сразу</label><select id="g-count">${Array.from({ length: Math.max(20, n) }, (_, i) => i + 1).map((i) => `<option${i === n ? ' selected' : ''}>${i}</option>`).join('')}</select>
+      <div class="hint" style="margin-top:6px">${about}Потом можно добавить «+ Матч» и поменять состав любого матча</div>
+      <div class="row" style="margin-top:14px"><label class="grow" style="margin:0">Так пойдут матчи</label>${fixed ? '' : '<button class="btn ghost small" data-act="gReseed">Перемешать</button>'}</div>
       <div class="plan${rests ? '' : ' norest'}"><span class="h">№</span><span class="h">Кто с кем</span>${rests ? '<span class="h">Отдыхают</span>' : ''}
-        ${g.rounds.map((r, i) => `<span class="c n">${i + 1}</span><div class="c">${r.matches.map((m) => `<div class="ct">${side(m.a)}<span class="vs">против</span>${side(m.b)}</div>`).join('')}</div>${rests ? `<div class="c">${d.pairs.filter((p) => p.every((id) => r.rest.includes(id))).map(side).join('')}</div>` : ''}`).join('')}</div>`;
+        ${rounds.map((r, i) => `<span class="c n">${i + 1}</span><div class="c">${r.matches.map((m) => `<div class="ct">${side(m.a)}<span class="vs">против</span>${side(m.b)}</div>`).join('')}</div>${rests ? `<div class="c">${restOf(r)}</div>` : ''}`).join('')}</div>`;
   }
 
   function newGameView() {
@@ -375,8 +405,8 @@
             ${i ? `<button class="btn ghost small" data-act="gUp" data-id="${i}" aria-label="Выше">↑</button>` : ''}<button class="btn ghost small" data-act="gUnpair" data-id="${i}" aria-label="Разбить пару">✕</button></div>`).join('')}</div>
           ${single.length ? `<div class="chips" style="margin-top:8px">${single.map((id) => chip(id, 'gPick', S.gpick === id)).join('')}</div>` : ''}
           ${single.length && d.pairs.length ? `<div class="hint" style="color:var(--warn);margin-top:6px">Без пары в игру не попадут: ${esc(single.map(name).join(', '))}. Составь им пару или убери</div>` : ''}
-          ${d.pairs.length >= 2 ? gamePreviewHtml(d) : ''}`
-        : '<div class="hint" style="margin-top:10px">Первый матч по порядку, дальше каждый новый матч повторяет прошлый. Кого поменять, нажимаешь прямо в матче: игрока и того, кто его заменит</div>'}
+          ${gamePreviewHtml(d)}`
+        : `<div class="hint" style="margin-top:10px">Новый матч по «+ Матч» повторяет прошлый, состав любого матча меняется кнопкой «Состав»</div>${gamePreviewHtml(d)}`}
         <div class="btns"><button class="btn wide" data-act="createGame"${ok ? '' : ' disabled'}>Начать игру</button></div></div>`;
   }
 
@@ -573,7 +603,7 @@
   const INFO = {
     units: GLOSS.join('\n'),
     ladder: ['Места в каждом турнире: столбик это турнир, клеток столько, сколько было мест, первое место сверху', 'Обведено место игрока. Медали своим цветом, остальные места синим. Если турниров много, ряд листается, свежие справа'].join('\n'),
-    board: ['Все, кто играл с выбранными наверху фильтрами: период, формат и счёт', 'T: сколько турниров сыграл', 'M: сколько матчей сыграл', 'H: сколько часов наиграл. Часы идут от анонса, к которому привязан турнир или игра', 'Мед: медали, сколько раз занял 1-е, 2-е и 3-е место', SORT, ...GLOSS.slice(5)].join('\n'),
+    board: ['Все, кто играл с выбранными наверху фильтрами: период, формат и счёт', 'T: сколько турниров сыграл', 'M: сколько матчей сыграл', 'H: сколько часов наиграл. Часы идут от анонса, к которому привязан турнир или игра. 0: ни одна игра человека за период не привязана к анонсу', 'Мед: медали, сколько раз занял 1-е, 2-е и 3-е место', SORT, ...GLOSS.slice(5)].join('\n'),
     links: ['Часы игры считаются по анонсу: его длительность получает каждый, кто сыграл в привязанном турнире или игре', 'Турнир или игра, созданные с составом «из анонса», привязываются сами', 'Анонс без привязки часов не даёт, даже если опрос был'].join('\n'),
     partners: ['Напарники: проценты по матчам, сыгранным в паре с этим человеком', 'Нажми на человека, откроется его статистика', SORT, ...GLOSS.slice(5)].join('\n'),
     rivalspair: ['Пары соперников: оба человека вместе. Проценты по матчам против этой пары', SORT, ...GLOSS.slice(5)].join('\n'),
@@ -777,11 +807,11 @@
       shares.forEach((k) => { const u = unitOf(ms, k); row[k] = u.n ? u.rate : null; });
       rows.push(row);
     });
-    const sorted = sortRows(rows, cur), hasH = rows.some((x) => x.h);
+    const sorted = sortRows(rows, cur);
     return `<div class="card"><div class="row"><h3 class="grow">Все игроки</h3>${info('board')}</div>
-      <div class="tt board" style="grid-template-columns:auto minmax(56px,1fr) auto${hasH ? ' auto' : ''}${tour ? ' auto' : ''} auto${' auto'.repeat(shares.length)}"><span class="h l">#</span><span class="h l">Игрок</span>${tour ? sortHead(scope, 'tours', 'T', cur) : sortHead(scope, 'n', 'M', cur)}${hasH ? sortHead(scope, 'h', 'H', cur) : ''}${tour ? sortHead(scope, 'medals', 'Мед', cur) : ''}${sortHead(scope, 'win', wrHead(win), cur)}${shares.map((k) => sortHead(scope, k, wrHead(k), cur)).join('')}
+      <div class="tt board" style="grid-template-columns:auto minmax(56px,1fr) auto auto${tour ? ' auto' : ''} auto${' auto'.repeat(shares.length)}"><span class="h l">#</span><span class="h l">Игрок</span>${tour ? sortHead(scope, 'tours', 'T', cur) : sortHead(scope, 'n', 'M', cur)}${sortHead(scope, 'h', 'H', cur)}${tour ? sortHead(scope, 'medals', 'Мед', cur) : ''}${sortHead(scope, 'win', wrHead(win), cur)}${shares.map((k) => sortHead(scope, k, wrHead(k), cur)).join('')}
       ${sorted.map((x, i) => `<span class="n${x.few ? ' few' : ''}">${x.few ? '' : i + 1}</span><button class="trow${x.few ? ' few' : ''}" data-act="stWho" data-id="${esc(x.id)}"><span class="tn row" style="gap:6px">${avaHtml(player(x.id), 24)}<b class="${x.id === who ? 'me' : ''}">${esc(name(x.id))}</b></span>
-        <span class="r">${tour ? x.tours : x.n}</span>${hasH ? `<span class="r">${x.h ? hrs(x.h) : ''}</span>` : ''}${tour ? `<span class="r"><span class="medals">${x.m.map((c, k) => (c ? `<span class="medal m${k + 1}">${c}</span>` : '')).join('')}</span></span>` : ''}<span class="r pc">${pct(x.win)}</span>${shares.map((k) => `<span class="r">${x[k] == null ? '' : pct(x[k])}</span>`).join('')}</button>`).join('')}</div></div>`;
+        <span class="r">${tour ? x.tours : x.n}</span><span class="r">${hrs(x.h)}</span>${tour ? `<span class="r"><span class="medals">${x.m.map((c, k) => (c ? `<span class="medal m${k + 1}">${c}</span>` : '')).join('')}</span></span>` : ''}<span class="r pc">${pct(x.win)}</span>${shares.map((k) => `<span class="r">${x[k] == null ? '' : pct(x[k])}</span>`).join('')}</button>`).join('')}</div></div>`;
   }
 
   // Своя статистика по вкладкам и ниже отдельной карточкой все игроки, с теми же фильтрами из шапки
@@ -954,7 +984,7 @@
       ${rounds}
       ${f.dynamic && edit ? `<div class="card"><button class="btn wide" data-act="nextRound"${block ? ' disabled' : ''}>${t.format === 'game' ? '+ Матч' : 'Следующий матч'}</button>
         ${block ? `<div class="hint" style="margin-top:6px">${esc(block)}</div>` : ''}
-        ${t.format === 'game' ? `<div class="hint" style="margin-top:6px">${t.mode === 'fixed' ? 'Новый матч подставится сам: заходит пара, которая дольше ждала' : 'Новый матч повторит прошлый, поменяешь нажатием'}</div>
+        ${t.format === 'game' ? `<div class="hint" style="margin-top:6px">${t.mode === 'fixed' ? 'Новый матч подставится сам: заходит пара, которая дольше ждала' : 'Новый матч повторит прошлый, поменять можно кнопкой «Состав»'}</div>
           ${t.rounds.length > 1 && !t.rounds[t.rounds.length - 1].matches.some((m) => m.sa != null || m.sb != null) ? '<button class="btn danger" data-act="dropRound">Убрать последний матч</button>' : ''}` : ''}</div>` : ''}
       <div class="card"><h3>Таблица</h3><div class="rules-line">${esc(E.rulesText(t))}</div><div id="standings">${standingsHtml(t)}</div>${tourSendHtml(t)}</div>`;
   }
@@ -1324,6 +1354,7 @@
     newPlay: () => { S.gdraft = newGameDraft(); S.gpick = null; S.view = { type: 'newGame' }; render(); window.scrollTo(0, 0); },
     toursKind: (k) => { S.toursKind = k; render(); },
     gOff: (id) => { const d = S.gdraft; d.players = d.players.filter((x) => x !== id); d.pairs = d.pairs.filter((p) => !p.includes(id)); render(); },
+    gReseed: () => { S.gdraft.seed = Math.floor(Math.random() * 1e9); render(); },
     gMode: (m) => { S.gdraft.mode = m; render(); },
     // пара из двух нажатых подряд
     gPick: (id) => {
@@ -1338,7 +1369,9 @@
       const t = { id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: d.name.trim(), format: 'game', mode: d.mode, courts: d.courts, date: d.date, event: d.fromEvent || '',
         players: d.players.slice(), pairs: d.mode === 'fixed' ? d.pairs.map((p) => p.slice()) : [], scoring: Object.assign({}, d.scoring), double: false, rounds: [] };
       if (d.mode === 'fixed') t.players = t.pairs.flat();
-      E.generate(t);
+      const plan = gamePlan(d);
+      if (!plan) throw new Error(d.mode === 'fixed' ? 'Составь хотя бы 2 пары' : 'Нужно хотя бы 4 игрока');
+      t.rounds = JSON.parse(JSON.stringify(plan.rounds));
       S.toursKind = 'game';
       S.view = { type: 'tour', t: await saveTour(t) };
       render();
@@ -1691,6 +1724,7 @@
       if (k === 'name') d.name = el.value;
       else if (k === 'date') d.date = el.value;
       else if (k === 'courts') d.courts = Number(el.value);
+      else if (k === 'count') d.count = Number(el.value);
       else if (k === 'stype') d.scoring = { type: el.value, target: E.SCORING[el.value].target, deuce: d.scoring.deuce || 'golden' };
       else if (k === 'target') d.scoring.target = Math.max(1, parseInt(el.value, 10) || 1);
       else if (k === 'deuce') d.scoring.deuce = el.value;
@@ -1808,5 +1842,6 @@
     else if (!S.view) (start && byId(S.tournaments, start) ? route() : render());
   }
 
-  start().catch((e) => ($app.innerHTML = `<div class="card">Не загрузилось: ${esc(e.message)}</div>`));
+  ACTIONS.reload = () => location.reload();
+  start().catch((e) => ($app.innerHTML = `<div class="card">Не загрузилось: ${esc(e.message)}<div class="btns"><button class="btn" data-act="reload">Повторить</button></div></div>`));
 })();
