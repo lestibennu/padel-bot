@@ -187,12 +187,12 @@
         </div>
         <label class="row"><input type="checkbox" id="f-third"${ev.third ? ' checked' : ''}> <span>Есть опция взять ещё корт, если наберётся полная четвёрка</span></label>
         ${chatPickHtml(ev)}
-        <label>Вопрос опроса</label><input id="f-question" value="${esc(ev.question || C.title(ev))}">
+        <label>Вопрос опроса</label><input id="f-question" data-auto="${esc(C.title(ev))}" value="${esc(ev.question || C.title(ev))}">
         <label>Варианты ответа, каждый с новой строки. Записанными считаются те, кто выбрал первый</label><textarea id="f-options">${esc(opts)}</textarea>
         <div class="btns"><button class="btn ghost" data-act="saveGame">Сохранить</button>
           ${ev.poll_id ? '<span class="hint" style="align-self:center">Опрос опубликован</span>' : `<button class="btn" data-act="publishPoll"${S.chat ? '' : ' disabled'}>Опубликовать опрос</button>`}</div>
       </div>
-      <div class="card"><div class="row"><h3 class="grow">Кто идёт: ${n}</h3><button class="btn ghost" data-act="refresh">Обновить</button></div>
+      <div class="card"><div class="row"><h3 class="grow">Кто идёт: ${n}</h3>${ev.poll_id ? '<button class="btn ghost" data-act="refresh">Подтянуть из опроса</button>' : ''}</div>
         ${ids.map((id, i) => `<div class="item"><div class="num">${i + 1}</div>${avaHtml(player(id))}
           <div class="grow">${esc(name(id))}${C.isRes(i, n, need, hi) && i < hi ? ' <span class="tag">запас</span>' : ''}</div>
           <button class="btn danger" data-act="unvote" data-id="${esc(id)}">✕</button></div>`).join('') || '<div class="hint">Пока никого. Голоса из опроса появятся здесь сами</div>'}
@@ -200,13 +200,14 @@
           ${others.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>
           <button class="btn ghost" data-act="vote">Добавить</button></div>
       </div>
+      ${linksHtml(ev)}
       <div class="card"><h3>Карточки</h3>
         <label>Цвет</label><div class="swatches">
           <button class="swatch auto${ev.color ? '' : ' on'}" data-act="pickColor" data-id="">Авто</button>
           ${C.PALETTE.map(([c, title]) => `<button class="swatch${ev.color === c ? ' on' : ''}" style="background:${c}" data-act="pickColor" data-id="${c}" aria-label="${title}" title="${title}"></button>`).join('')}</div>
         <div class="hint" style="margin-top:4px">${ev.color ? 'Цвет выбран вручную' : 'Авто: вторник фиолетовый или синий, пятница зелёная или рыжая, через неделю меняются'}. Сохраняется кнопкой «Сохранить» или при отправке</div>
         <div class="previews"><img id="pv1" alt=""><img id="pv2" alt=""></div>
-        <label>Текст под карточками</label><textarea id="f-caption">${esc(ev.caption || ev.question || C.title(ev))}</textarea>
+        <label>Текст под карточками</label><textarea id="f-caption" data-auto="${esc(C.title(ev))}">${esc(ev.caption || ev.question || C.title(ev))}</textarea>
         <div class="btns"><button class="btn" data-act="sendCards"${S.chat ? '' : ' disabled'}>${ev.card_msgs && ev.card_msgs.length ? 'Отправить заново' : 'Отправить в чат'}</button>
           ${ev.card_msgs && ev.card_msgs.length ? '<button class="btn ghost" data-act="editCards">Обновить отправленные</button>' : ''}</div>
       </div>`;
@@ -218,6 +219,32 @@
     const cur = ev.chat || (S.chats.find((c) => c.main) || S.chats[0]).id, title = chatName(S.chats.find((c) => c.id === String(cur))) || 'отвязанный чат';
     if (ev.poll_id) return `<label>Куда отправлять</label><div class="hint">${esc(title)}: опрос уже там, чат не меняется</div>`;
     return `<label>Куда отправлять</label><select id="f-chat">${S.chats.map((c) => `<option value="${esc(c.id)}"${c.id === String(cur) ? ' selected' : ''}>${esc(chatName(c))}${c.main ? ', основной' : ''}</option>`).join('')}</select>`;
+  }
+
+  // Турниры и игры этого анонса: по их составу считаются часы. Ближайшие по дате к анонсу в списке выше
+  function linksHtml(ev) {
+    const mine = S.tournaments.filter((t) => t.event === ev.id), gap = (t) => Math.abs(Date.parse(t.date) - Date.parse(ev.date));
+    const rest = S.tournaments.filter((t) => t.event !== ev.id).sort((a, b) => gap(a) - gap(b)).slice(0, 30);
+    const other = (t) => (t.event && byId(S.events, t.event) ? `, сейчас у анонса ${day(byId(S.events, t.event).date)}` : '');
+    return `<div class="card"><div class="row"><h3 class="grow">Турниры и игры</h3>${info('links')}</div>
+      ${mine.map((t) => `<div class="item"><div class="grow">${esc(tourTitle(t))}<div class="hint">${isGame(t) ? 'Игра' : 'Турнир'}, ${cnt(t.players.length, 'игрок', 'игрока', 'игроков')}</div></div>
+        <button class="btn danger" data-act="unlinkTour" data-id="${esc(t.id)}" aria-label="Отвязать">✕</button></div>`).join('') || '<div class="hint">Ничего не привязано: часы по этому анонсу никому не идут</div>'}
+      ${rest.length ? `<div class="row" style="margin-top:10px"><select id="f-link" class="grow"><option value="">Привязать турнир или игру…</option>
+        ${rest.map((t) => `<option value="${esc(t.id)}">${esc(tourTitle(t))}, ${isGame(t) ? 'игра' : 'турнир'}${esc(other(t))}</option>`).join('')}</select>
+        <button class="btn ghost" data-act="linkTour">Привязать</button></div>` : ''}
+    </div>`;
+  }
+
+  // Привязать или отвязать: на странице сразу, сервер пишет фоном
+  function linkTo(id, event) {
+    const t = byId(S.tournaments, id), was = t.event || '';
+    t.event = event;
+    render();
+    api('linkTour', { id, event }).catch((e) => {
+      t.event = was;
+      render();
+      toast('Не сохранилось. ' + (e.message || e), true);
+    });
   }
 
   function readGame(ev) {
@@ -264,6 +291,28 @@
     return ev;
   }
 
+  // Добавить или убрать вручную: в списке сразу, сервер пишет фоном (запрос идёт несколько секунд).
+  // seq из часов больше любого серверного, поэтому новый голос встаёт в конец очереди, как и на сервере
+  let pendingVotes = [];
+  function voteNow(pid, on) {
+    const ev = S.view.ev, v = { event_id: ev.id, seq: Date.now(), player_id: pid, going: on, source: 'manual' };
+    pendingVotes.push(v);
+    S.votes = S.votes.concat(v);
+    render();
+    const settle = (next) => {
+      pendingVotes = pendingVotes.filter((x) => x !== v);
+      const was = going(ev).join();
+      S.votes = next();
+      if (S.view && S.view.type === 'game' && S.view.id === ev.id && going(ev).join() !== was) render();
+    };
+    api('vote', { eventId: ev.id, playerId: pid, going: on })
+      .then((r) => settle(() => r.votes.concat(pendingVotes)))
+      .catch((e) => {
+        settle(() => S.votes.filter((x) => x !== v));
+        toast(`${name(pid)}: не сохранилось. ${e.message || e}`, true);
+      });
+  }
+
   /* ---------- турниры ---------- */
 
   const cnt = (n, one, few, many) => `${n} ${E.plural(n, one, few, many)}`;
@@ -285,18 +334,28 @@
     return { name: '', date: d.date, fromEvent: d.fromEvent, courts: 1, players: d.players, scoring: { type: 'bestof', target: 6, deuce: 'golden' }, mode: 'fixed', pairs: [] };
   }
 
-  // первые матчи при постоянных парах, чтобы порядок был виден до начала
+  // Один полный круг при постоянных парах: каждая пара с каждой. Дальше порядок повторяется, матчи в игре добавляются по ходу
   function gamePreviewHtml(d) {
     const g = { format: 'game', mode: 'fixed', players: d.pairs.flat(), pairs: d.pairs, courts: d.courts, rounds: [] };
-    for (let i = 0; i < Math.min(6, d.pairs.length * 2); i++) E.nextRound(g);
-    return `<label>Так пойдут матчи</label><div class="hint">${g.rounds.map((r, i) => `<b style="color:var(--text)">${i + 1}.</b> ${r.matches.map((m) => `${m.a.map(name).join(' и ')} : ${m.b.map(name).join(' и ')}`).join(', ')}${r.rest.length ? `. Отдых: ${r.rest.map(name).join(', ')}` : ''}`).join('<br>')}</div>`;
+    const k = (p) => p.slice().sort().join('|'), need = d.pairs.length * (d.pairs.length - 1) / 2, met = new Set();
+    while (met.size < need && g.rounds.length < 30) {
+      E.nextRound(g);
+      g.rounds[g.rounds.length - 1].matches.forEach((m) => met.add([k(m.a), k(m.b)].sort().join('>')));
+    }
+    const side = (p) => `<span class="pp"><span class="two">${p.map((id) => avaHtml(player(id), 22)).join('')}</span><span>${esc(p.map(name).join(' и '))}</span></span>`;
+    const rests = g.rounds.some((r) => r.rest.length), M = g.rounds[0].matches.length, n = g.rounds.length;
+    const sum = met.size < need ? `Первые ${cnt(n, 'матч', 'матча', 'матчей')}` : `Полный круг: ${cnt(n, 'матч', 'матча', 'матчей')}${M > 1 ? `, на ${M} кортах сразу` : ''}, каждая пара сыграет с каждой`;
+    return `<label>Так пойдут матчи</label>
+      <div class="hint">${sum}. Сколько матчей играть, решаете по ходу: в игре есть кнопка «+ Матч», после круга порядок повторяется</div>
+      <div class="plan${rests ? '' : ' norest'}"><span class="h">№</span><span class="h">Кто с кем</span>${rests ? '<span class="h">Отдыхают</span>' : ''}
+        ${g.rounds.map((r, i) => `<span class="c n">${i + 1}</span><div class="c">${r.matches.map((m) => `<div class="ct">${side(m.a)}<span class="vs">против</span>${side(m.b)}</div>`).join('')}</div>${rests ? `<div class="c">${d.pairs.filter((p) => p.every((id) => r.rest.includes(id))).map(side).join('')}</div>` : ''}`).join('')}</div>`;
   }
 
   function newGameView() {
     const d = S.gdraft, inPairs = d.pairs.flat(), single = d.players.filter((x) => !inPairs.includes(x)), others = S.players.filter((p) => !d.players.includes(p.id)).sort((a, b) => a.name.localeCompare(b.name, 'ru'));
     const evs = S.events.slice().sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 10);
     const ok = d.mode === 'fixed' ? d.pairs.length >= 2 : d.players.length >= 4;
-    const chip = (id, act, sel) => `<button class="chip${sel ? ' sel' : ''}" data-act="${act}" data-id="${esc(id)}">${avaHtml(player(id), 26)}${esc(name(id))}</button>`;
+    const chip = (id, act, sel) => `<button class="chip${sel ? ' sel' : ''}" data-act="${act}" data-id="${esc(id)}"${act === 'gOff' ? ` aria-label="Убрать ${esc(name(id))}"` : ''}>${avaHtml(player(id), 26)}${esc(name(id))}${act === 'gOff' ? '<span class="x" aria-hidden="true">✕</span>' : ''}</button>`;
     return `<div class="card"><button class="btn ghost" data-act="tab" data-id="tours">‹ Игры</button>
         <h2 style="margin-top:10px">Новая игра</h2><div class="hint">Без формата турнира: просто играем, матчи добавляются по ходу</div>
         <label>Название, если хочется</label><input id="g-name" value="${esc(d.name)}" placeholder="Например, Утро вторника">
@@ -304,7 +363,6 @@
           <div><label>Кортов</label><select id="g-courts">${[1, 2, 3, 4].map((n) => `<option${d.courts === n ? ' selected' : ''}>${n}</option>`).join('')}</select></div></div>
         ${evs.length ? `<label>Кто играет: из анонса</label><select id="g-event"><option value="">Выбрать анонс…</option>${evs.map((e) => `<option value="${esc(e.id)}"${e.id === d.fromEvent ? ' selected' : ''}>${esc(evTitle(e))}</option>`).join('')}</select>` : '<label>Кто играет</label>'}
         <div class="chips" style="margin-top:8px">${d.players.map((id) => chip(id, 'gOff', false)).join('') || '<span class="hint">Пока никого</span>'}</div>
-        <div class="hint" style="margin-top:6px">Нажми на человека, чтобы убрать</div>
         ${others.length ? `<select id="g-add" style="margin-top:8px"><option value="">Добавить игрока…</option>${others.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>` : ''}
         <label>Счёт</label><div class="grid2" style="grid-template-columns:minmax(0,1fr) 90px"><select id="g-stype">${Object.entries(E.SCORING).map(([k, x]) => `<option value="${k}"${k === d.scoring.type ? ' selected' : ''}>${x.title}</option>`).join('')}</select>
           <input type="number" id="g-target" inputmode="numeric" min="1" max="99" value="${d.scoring.target}" aria-label="N"></div>
@@ -323,7 +381,7 @@
   }
 
   function draftTour(d) {
-    const t = { name: (d.name || '').trim(), format: d.format, courts: d.courts, players: d.players.slice(), rounds: [], scoring: d.scoring, double: d.double, date: d.date };
+    const t = { name: (d.name || '').trim(), format: d.format, courts: d.courts, players: d.players.slice(), rounds: [], scoring: d.scoring, double: d.double, date: d.date, event: d.fromEvent || '' };
     if (E.FORMATS[d.format].pairs) t.teams = E.makeTeams(d.players);
     if (d.format === 'americano') t.roundsPlanned = d.roundsPlanned || E.defaultRounds(t.players.length, E.courtsUsed(t));
     if (d.format === 'fixed') t.roundsPlanned = d.roundsPlanned || 10;
@@ -463,6 +521,12 @@
   }
 
   const pct = (x) => Math.round(x * 100) + '%';
+  const hrs = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
+  // Часы: длительность анонса получает каждый, кто сыграл в привязанном к нему турнире или игре. Анонс один раз, сколько бы игр к нему ни было
+  function hoursOf(who, items) {
+    const evs = new Set(items.filter((x) => x.places[who] != null).map((x) => (byId(S.tournaments, x.id) || {}).event).filter(Boolean));
+    return S.events.filter((e) => evs.has(e.id)).reduce((s, e) => s + (C.LENGTHS[e.length] || 0) / 60, 0);
+  }
 
   /* ---------- статистика ---------- */
 
@@ -509,7 +573,8 @@
   const INFO = {
     units: GLOSS.join('\n'),
     ladder: ['Места в каждом турнире: столбик это турнир, клеток столько, сколько было мест, первое место сверху', 'Обведено место игрока. Медали своим цветом, остальные места синим. Если турниров много, ряд листается, свежие справа'].join('\n'),
-    board: ['Все, кто играл с выбранными наверху фильтрами: период, формат и счёт', 'T: сколько турниров сыграл', 'M: сколько матчей сыграл', 'Медали: сколько раз занял 1-е, 2-е и 3-е место', SORT, ...GLOSS.slice(5)].join('\n'),
+    board: ['Все, кто играл с выбранными наверху фильтрами: период, формат и счёт', 'T: сколько турниров сыграл', 'M: сколько матчей сыграл', 'H: сколько часов наиграл. Часы идут от анонса, к которому привязан турнир или игра', 'Мед: медали, сколько раз занял 1-е, 2-е и 3-е место', SORT, ...GLOSS.slice(5)].join('\n'),
+    links: ['Часы игры считаются по анонсу: его длительность получает каждый, кто сыграл в привязанном турнире или игре', 'Турнир или игра, созданные с составом «из анонса», привязываются сами', 'Анонс без привязки часов не даёт, даже если опрос был'].join('\n'),
     partners: ['Напарники: проценты по матчам, сыгранным в паре с этим человеком', 'Нажми на человека, откроется его статистика', SORT, ...GLOSS.slice(5)].join('\n'),
     rivalspair: ['Пары соперников: оба человека вместе. Проценты по матчам против этой пары', SORT, ...GLOSS.slice(5)].join('\n'),
     rivalsduo: ['Пара на пару: с кем ты был в паре и против какой пары. Проценты по матчам этой встречи', SORT, ...GLOSS.slice(5)].join('\n'),
@@ -561,10 +626,7 @@
     const st = S.st, p = player(who) || { name: '?' }, mine = tgPlayer(S.me.id), r = stRange(), today = todayIso();
     const label = st.period === 'custom' ? `С ${st.from ? day(st.from) : '…'} по ${day(st.to || today)}` : PERIODS.find(([k]) => k === st.period)[2];
     const people = S.players.slice().sort((a, b) => a.name.localeCompare(b.name, 'ru'));
-    // Часы из анонсов: длительность у каждого, кто записался (запас тоже играет) или сыграл в этот день игру или турнир.
-    // Будущие анонсы не считаем; игра без анонса в часы не попадает, её длительность неизвестна
-    const played = all.filter((t) => t.places[who] != null && inRange(t.date, r)), days = new Set(played.map((t) => t.date));
-    const hours = S.events.filter((e) => e.date <= today && inRange(e.date, r) && (going(e).includes(who) || days.has(e.date))).reduce((s, e) => s + (C.LENGTHS[e.length] || 0) / 60, 0);
+    const played = all.filter((t) => t.places[who] != null && inRange(t.date, r)), hours = hoursOf(who, played);
     // счёт только тот, что есть за период: фильтр подстраивается под сыгранное
     const fmts = [...new Set(all.filter((t) => t.kind === 'tour').map((t) => t.format))];
     const base = all.filter((t) => t.kind === st.kind && inRange(t.date, r) && (st.kind === 'game' || !st.format || t.format === st.format));
@@ -577,7 +639,7 @@
     return `<div class="card">
       <div class="head"><label class="dd person">${avaHtml(p, 48)}<span class="grow"><b>${esc(p.name)}</b> ${caret}<br><span class="hint">${p.username ? '@' + esc(p.username) : 'без ника в Telegram'}</span></span>
         <select id="st-who" aria-label="Чья статистика">${people.map((x) => `<option value="${esc(x.id)}"${x.id === who ? ' selected' : ''}>${esc(x.name)}${mine && x.id === mine.id ? ' (я)' : ''}</option>`).join('')}</select></label>
-        <div class="hours"><span>Часов сыграно</span><b>${String(Math.round(hours * 10) / 10).replace('.', ',')}</b></div></div>
+        <div class="hours"><span>Часов сыграно</span><b>${hrs(hours)}</b></div></div>
       ${mine && who !== mine.id && all.some((t) => t.places[mine.id] != null) ? '<button class="link" data-act="stHome">Вернуться к себе</button>' : ''}
       <div class="seg big">${[['tour', 'Турниры'], ['game', 'Игры']].map(([k, t]) => `<button class="${st.kind === k ? 'on' : ''}" data-act="stKind" data-id="${k}">${t} <span>${played.filter((x) => x.kind === k).length}</span></button>`).join('')}</div>
       <div class="filters"><label class="dd${st.period !== '2w' ? ' on' : ''}">${label} ${caret}<select id="st-period" aria-label="Период">${PERIODS.map(([k, t]) => `<option value="${k}"${st.period === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
@@ -597,6 +659,8 @@
       const mates = m.mine.filter((x) => x !== who);
       out.push({ k: 'Самая крупная победа', b: `${m.f}:${m.g}`, u: word, c: m.t.kind, s: `${kindName(m.t)}, ${day(m.t.date)}${mates.length ? ', в паре: ' + mates.map(name).join(', ') : ''}` });
     });
+    if (h.streak) out.push({ c: S.st.kind, k: 'Серия побед', b: h.streak.best, u: E.plural(h.streak.best, 'матч подряд', 'матча подряд', 'матчей подряд'), s: h.streak.now >= 2 ? `Сейчас ${h.streak.now} подряд` : 'Лучшая за период' });
+    if (h.dry) out.push({ c: S.st.kind, k: 'Сухие победы', b: h.dry.n, u: E.plural(h.dry.n, 'раз', 'раза', 'раз'), s: `Последняя ${h.dry.last.f}:0, ${kindName(h.dry.last.t)}, ${day(h.dry.last.t.date)}` });
     if (h.top) out.push({ c: 'tour', k: h.top.places[who] === 1 ? 'Победа в турнире' : 'Лучший турнир', b: `${h.top.places[who]} место из ${h.top.n}`, s: `${kindName(h.top)}, ${day(h.top.date)}` });
     if (h.grow) out.push({ k: 'Доля побед растёт', b: pct(h.grow.now), s: `${PERIODS.find(([k]) => k === S.st.period)[3]}: ${pct(h.grow.before)}` });
     if (h.month) out.push({ k: 'Лучший месяц', b: MONTH[h.month.month], s: `${pct(h.month.rate)} побед, ${cnt(h.month.played, ...W.match)}` });
@@ -631,7 +695,9 @@
     const ms = list.flatMap((t) => E.sideMatches(t, who)), medals = [1, 2, 3].map((p) => list.filter((t) => t.places[who] === p).length);
     const shown = list.slice().reverse().slice(0, S.st.all.tours ? list.length : 5), maxN = Math.max(...list.map((t) => t.n));
     const every = Math.ceil(list.length / 7), narrow = list.length > 12;
-    return `<div class="tiles"><div class="tile"><span class="lbl">Медали</span><div class="medals">${medals.map((c, i) => `<span class="medal m${i + 1}${c ? '' : ' zero'}">${c}</span>`).join('')}</div></div>${unitTiles(ms)}</div>
+    const top3 = list.filter((t) => t.places[who] <= 3).length;
+    return `<div class="tiles"><div class="tile"><span class="lbl">Медали</span><div class="medals">${medals.map((c, i) => `<span class="medal m${i + 1}${c ? '' : ' zero'}">${c}</span>`).join('')}</div></div>${unitTiles(ms)}
+      <div class="tile"><span class="lbl">В тройке</span><b>${pct(top3 / list.length)}</b><span>${top3} из ${cnt(list.length, 'турнира', 'турниров', 'турниров')}</span></div></div>
       ${list.length >= LADDER_MIN ? `<div><div class="lbl">Место в каждом турнире</div><div class="ladder" style="--cw:${narrow ? 12 : 22}px" role="img" aria-label="Места по турнирам">${list.map((t, i) => `<div class="col" title="${esc(kindName(t))}, ${day(t.date)}: ${t.places[who]} место из ${t.n}">${Array.from({ length: maxN }, (_, k) => `<i class="${k >= t.n ? 'no' : k + 1 === t.places[who] ? 'me m' + Math.min(t.places[who], 4) : ''}"></i>`).join('')}<small>${i % every === 0 || i === list.length - 1 ? short(t.date) : ''}</small></div>`).join('')}</div></div>` : ''}
       <div class="tt tours"><span class="h l">Место</span><span class="h l">Турнир</span><span class="h">Из</span><span class="h">В-Н-П</span>
       ${shown.map((t) => {
@@ -682,6 +748,7 @@
       return row;
     }), cur);
     const avas = (ids) => ids.map((id) => avaHtml(player(id), 22)).join('');
+    const many = `<div class="hint" style="margin-top:8px">${rivals ? (mode === 'one' ? 'Разных соперников' : mode === 'pair' ? 'Разных пар' : 'Разных встреч') : 'Разных напарников'}: <b style="color:var(--text)">${keys.length}</b></div>`;
     const nameCell = (key) => {
       if (mode === 'one') return `<span class="tn row" style="gap:6px">${avaHtml(player(key), 24)}<b>${esc(name(key))}</b></span>`;
       if (mode === 'pair') { const ids = key.split('|'); return `<span class="tn"><span class="avas">${avas(ids)}</span><b>${esc(ids.map(name).join(' и '))}</b></span>`; }
@@ -690,7 +757,7 @@
     };
     const head = rivals ? (mode === 'one' ? 'Соперник' : mode === 'pair' ? 'Пара соперников' : 'Против пары') : 'Напарник';
     const shown = S.st.all[scope + S.st.kind] ? rows : rows.slice(0, 8);
-    return `${seg}<div class="tt people" style="grid-template-columns:minmax(56px,1fr) auto auto${' auto'.repeat(shares.length)}"><span class="h l">${head}</span>${sortHead(scope, 'n', 'В-Н-П', cur)}${sortHead(scope, 'win', wrHead(win), cur)}${shares.map((k) => sortHead(scope, k, wrHead(k), cur)).join('')}
+    return `${seg}${many}<div class="tt people" style="grid-template-columns:minmax(56px,1fr) auto auto${' auto'.repeat(shares.length)}"><span class="h l">${head}</span>${sortHead(scope, 'n', 'В-Н-П', cur)}${sortHead(scope, 'win', wrHead(win), cur)}${shares.map((k) => sortHead(scope, k, wrHead(k), cur)).join('')}
       ${shown.map((x) => `<${mode === 'one' ? `button class="trow${x.few ? ' few' : ''}" data-act="stWho" data-id="${esc(x.key)}"` : `div class="trow${x.few ? ' few' : ''}"`}>${nameCell(x.key)}
         <span class="r">${x.wdl}</span><span class="r pc">${pct(x.win)}</span>${shares.map((k) => `<span class="r">${x[k] == null ? '' : pct(x[k])}</span>`).join('')}</${mode === 'one' ? 'button' : 'div'}>`).join('')}</div>
       ${rows.length > 8 ? `<button class="link" data-act="stAll" data-id="${scope + S.st.kind}">${S.st.all[scope + S.st.kind] ? 'Свернуть' : `Все ${rows.length}`}</button>` : ''}`;
@@ -705,16 +772,16 @@
       const mine = list.filter((t) => t.places[p.id] != null);
       if (!mine.length) return;
       const ms = mine.flatMap((t) => E.sideMatches(t, p.id));
-      const row = { id: p.id, n: ms.length, tours: mine.length, few: ms.length < E.MIN_MATCHES, win: unitOf(ms, win).rate, m: [1, 2, 3].map((k) => mine.filter((t) => t.places[p.id] === k).length) };
+      const row = { id: p.id, n: ms.length, tours: mine.length, h: hoursOf(p.id, mine), few: ms.length < E.MIN_MATCHES, win: unitOf(ms, win).rate, m: [1, 2, 3].map((k) => mine.filter((t) => t.places[p.id] === k).length) };
       row.medals = row.m[0] * 1e4 + row.m[1] * 100 + row.m[2];
       shares.forEach((k) => { const u = unitOf(ms, k); row[k] = u.n ? u.rate : null; });
       rows.push(row);
     });
-    const sorted = sortRows(rows, cur);
+    const sorted = sortRows(rows, cur), hasH = rows.some((x) => x.h);
     return `<div class="card"><div class="row"><h3 class="grow">Все игроки</h3>${info('board')}</div>
-      <div class="tt board" style="grid-template-columns:auto minmax(56px,1fr) auto${tour ? ' auto' : ''} auto${' auto'.repeat(shares.length)}"><span class="h l">#</span><span class="h l">Игрок</span>${tour ? sortHead(scope, 'tours', 'T', cur) + sortHead(scope, 'medals', 'Медали', cur) : sortHead(scope, 'n', 'M', cur)}${sortHead(scope, 'win', wrHead(win), cur)}${shares.map((k) => sortHead(scope, k, wrHead(k), cur)).join('')}
+      <div class="tt board" style="grid-template-columns:auto minmax(56px,1fr) auto${hasH ? ' auto' : ''}${tour ? ' auto' : ''} auto${' auto'.repeat(shares.length)}"><span class="h l">#</span><span class="h l">Игрок</span>${tour ? sortHead(scope, 'tours', 'T', cur) : sortHead(scope, 'n', 'M', cur)}${hasH ? sortHead(scope, 'h', 'H', cur) : ''}${tour ? sortHead(scope, 'medals', 'Мед', cur) : ''}${sortHead(scope, 'win', wrHead(win), cur)}${shares.map((k) => sortHead(scope, k, wrHead(k), cur)).join('')}
       ${sorted.map((x, i) => `<span class="n${x.few ? ' few' : ''}">${x.few ? '' : i + 1}</span><button class="trow${x.few ? ' few' : ''}" data-act="stWho" data-id="${esc(x.id)}"><span class="tn row" style="gap:6px">${avaHtml(player(x.id), 24)}<b class="${x.id === who ? 'me' : ''}">${esc(name(x.id))}</b></span>
-        <span class="r">${tour ? x.tours : x.n}</span>${tour ? `<span class="r"><span class="medals">${x.m.map((c, k) => (c ? `<span class="medal m${k + 1}">${c}</span>` : '')).join('')}</span></span>` : ''}<span class="r pc">${pct(x.win)}</span>${shares.map((k) => `<span class="r">${x[k] == null ? '' : pct(x[k])}</span>`).join('')}</button>`).join('')}</div></div>`;
+        <span class="r">${tour ? x.tours : x.n}</span>${hasH ? `<span class="r">${x.h ? hrs(x.h) : ''}</span>` : ''}${tour ? `<span class="r"><span class="medals">${x.m.map((c, k) => (c ? `<span class="medal m${k + 1}">${c}</span>` : '')).join('')}</span></span>` : ''}<span class="r pc">${pct(x.win)}</span>${shares.map((k) => `<span class="r">${x[k] == null ? '' : pct(x[k])}</span>`).join('')}</button>`).join('')}</div></div>`;
   }
 
   // Своя статистика по вкладкам и ниже отдельной карточкой все игроки, с теми же фильтрами из шапки
@@ -760,21 +827,26 @@
   function standingsHtml(t, compact) {
     const pairs = !!E.FORMATS[t.format].teamTable, table = E.standings(t);
     const who = (x) => (pairs ? esc(t.teams[x.id].map(name).join(' + ')) : `<div class="who">${avaHtml(player(x.id), 22)}<span>${esc(name(x.id))}</span></div>`);
+    // WR как в лидерборде: доля выигранных матчей (ничья за половину) и доля набранных очков или геймов от всех разыгранных
+    const unit = E.SCORING[t.scoring.type].unit, rate = (x) => (x.played ? (x.wins + x.draws / 2) / x.played : -1);
+    const wrTh = `<th class="r">${wrHead('rounds')}</th><th class="r">${wrHead(unit)}</th>`;
+    const wrTd = (x, bold) => `<td class="r">${x.played ? (bold ? `<b>${pct(rate(x))}</b>` : pct(rate(x))) : ''}</td><td class="r">${x.pf + x.pa ? pct(x.pf / (x.pf + x.pa)) : ''}</td>`;
+    const wrNote = `WR ${UNITS[unit].head}: доля ${unit === 'games' ? 'выигранных геймов' : 'набранных очков'} от всех разыгранных`;
     if (t.format === 'game') {
-      const rate = (x) => (x.played ? (x.wins + x.draws / 2) / x.played : -1), rows = table.slice().sort((x, y) => rate(y) - rate(x) || y.diff - x.diff || y.played - x.played);
-      return `<table><tr><th>Игрок</th><th class="r">Матчей</th><th class="r">В-Н-П</th><th class="r">${E.SCORING[t.scoring.type].unit === 'games' ? 'Геймы' : 'Очки'}</th><th class="r">WR</th></tr>
-        ${rows.map((x) => `<tr><td>${who(x)}</td><td class="r">${x.played}</td><td class="r">${wdl(x)}</td><td class="r">${x.pf}:${x.pa}</td><td class="r"><b>${x.played ? pct(rate(x)) : 'нет'}</b></td></tr>`).join('')}</table>
-        <div class="hint" style="margin-top:6px">Без мест: это игра, а не турнир. WR: доля выигранных матчей, ничья за половину. Не доиграли и вписали одно поле: второе считается нулём</div>`;
+      const rows = table.slice().sort((x, y) => rate(y) - rate(x) || y.diff - x.diff || y.played - x.played);
+      return `<table><tr><th>Игрок</th><th class="r">В-Н-П</th><th class="r">${unit === 'games' ? 'Геймы' : 'Очки'}</th>${wrTh}</tr>
+        ${rows.map((x) => `<tr><td>${who(x)}</td><td class="r">${wdl(x)}</td><td class="r">${x.pf}:${x.pa}</td>${wrTd(x, true)}</tr>`).join('')}</table>
+        <div class="hint" style="margin-top:6px">Без мест: это игра, а не турнир. WR матчи: доля выигранных матчей, ничья за половину. ${wrNote}. Не доиграли и вписали одно поле: второе считается нулём</div>`;
     }
     const head = pairs ? '<th class="r">Побед</th><th class="r">В-Н-П</th>'
       : table.byAverage ? '<th class="r">Сред.</th><th class="r">Очки</th><th class="r">В-Н-П</th>' : '<th class="r">Очки</th><th class="r">В-Н-П</th>';
     const cells = (x) => (pairs ? `<td class="r"><b>${x.wins + x.draws / 2}</b></td><td class="r">${wdl(x)}</td>`
       : table.byAverage ? `<td class="r"><b>${x.avg.toFixed(1)}</b></td><td class="r">${x.pf}</td><td class="r">${wdl(x)}</td>`
       : `<td class="r"><b>${x.pf}</b></td><td class="r">${wdl(x)}</td>`);
-    const notes = ['В-Н-П: победы, ничьи, поражения', `При равных ${pairs ? 'победах' : 'очках'} выше тот, у кого больше разница набранного и пропущенного`];
+    const notes = ['В-Н-П: победы, ничьи, поражения', 'WR матчи: доля выигранных матчей, ничья за половину', wrNote, `При равных ${pairs ? 'победах' : 'очках'} выше тот, у кого больше разница набранного и пропущенного`];
     if (table.byAverage) notes.push('Матчей сыграно не поровну, поэтому места по среднему за матч');
-    return `<table><tr><th>#</th><th>${pairs ? 'Пара' : 'Игрок'}</th>${head}</tr>
-      ${table.map((x, i) => `<tr><td>${i + 1}</td><td>${who(x)}</td>${cells(x)}</tr>`).join('')}</table>
+    return `<table><tr><th>#</th><th>${pairs ? 'Пара' : 'Игрок'}</th>${head}${wrTh}</tr>
+      ${table.map((x, i) => `<tr><td>${i + 1}</td><td>${who(x)}</td>${cells(x)}${wrTd(x)}</tr>`).join('')}</table>
       ${compact ? (table.byAverage ? '<div class="hint" style="margin-top:6px">Места по среднему за матч</div>' : '') : `<div class="hint" style="margin-top:6px">${notes.join('. ')}</div>`}`;
   }
 
@@ -852,7 +924,8 @@
       const time = E.roundTime(t, ri), last = ri === t.rounds.length - 1;
       const share = S.me.admin && S.chat && r.matches.some((m) => m.sa != null && m.sb != null);
       return `<div class="card"><div class="row"><h3 class="grow">Матч ${ri + 1}${time ? ', ' + time : ''}</h3>
-        ${share ? `<button class="btn ghost small" data-act="sendRound" data-id="${ri}">Итог в чат</button>` : ''}</div>
+        ${share ? `<button class="btn ghost small" data-act="sendRound" data-id="${ri}">Итог в чат</button>` : ''}
+        ${edit && !f.pairs ? `<button class="btn ghost small" data-act="editRound" data-id="${ri}">Состав</button>` : ''}</div>
         ${r.matches.map((m, mi) => matchHtml(t, m, ri, mi, edit)).join('')}
         ${r.rest.length ? `<div class="rest"><span class="hint">Отдыхают:</span>${r.rest.map((id) => personHtml(ri, id, edit, 'span')).join('')}</div>` : ''}
         ${swapAskHtml(ri)}
@@ -875,9 +948,7 @@
         ${fairnessHtml(t)}
         ${manage ? rightsHtml(t) : ''}
         ${edit ? `<div id="saved" class="saved ok">${lastSaved ? 'Сохранено в ' + lastSaved : 'Всё сохранено в таблице'}</div>
-        <div class="btns">${S.me.admin ? `<button class="btn ghost" data-act="sendSchedule"${S.chat ? '' : ' disabled'}>${f.dynamic ? 'Матч в чат' : 'Расписание в чат'}</button>
-          <button class="btn ghost" data-act="sendResults"${S.chat ? '' : ' disabled'}>Итоги в чат</button>` : ''}${sheetBtn()}
-          ${S.reshuffle || !manage || t.format === 'game' ? '' : '<button class="btn ghost" data-act="askReshuffle">Перемешать заново</button>'}</div>` : ''}
+          ${S.reshuffle || !manage || t.format === 'game' ? '' : '<div class="btns"><button class="btn ghost" data-act="askReshuffle">Перемешать заново</button></div>'}` : ''}
         ${S.reshuffle && manage ? reshuffleHtml(t) : ''}
       </div>
       ${rounds}
@@ -885,7 +956,74 @@
         ${block ? `<div class="hint" style="margin-top:6px">${esc(block)}</div>` : ''}
         ${t.format === 'game' ? `<div class="hint" style="margin-top:6px">${t.mode === 'fixed' ? 'Новый матч подставится сам: заходит пара, которая дольше ждала' : 'Новый матч повторит прошлый, поменяешь нажатием'}</div>
           ${t.rounds.length > 1 && !t.rounds[t.rounds.length - 1].matches.some((m) => m.sa != null || m.sb != null) ? '<button class="btn danger" data-act="dropRound">Убрать последний матч</button>' : ''}` : ''}</div>` : ''}
-      <div class="card"><h3>Таблица</h3><div class="rules-line">${esc(E.rulesText(t))}</div><div id="standings">${standingsHtml(t)}</div></div>`;
+      <div class="card"><h3>Таблица</h3><div class="rules-line">${esc(E.rulesText(t))}</div><div id="standings">${standingsHtml(t)}</div>${tourSendHtml(t)}</div>`;
+  }
+
+  // Под таблицей: в какой чат и что отправить. Нажатие открывает окно с видом сообщения, отправка только после «Отправить»
+  function tourSendHtml(t) {
+    if (!S.me.admin || !S.chats.length) return '';
+    const cur = String(S.sendChat || (S.chats.find((c) => c.main) || S.chats[0]).id);
+    return `<div class="sendbox"><label>Отправить в чат</label>
+      ${S.chats.length > 1 ? `<select id="t-chat">${S.chats.map((c) => `<option value="${esc(c.id)}"${String(c.id) === cur ? ' selected' : ''}>${esc(chatName(c))}</option>`).join('')}</select>` : `<div><b>${esc(chatName(S.chats[0]))}</b></div>`}
+      <div class="btns"><button class="btn ghost" data-act="sendResults">Итоги: таблица</button><button class="btn ghost" data-act="sendSchedule">${E.FORMATS[t.format].dynamic ? 'Последний матч' : 'Расписание: кто с кем'}</button></div>
+      <div class="hint">Перед отправкой покажу, как будет выглядеть сообщение, и спрошу ещё раз</div></div>`;
+  }
+
+  /* ---------- состав матча: кто на каком корте ---------- */
+  // Черновик в S.medit: корты по четыре места [a1, a2, b1, b2], выбранный человек (из свободных или с места).
+  // Нажатиями, а не перетаскиванием: в Telegram перетаскивание спорит с прокруткой и свайпом. Сохраняется только по «Сохранить»
+  function openMatchEdit(ri) {
+    const r = S.view.t.rounds[ri];
+    S.medit = { ri, courts: r.matches.map((m) => [m.a[0], m.a[1], m.b[0], m.b[1]].map((x) => x || '')), extra: [], sel: null };
+    paintMatchEdit();
+  }
+
+  function paintMatchEdit() {
+    const el = document.getElementById('sheet'), d = S.medit, t = S.view.t;
+    const everyone = t.players.concat(d.extra), placed = d.courts.flat().filter(Boolean), free = everyone.filter((id) => !placed.includes(id));
+    const others = S.players.filter((p) => !everyone.includes(p.id)).sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+    const slot = (ci, si) => {
+      const id = d.courts[ci][si], k = ci + ':' + si, on = d.sel && d.sel.k === k;
+      return `<button class="slot${id ? '' : ' empty'}${on ? ' sel' : ''}" data-act="meSlot" data-id="${k}">${id ? avaHtml(player(id), 26) + `<span>${esc(name(id))}</span>` : '<span>+</span>'}</button>`;
+    };
+    el.innerHTML = `<div class="panel" role="dialog" aria-label="Состав матча"><h3>Состав матча ${d.ri + 1}</h3>
+      <div class="hint">Нажми на человека, потом на место. Двое на местах меняются так же: нажми одного, потом другого</div>
+      ${d.courts.map((c, ci) => `<div class="mcourt"><div class="row"><span class="hint grow">Корт ${ci + 1}</span>${d.courts.length > 1 ? `<button class="btn ghost small" data-act="meDropCourt" data-id="${ci}">Убрать корт</button>` : ''}</div>
+        <div class="slots">${slot(ci, 0)}${slot(ci, 1)}<span class="vs">против</span>${slot(ci, 2)}${slot(ci, 3)}</div></div>`).join('')}
+      <div class="btns"><button class="btn ghost small" data-act="meAddCourt">+ Корт</button><button class="btn ghost small" data-act="meRandom">Случайно</button>
+        ${d.sel && d.sel.k ? `<button class="btn ghost small" data-act="meOut">Убрать с корта</button>` : ''}</div>
+      <label>Свободны</label>
+      <div class="chips">${free.map((id) => `<button class="chip${d.sel && !d.sel.k && d.sel.id === id ? ' sel' : ''}" data-act="mePick" data-id="${esc(id)}">${avaHtml(player(id), 26)}${esc(name(id))}</button>`).join('') || '<span class="hint">Все на кортах</span>'}</div>
+      ${others.length ? `<select id="me-add" style="margin-top:8px"><option value="">Добавить игрока…</option>${others.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>` : ''}
+      <div class="btns"><button class="btn" data-act="meSave">Сохранить</button><button class="btn ghost" data-act="meCancel">Отмена</button></div></div>`;
+    el.hidden = false;
+    el.onclick = (e) => e.target === el && closeMatchEdit();
+  }
+
+  function closeMatchEdit() {
+    const el = document.getElementById('sheet');
+    S.medit = null;
+    el.hidden = true;
+    el.innerHTML = '';
+    el.onclick = null;
+  }
+
+  // Счёт остаётся у корта: так же исправляют, кто на самом деле играл. Новый игрок становится участником игры или турнира
+  function saveMatchEdit() {
+    const d = S.medit, courts = d.courts.filter((c) => c.some(Boolean)), bad = courts.findIndex((c) => c.some((x) => !x));
+    if (!courts.length) return toast('Нужен хотя бы один корт с четырьмя игроками', true);
+    if (bad >= 0) return toast(`Корт ${bad + 1}: нужно четверо`, true);
+    const t = JSON.parse(JSON.stringify(S.view.t)), r = t.rounds[d.ri], placed = courts.flat();
+    t.players = t.players.concat(d.extra.filter((id) => !t.players.includes(id)));
+    r.matches = courts.map((c, i) => Object.assign({}, r.matches[i] || { sa: null, sb: null }, { court: i + 1, a: [c[0], c[1]], b: [c[2], c[3]] }));
+    r.rest = t.players.filter((id) => !placed.includes(id));
+    // у игры следующий «+ Матч» берёт столько кортов, сколько в последнем
+    if (t.format === 'game' && d.ri === t.rounds.length - 1) t.courts = courts.length;
+    run(async () => {
+      await saveTour(t);
+      closeMatchEdit();
+      render();
+    }, 'Состав сохранён');
   }
 
   function setSaved(cls, text) {
@@ -1129,13 +1267,18 @@
       render();
       ACTIONS.refresh(true).then(autoUpdateCards);
     },
-    // Свежие голоса: сервер забирает их из Telegram при каждом запросе состояния
-    refresh: (quiet) => run(async () => {
-      const before = S.votes.length;
-      Object.assign(S, await api('state'));
-      if (S.view && S.view.type === 'game') S.view.ev = byId(S.events, S.view.id);
-      if (!quiet || S.votes.length !== before) render();
-    }),
+    // Свежие голоса: сервер забирает их из Telegram при каждом запросе состояния.
+    // Тихо (при открытии анонса) кнопки не блокируем: голоса подтянутся фоном
+    refresh: (quiet) => {
+      const pull = async () => {
+        const before = S.votes.length;
+        Object.assign(S, await api('state'));
+        S.votes = S.votes.concat(pendingVotes);
+        if (S.view && S.view.type === 'game') S.view.ev = byId(S.events, S.view.id);
+        if (!quiet || S.votes.length !== before) render();
+      };
+      return quiet ? pull().catch(() => {}) : run(pull);
+    },
     newGame: () => run(async () => {
       const date = nextGameDate();
       const { event } = await api('saveEvent', { event: { date, time: '09:30', length: '1,5 часа', courts: 2, third: false, options: ['Иду', 'Не смогу'] } });
@@ -1162,16 +1305,18 @@
       Object.assign(ev, event);
       render();
     }, 'Опрос в чате'),
-    vote: () => run(async () => {
+    linkTour: () => {
+      const id = document.getElementById('f-link').value;
+      if (!id) return toast('Выбери турнир или игру', true);
+      linkTo(id, S.view.ev.id);
+    },
+    unlinkTour: (id) => linkTo(id, ''),
+    vote: () => {
       const pid = document.getElementById('f-add').value;
-      if (!pid) throw new Error('Выбери игрока');
-      S.votes = (await api('vote', { eventId: S.view.ev.id, playerId: pid, going: 1 })).votes;
-      render();
-    }),
-    unvote: (pid) => run(async () => {
-      S.votes = (await api('vote', { eventId: S.view.ev.id, playerId: pid, going: 0 })).votes;
-      render();
-    }),
+      if (!pid) return toast('Выбери игрока', true);
+      voteNow(pid, 1);
+    },
+    unvote: (pid) => voteNow(pid, 0),
     sendCards: () => sendCards(false),
     editCards: () => sendCards(true),
     newTour: () => { S.draft = newDraft(); S.view = { type: 'newTour' }; render(); },
@@ -1190,7 +1335,7 @@
     gUp: (i) => { const p = S.gdraft.pairs; i = Number(i); [p[i - 1], p[i]] = [p[i], p[i - 1]]; render(); },
     createGame: () => run(async () => {
       const d = S.gdraft;
-      const t = { id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: d.name.trim(), format: 'game', mode: d.mode, courts: d.courts, date: d.date,
+      const t = { id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: d.name.trim(), format: 'game', mode: d.mode, courts: d.courts, date: d.date, event: d.fromEvent || '',
         players: d.players.slice(), pairs: d.mode === 'fixed' ? d.pairs.map((p) => p.slice()) : [], scoring: Object.assign({}, d.scoring), double: false, rounds: [] };
       if (d.mode === 'fixed') t.players = t.pairs.flat();
       E.generate(t);
@@ -1260,9 +1405,50 @@
       render();
       window.scrollTo(0, document.body.scrollHeight);
     }),
-    sendSchedule: () => sendTourText(E.FORMATS[S.view.t.format].dynamic ? 'Последний матч текстом' : 'Расписание текстом', E.scheduleText(S.view.t, name, E.FORMATS[S.view.t.format].dynamic)),
+    sendSchedule: () => sendTourText(E.FORMATS[S.view.t.format].dynamic ? 'Последний матч текстом' : 'Расписание текстом: кто с кем на каких кортах, без счёта', E.scheduleText(S.view.t, name, E.FORMATS[S.view.t.format].dynamic)),
     sendResults: () => sendTourText('Итоги текстом: таблица', E.resultsText(S.view.t, name, `Итоги: ${tourTitleTg(S.view.t).toLowerCase()}`)),
-    sendRound: (ri) => sendTourText(`Итог матча ${Number(ri) + 1} текстом`, E.roundText(S.view.t, Number(ri), name, tourTitleTg(S.view.t))),
+    editRound: (ri) => openMatchEdit(Number(ri)),
+    mePick: (id) => {
+      const d = S.medit;
+      d.sel = d.sel && !d.sel.k && d.sel.id === id ? null : { id };
+      paintMatchEdit();
+    },
+    // на место: из свободных или с другого места (тогда двое меняются), повторное нажатие снимает выбор
+    meSlot: (k) => {
+      const d = S.medit, [ci, si] = k.split(':').map(Number), here = d.courts[ci][si];
+      if (!d.sel) d.sel = here ? { k, id: here } : null;
+      else if (d.sel.k === k) d.sel = null;
+      else {
+        if (d.sel.k) {
+          const [cj, sj] = d.sel.k.split(':').map(Number);
+          d.courts[cj][sj] = here;
+        }
+        d.courts[ci][si] = d.sel.id;
+        d.sel = null;
+      }
+      paintMatchEdit();
+    },
+    meOut: () => {
+      const d = S.medit, [ci, si] = d.sel.k.split(':').map(Number);
+      d.courts[ci][si] = '';
+      d.sel = null;
+      paintMatchEdit();
+    },
+    meAddCourt: () => { S.medit.courts.push(['', '', '', '']); paintMatchEdit(); },
+    meDropCourt: (ci) => { S.medit.courts.splice(Number(ci), 1); S.medit.sel = null; paintMatchEdit(); },
+    // случайно, но честно: первыми выходят те, кто меньше играл в остальных матчах, среди равных жребий
+    meRandom: () => {
+      const d = S.medit, t = S.view.t, everyone = t.players.concat(d.extra), played = {};
+      t.rounds.forEach((r, i) => i !== d.ri && r.matches.forEach((m) => m.a.concat(m.b).forEach((id) => (played[id] = (played[id] || 0) + 1))));
+      const order = everyone.map((id) => [id, (played[id] || 0) + Math.random() * 0.9]).sort((x, y) => x[1] - y[1]).map((x) => x[0]);
+      const n = Math.max(1, Math.min(d.courts.length, Math.floor(everyone.length / 4)));
+      d.courts = Array.from({ length: n }, (_, c) => [0, 1, 2, 3].map((j) => order[c * 4 + j] || ''));
+      d.sel = null;
+      paintMatchEdit();
+    },
+    meSave: () => saveMatchEdit(),
+    meCancel: () => closeMatchEdit(),
+    sendRound: (ri) => sendTourText(`Итог матча ${Number(ri) + 1} текстом`, E.roundText(S.view.t, Number(ri), name, tourTitleTg(S.view.t)), true),
     stKind: (k) => { Object.assign(S.st, { kind: k, sub: k === 'tour' ? 'places' : 'results', open: '', score: '' }); render(); },
     stSub: (k) => { S.st.sub = k; render(); },
     stOpen: (id) => { S.st.open = S.st.open === id ? '' : id; render(); },
@@ -1346,9 +1532,10 @@
 
   // auto: состав поменялся после отправки, страница перерисовывает отправленные карточки сама
   // Текст турнира в чат: только организатор, с подтверждением и выбором чата. Под сообщением кнопка «Открыть турнир»
-  function sendTourText(what, text) {
+  // pick: выбрать чат прямо в окне (итог одного матча). Итоги и расписание берут чат, выбранный под таблицей
+  function sendTourText(what, text, pick) {
     return run(async () => {
-      const to = await confirmSend({ what: what + ', под ним кнопка «Открыть»', preview: textPreview(text), chat: S.sendChat, pick: true });
+      const to = await confirmSend({ what: what + ', под ним кнопка «Открыть»', preview: textPreview(text), chat: S.sendChat, pick: !!pick });
       if (!to) return false;
       S.sendChat = to;
       await api('sendText', { tournamentId: S.view.t.id, chat: to, text });
@@ -1459,6 +1646,22 @@
         S.votes = r.votes;
         render();
       }, 'Объединено');
+    } else if (el.id === 'me-add' && el.value) {
+      S.medit.extra.push(el.value);
+      S.medit.sel = { id: el.value };
+      paintMatchEdit();
+    } else if (el.id === 't-chat') {
+      S.sendChat = el.value;
+    } else if (['f-date', 'f-time', 'f-length'].includes(el.id)) {
+      // вопрос и подпись, которые не правили руками, идут за датой, началом и длительностью
+      const f = readGame(S.view.ev);
+      if (!f.date || !f.time) return;
+      const t = C.title(f);
+      ['f-question', 'f-caption'].forEach((id) => {
+        const x = document.getElementById(id);
+        if (x.value.trim() === x.dataset.auto) x.value = t;
+        x.dataset.auto = t;
+      });
     } else if (el.dataset.pl) {
       readDraft();
       const d = S.draft;
@@ -1531,6 +1734,16 @@
   const CACHE = API && tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? 'padel-state-' + tg.initDataUnsafe.user.id : '';
   const readCache = () => { try { return CACHE ? JSON.parse(localStorage.getItem(CACHE) || 'null') : null; } catch (e) { return null; } };
   const writeCache = (st) => { try { if (CACHE) localStorage.setItem(CACHE, JSON.stringify(st)); } catch (e) { /* хранилище полное или закрыто: просто без кэша */ } };
+  // Хранилище закрыто: заставку не показываем, иначе ждали бы её при каждом входе
+  const firstToday = () => {
+    try {
+      if (localStorage.getItem('padel-day') === todayIso()) return false;
+      localStorage.setItem('padel-day', todayIso());
+      return true;
+    } catch (e) {
+      return false;
+    }
+  };
   const dropCache = () => { try { if (CACHE) localStorage.removeItem(CACHE); } catch (e) { /* нет хранилища */ } };
 
   async function start() {
@@ -1563,6 +1776,10 @@
       S.tab = 'tours';
       ACTIONS.openTour(start);
     };
+    // Первый вход за день на этом телефоне: мячик прыгает хотя бы 2 секунды, данные тем временем уже грузятся
+    const freshP = api('state');
+    freshP.catch(() => {});
+    if (firstToday()) await new Promise((ok) => setTimeout(ok, 2000));
     // Данные прошлого входа с этого телефона показываем сразу, под вкладками бежит полоска, пока сервер отдаёт свежие
     const cached = readCache();
     if (cached) {
@@ -1572,7 +1789,7 @@
     }
     let fresh;
     try {
-      fresh = await api('state');
+      fresh = await freshP;
     } catch (e) {
       // сервер отказал (например, человек вышел из чата): прошлые данные не показываем. Нет сети: остаёмся на прошлых
       if (!cached || (e.server && !e.busy)) {

@@ -355,17 +355,24 @@
         [a, b].forEach((i) => { if (i != null) { played[i]++; last[i] = ri; } });
         if (a != null && b != null) met[Math.min(a, b) + '-' + Math.max(a, b)] = (met[Math.min(a, b) + '-' + Math.max(a, b)] || 0) + 1;
       }));
-      const on = [...Array(n).keys()].sort((x, y) => played[x] - played[y] || last[x] - last[y] || x - y).slice(0, Math.min(t.courts, Math.floor(n / 2)) * 2).sort((x, y) => x - y);
+      // перебираем все расстановки на корты: сначала кто меньше играл, потом пары, которые ещё не встречались, потом кто дольше отдыхал.
+      // Раньше сначала выбирали, кто выходит, и только среди них новые встречи: 4 пары на 1 корте ходили по кругу 1-2, 3-4
+      const M = Math.min(t.courts, Math.floor(n / 2)), seen = (a, b) => met[Math.min(a, b) + '-' + Math.max(a, b)] || 0;
+      const score = (acc) => acc.reduce((s, [a, b]) => [s[0] + played[a] + played[b], s[1] + seen(a, b), s[2] + last[a] + last[b]], [0, 0, 0]);
+      const better = (x, y) => (x[0] - y[0] || x[1] - y[1] || x[2] - y[2]) < 0;
       let best = null;
-      const tryAll = (left, acc) => {
-        if (!left.length) {
-          const c = acc.reduce((sum, [a, b]) => sum + (met[a + '-' + b] || 0), 0);
-          if (!best || c < best.c) best = { c, acc };
+      const pick = (left, acc, rests) => {
+        if (acc.length === M) {
+          const s = score(acc);
+          if (!best || better(s, best.s)) best = { s, acc };
           return;
         }
-        for (let j = 1; j < left.length; j++) tryAll(left.slice(1, j).concat(left.slice(j + 1)), acc.concat([[left[0], left[j]]]));
+        if (left.length < 2) return;
+        const [a, ...others] = left;
+        others.forEach((b, j) => pick(others.filter((_, x) => x !== j), acc.concat([[a, b]]), rests));
+        if (rests > 0) pick(others, acc, rests - 1);
       };
-      tryAll(on, []);
+      pick([...Array(n).keys()], [], n - 2 * M);
       matches = best.acc.map(([a, b]) => mk(t.pairs[a].slice(), t.pairs[b].slice()));
     } else {
       const prev = t.rounds[t.rounds.length - 1];
@@ -663,6 +670,13 @@
     const biggest = (unit) => ms.filter((m) => m.f > m.g && m.t.unit === unit).sort((x, y) => y.f - y.g - (x.f - x.g) || y.f - x.f || (y.t.date > x.t.date ? 1 : -1))[0] || null;
     out.big = { points: biggest('points'), games: biggest('games') };
     // из нескольких одинаково хороших берём последний
+    // серия: выигранные матчи подряд, ничья и поражение её обрывают. Показываем от трёх
+    let run = 0, best = 0;
+    ms.forEach((m) => { run = m.f > m.g ? run + 1 : 0; best = Math.max(best, run); });
+    out.streak = best >= 3 ? { best, now: run } : null;
+    // сухая победа: соперник не взял ни очка или ни гейма, 16:0 или 6:0
+    const dry = ms.filter((m) => m.f > 0 && m.g === 0);
+    out.dry = dry.length ? { n: dry.length, last: dry[dry.length - 1] } : null;
     out.top = now.filter((t) => t.kind === 'tour' && t.places[who] <= Math.ceil(t.n / 2))
       .sort((x, y) => x.places[who] / x.n - y.places[who] / y.n || (y.date > x.date ? 1 : -1))[0] || null;
     const before = f.prev ? mine.filter((t) => inside(t, f.prev[0], f.prev[1])).flatMap((t) => sideMatches(t, who)) : [];

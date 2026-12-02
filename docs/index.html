@@ -148,7 +148,7 @@
   .pick.sel { outline: 2px solid var(--btn); }
   /* Экран загрузки: мяч прыгает, пока сервер узнаёт, кто открыл, и отдаёт данные. Вкладки появляются уже под роль */
   header[hidden] { display: none; }
-  .boot { min-height: 70vh; display: grid; place-content: center; justify-items: center; gap: 8px; color: var(--hint); font-size: 13px; line-height: 18px; }
+  .boot { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; color: var(--hint); font-size: 13px; line-height: 18px; }
   .boot .ball { width: 36px; height: 36px; animation: bounce .6s cubic-bezier(.4, 0, .6, 1) infinite alternate; }
   .boot .shadow { width: 30px; height: 6px; margin-bottom: 8px; border-radius: 50%; background: var(--track); animation: squash .6s cubic-bezier(.4, 0, .6, 1) infinite alternate; }
   @keyframes bounce { from { transform: translateY(-40px) rotate(-90deg); } to { transform: translateY(0) rotate(0); } }
@@ -241,6 +241,29 @@
   .chip .ava { font-size: 13px; }
   /* выбранное заливкой, а не рамкой */
   .chip.sel { background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--btn); color: var(--link); }
+  .mcourt { margin-top: 14px; }
+  .slots { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; margin-top: 4px; }
+  .slots .vs { grid-column: 1 / -1; color: var(--hint); font-size: 11px; line-height: 14px; text-align: center; }
+  .slot { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px; padding: 4px 8px 4px 4px; border-radius: 12px; background: var(--bg2); color: var(--text); font-weight: 600; text-align: left; }
+  .slot span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .slot .ava { flex: none; font-size: 13px; }
+  .slot.empty { justify-content: center; background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--hint); font-weight: 400; }
+  .slot.sel { background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--btn); color: var(--link); }
+  .sendbox { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line2); }
+  .sendbox label { margin-top: 0; }
+  .chip .x { margin-left: 2px; color: var(--hint); font-weight: 400; }
+  .plan { display: grid; grid-template-columns: auto minmax(0, 1.3fr) minmax(0, 1fr); column-gap: 10px; margin-top: 10px; font-size: 13px; line-height: 18px; }
+  .plan.norest { grid-template-columns: auto minmax(0, 1fr); }
+  .plan > .h { padding-bottom: 6px; color: var(--hint); font-weight: 600; }
+  .plan > .c { display: grid; gap: 6px; align-content: start; padding: 8px 0; border-top: 1px solid var(--line2); }
+  .plan > .c.n { color: var(--hint2); font-variant-numeric: tabular-nums; }
+  .plan .ct { display: grid; gap: 2px; }
+  .plan .ct + .ct { padding-top: 6px; border-top: 1px dashed var(--line2); }
+  .plan .pp { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .plan .two { display: flex; flex: none; }
+  .plan .two .ava { font-size: 11px; }
+  .plan .two .ava + .ava { margin-left: -6px; box-shadow: 0 0 0 2px var(--card); }
+  .plan .vs { padding-left: 2px; color: var(--hint); font-size: 11px; line-height: 14px; }
   .pairs { display: grid; gap: 8px; }
   .pair { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; background: var(--bg2); }
   .pair b { width: 20px; color: var(--hint); }
@@ -308,8 +331,8 @@
 <div id="toast"></div>
 <div id="sheet" class="sheet" hidden></div>
 <!-- ?v= меняем при каждой выкладке: иначе телефон может взять старые скрипты из кэша -->
-<script src="engine.js?v=25"></script>
-<script src="cards.js?v=25"></script>
-<script src="app.js?v=25"></script>
+<script src="engine.js?v=32"></script>
+<script src="cards.js?v=32"></script>
+<script src="app.js?v=32"></script>
 </body>
 </html>

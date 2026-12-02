@@ -48,7 +48,7 @@
     };
     make('tA', 'Кубок ноября', day(14), 'americano', ADMIN, 7, { roundsPlanned: 7 });
     make('tB', '', day(7), 'mexicano', { id: '50', admin: false }, 1);
-    make('tC', 'Пары, вторник', day(0), 'roundrobin', ADMIN, 2, { editors: ['51'], scoring: { type: 'games', target: 6, deuce: 'star' } });
+    make('tC', 'Пары, вторник', day(0), 'roundrobin', ADMIN, 2, { editors: ['51'], event: ev.id, scoring: { type: 'games', target: 6, deuce: 'star' } });
     // start и minutes как в турнирах первой версии страницы
     make('tD', 'Октябрьский', day(40), 'americano', ADMIN, 7, { roundsPlanned: 7, start: '09:30', minutes: 11 });
     // «+ Игра»: три постоянные пары на одном корте, шесть матчей по 6 геймов
