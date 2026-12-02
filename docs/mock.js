@@ -29,6 +29,10 @@
   // Турнир организатора, мексиканка Анны (tg 50) и круговой организатора, где право вносить счёт есть у Бориса (tg 51)
   function demo() {
     const E = window.Engine, H = (action, data, who) => gs.handle(Object.assign({ action }, data), who || ADMIN);
+    // два чата, как у тестовой группы и основного чата: последний /here делает основным «Падел (тест)»
+    fake.tg.updates.push({ update_id: 1, message: { text: '/here', chat: { id: -200, type: 'supergroup', title: 'Тестовая группа' }, from: { id: 1 } } });
+    fake.tg.updates.push({ update_id: 2, message: { text: '/here', chat: { id: -100, type: 'supergroup', title: 'Падел (тест)' }, from: { id: 1 } } });
+    gs.sync();
     const day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
     const ev = H('saveEvent', { event: { date: day(0), time: '09:30', length: '1,5 часа', courts: 2, options: ['Иду', 'Не смогу'] } }).event;
     fakeVotes(H('publishPoll', { eventId: ev.id }).event.poll_id);
@@ -47,6 +51,12 @@
     make('tC', 'Пары, вторник', day(0), 'roundrobin', ADMIN, 2, { editors: ['51'], scoring: { type: 'games', target: 6, deuce: 'star' } });
     // start и minutes как в турнирах первой версии страницы
     make('tD', 'Октябрьский', day(40), 'americano', ADMIN, 7, { roundsPlanned: 7, start: '09:30', minutes: 11 });
+    // «+ Игра»: три постоянные пары на одном корте, шесть матчей по 6 геймов
+    const g = { id: 'tE', name: 'Вечерняя игра', date: day(3), format: 'game', mode: 'fixed', courts: 1, players: ids.slice(0, 6), pairs: [ids.slice(0, 2), ids.slice(2, 4), ids.slice(4, 6)], scoring: { type: 'games', target: 6 }, double: false, rounds: [] };
+    E.generate(g);
+    for (let i = 0; i < 5; i++) E.nextRound(g);
+    g.rounds.forEach((r) => score(r, 6));
+    H('saveTournament', { tournament: g });
   }
 
   // После публикации опроса «голосуют» десять выдуманных людей, один передумывает

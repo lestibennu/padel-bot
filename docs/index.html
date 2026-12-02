@@ -73,7 +73,11 @@
   input, select, textarea { font: 17px/22px var(--font); color: var(--text); background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; width: 100%; min-height: 44px; }
   input[type=checkbox] { width: 26px; height: 26px; min-height: 0; margin: 0; flex: none; accent-color: var(--btn); }
   textarea { min-height: 64px; resize: vertical; }
+  /* дата и время на iPhone шире своей колонки и наезжали на соседнее поле: снимаем системный вид и минимальную ширину */
+  input[type=date], input[type=time] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; }
+  input::-webkit-date-and-time-value { text-align: left; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  .grid2 > * { min-width: 0; }
   .ava { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex: none; background: var(--bg2); display: grid; place-items: center; font-weight: 700; color: #fff; }
   .num { width: 30px; text-align: right; color: var(--hint2); flex: none; }
   .tag { display: inline-block; padding: 0 8px; border-radius: 999px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--text); background: var(--game-soft); }
@@ -168,7 +172,7 @@
   .st .link { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; padding: 0; background: none; color: var(--link); font-weight: 600; }
   .st .seg { margin: 0; }
   .st .seg button { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .st .seg.small button { font-size: 13px; }
+  .seg.small button { font-size: 13px; }
   /* строка вкладок и «i» справа: у каждой карточки «i» у правого края. Подписи вкладок рядом с «i» мельче, чтобы не обрезались */
   .st .bar2 { display: flex; align-items: center; gap: 8px; }
   .st .bar2 .seg { flex: 1; min-width: 0; }
@@ -234,6 +238,10 @@
   .sheet[hidden] { display: none; }
   .sheet .panel { background: var(--sheet); width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; overscroll-behavior: contain; border-radius: 20px 20px 0 0; padding: 20px 16px calc(20px + env(safe-area-inset-bottom, 0px)); }
   .sheet .pv { margin-top: 6px; }
+  /* окно «i»: каждая строка отдельным абзацем, термин жирным над определением */
+  .gloss p { margin: 0 0 12px; }
+  .gloss p:last-child { margin-bottom: 0; }
+  .gloss b { display: block; font-weight: 600; }
   .pvtext { white-space: pre-wrap; font: 15px/20px var(--font); background: var(--bg2); border-radius: 12px; padding: 12px; max-height: 40vh; overflow: auto; margin: 0; }
   /* Пояснение кнопкой «i»: квадрат 28 со скруглёнными углами, прямая i; нажимается на 44. В строке уходит к правому краю, все «i» карточки на одной оси */
   .i { position: relative; width: 28px; height: 28px; border-radius: 8px; flex: none; display: inline-grid; place-items: center; margin-left: auto; padding: 0; border: 0; background: var(--btn2); color: var(--hint); font: 700 15px/1 -apple-system, system-ui, sans-serif; }
@@ -271,8 +279,10 @@
   .st .tt .medals .medal + .medal { margin-left: -5px; }
   .st .avas { display: flex; gap: 2px; margin-bottom: 2px; }
   .st .tt .ava { font-size: 11px; }
-  /* «Все игроки»: аватар и имя строкой, под ними на всю ширину ячейки число турниров или раундов */
-  .st .tn .nm { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  /* заголовок процентов в две строки: «WR» над словом */
+  .st .tt .h .wr { display: block; text-align: right; }
+  /* пара на пару: напарник с фото в подписи */
+  .st .tn small.with .ava { display: inline-grid; vertical-align: -3px; margin: 0 3px 0 2px; font-size: 9px; }
 </style>
 </head>
 <body>
@@ -286,8 +296,8 @@
 <div id="toast"></div>
 <div id="sheet" class="sheet" hidden></div>
 <!-- ?v= меняем при каждой выкладке: иначе телефон может взять старые скрипты из кэша -->
-<script src="engine.js?v=20"></script>
-<script src="cards.js?v=20"></script>
-<script src="app.js?v=20"></script>
+<script src="engine.js?v=24"></script>
+<script src="cards.js?v=24"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>
