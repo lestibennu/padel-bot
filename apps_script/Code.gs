@@ -304,6 +304,9 @@ function chats() {
   return prop('CHAT_ID') ? [{ id: prop('CHAT_ID'), thread: prop('CHAT_THREAD'), title: prop('CHAT_TITLE') }] : [];
 }
 
+// Для страницы: label это название, которое дал организатор («Тестовый», «Прод»), title как в Telegram
+const chatList = () => chats().map((c) => ({ id: String(c.id), title: c.title || String(c.id), label: c.label || '', main: String(c.id) === prop('CHAT_ID') }));
+
 function findChat(id) {
   const want = String(id || prop('CHAT_ID')), c = chats().find((x) => String(x.id) === want);
   if (!c) throw new Error(want ? 'Этот чат отвязан: выбери другой или напиши /here в нужном чате' : 'Чат не привязан: добавь бота в чат падела и напиши там /here');
@@ -422,7 +425,8 @@ function onMessage(m) {
       const evs = rows('events'), sent = (e) => !e.chat && (e.poll_id || json(e.card_msgs, []).length);
       if (evs.some(sent)) rewrite('events', evs.map((e) => (sent(e) ? Object.assign(e, { chat: prop('CHAT_ID') }) : e)));
     }
-    setProp('CHATS', JSON.stringify(chats().filter((c) => String(c.id) !== id).concat({ id, thread, title })));
+    const was = chats().find((c) => String(c.id) === id);
+    setProp('CHATS', JSON.stringify(chats().filter((c) => String(c.id) !== id).concat({ id, thread, title, label: was ? was.label || '' : '' })));
     setProp('CHAT_ID', id);
     setProp('CHAT_THREAD', thread);
     setProp('CHAT_TITLE', title);
@@ -443,7 +447,7 @@ const ACTIONS = {
       votes: rows('votes'),
       tournaments: rows('tournaments').map(parseTour).filter(Boolean),
       chat: prop('CHAT_TITLE') || (prop('CHAT_ID') ? 'привязан' : ''),
-      chats: who.admin ? chats().map((c) => ({ id: String(c.id), title: c.title || String(c.id), main: String(c.id) === prop('CHAT_ID') })) : [],
+      chats: who.admin ? chatList() : [],
       sheet: who.admin ? sheetUrl() : '',
     };
   },
@@ -481,7 +485,14 @@ const ACTIONS = {
       setProp('CHAT_THREAD', main ? main.thread || '' : '');
       setProp('CHAT_TITLE', main ? main.title || '' : '');
     }
-    return { chats: left.map((c) => ({ id: String(c.id), title: c.title || String(c.id), main: String(c.id) === prop('CHAT_ID') })) };
+    return { chats: chatList() };
+  },
+
+  // Своё название чата, например «Тестовый» и «Прод»: его показывает страница при выборе, куда отправлять
+  labelChat: ({ id, label }) => {
+    findChat(id);
+    setProp('CHATS', JSON.stringify(chats().map((c) => (String(c.id) === String(id) ? Object.assign(c, { label: String(label || '').trim().slice(0, 30) }) : c))));
+    return { chats: chatList() };
   },
 
   deleteEvent: ({ id }) => {
@@ -512,9 +523,10 @@ const ACTIONS = {
   },
 
   // going: кто нарисован на карточках. По нему страница понимает, что состав поменялся и карточки пора перерисовать
-  sendCards: ({ eventId, images, caption, edit, going }) => {
+  // to: чат, выбранный при подтверждении. Работает, только пока опроса и карточек ещё нет: потом чат анонса не меняется
+  sendCards: ({ eventId, images, caption, edit, going, to }) => {
     // карточки правим там, куда их отправили: у анонса свой чат
-    const ev = findEvent(eventId), chat = String(findChat(ev.chat).id);
+    const ev = findEvent(eventId), chat = String(findChat(to && !ev.poll_id && !ev.card_msgs.length ? to : ev.chat).id);
     const blobs = images.map((d, i) => Utilities.newBlob(Utilities.base64Decode(d.split(',')[1]), 'image/png', 'card' + (i + 1) + '.png'));
     if (edit && ev.card_msgs.length) {
       ev.card_msgs.forEach((id, i) => {
@@ -661,7 +673,7 @@ const ACTIONS = {
   sendText: ({ text, tournamentId, chat }, who) => {
     const t = findTour(tournamentId);
     mustEdit(t, who);
-    const msg = toChat({ text: String(text).slice(0, 4096) }, who.admin ? chat : '');
+    const msg = toChat({ text: String(text).slice(0, 4096) }, chat);
     if (botName()) msg.reply_markup = { inline_keyboard: [[{ text: 'Открыть турнир', url: 'https://t.me/' + botName() + '?startapp=' + t.id }]] };
     tg('sendMessage', msg);
     return { ok: true };
@@ -737,7 +749,8 @@ function botName() {
 }
 
 // Участнику чата можно только это, остальное только организатору
-const MEMBER_ACTIONS = ['state', 'getTournament', 'addPlayers', 'saveTournament', 'setScore', 'deleteTournament', 'sendText'];
+// Писать в чаты (расписания, итоги, опросы, карточки) может только организатор
+const MEMBER_ACTIONS = ['state', 'getTournament', 'addPlayers', 'saveTournament', 'setScore', 'deleteTournament'];
 
 function handle(req, who) {
   const f = ACTIONS[req.action];
