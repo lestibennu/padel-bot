@@ -21,7 +21,7 @@
     for (let i = 0; ; i++) {
       const j = await (await fetch(API, { method: 'POST', body })).json();
       if (j.busy && i < 3) { await new Promise((ok) => setTimeout(ok, 1000 * 2 ** i)); continue; }
-      if (j.error) throw Object.assign(new Error(j.error), { server: true });
+      if (j.error) throw Object.assign(new Error(j.error), { server: true, busy: !!j.busy });
       return j;
     }
   }
@@ -114,8 +114,11 @@
   const hhmm = () => new Date().toTimeString().slice(0, 5);
 
   // Права: организатор всё, автор турнира свой турнир, кому автор дал право, вносит счёт и правит дату
-  const canManage = (t) => S.me.admin || t.owner === S.me.id;
-  const canEdit = (t) => canManage(t) || (t.editors || []).includes(S.me.id);
+  // Кто ещё ни разу не играл, только смотрит: сервер не даст ничего создать и поменять, кнопки тоже прячем.
+  // played нет у старого сервера: тогда как раньше
+  const mayWrite = () => S.me.admin || S.me.played !== false;
+  const canManage = (t) => mayWrite() && (S.me.admin || t.owner === S.me.id);
+  const canEdit = (t) => mayWrite() && (canManage(t) || (t.editors || []).includes(S.me.id));
   const tgPlayer = (tgId) => S.players.find((p) => p.tg_id === String(tgId));
   // каждый, кто открывал «Падел», записан игроком; не нашёлся только организатор, пока его не объединили с ручным игроком
   const userName = (tgId) => (tgPlayer(tgId) || { name: 'организатор' }).name;
@@ -228,7 +231,12 @@
     });
   }
 
+  // Шрифт Inter (850 КБ) нужен только карточкам анонсов: вход его не ждёт, организатору качаем фоном после данных
+  let fontP = null;
+  const loadFont = () => fontP || (fontP = C.fontReady('fonts/Inter.ttf').catch(() => toast('Шрифт не загрузился, карточки будут другим шрифтом', true)));
+
   async function cardImages(ev) {
+    await loadFont();
     const players = await Promise.all(going(ev).map(async (id) => ({ name: name(id), img: await loadImg((player(id) || {}).avatar) })));
     const e = Object.assign({}, ev, { players });
     return [C.drawMain(e).toDataURL('image/png'), C.drawList(e).toDataURL('image/png')];
@@ -447,7 +455,7 @@
     return `
       <div class="card"><div class="row"><div class="seg big grow" style="margin:0">${[['tour', 'Турниры'], ['game', 'Игры']].map(([k, t]) => `<button class="${kind === k ? 'on' : ''}" data-act="toursKind" data-id="${k}">${t}</button>`).join('')}</div>
           ${info(kind === 'game' ? 'Игра: просто играем, без формата турнира. Пары постоянные или меняются, порядок задаёшь сам, матчи добавляются по ходу. Мест и медалей нет' : 'Турнир: американо, мексиканка, круговой парами, король корта. Расписание составляется само, в таблице места')}</div>
-        <div class="btns">${kind === 'game' ? '<button class="btn" data-act="newPlay">+ Игра</button>' : '<button class="btn" data-act="newTour">+ Турнир</button>'}${sheetBtn()}</div></div>
+        ${mayWrite() ? `<div class="btns">${kind === 'game' ? '<button class="btn" data-act="newPlay">+ Игра</button>' : '<button class="btn" data-act="newTour">+ Турнир</button>'}${sheetBtn()}</div>` : '<div class="hint" style="margin-top:12px">Создавать турниры и игры можно после первой игры с нами</div>'}</div>
       <div class="card">${list.length ? list.map((t) => `<div class="item tap" data-act="openTour" data-id="${esc(t.id)}"><div class="grow"><div class="ttl">${esc(tourTitle(t))}</div>
           <div class="hint">${esc(dateLabel(t.date))}. ${esc(E.rulesText(t))}</div>
           <div class="hint">${cnt(t.players.length, 'игрок', 'игрока', 'игроков')}, ${isGame(t) ? 'матчей: ' + t.rounds.length : progress(t)}. Автор: ${esc(userName(t.owner))}${canEdit(t) ? '' : ', только смотреть'}</div></div>
@@ -570,7 +578,7 @@
       <div class="head"><label class="dd person">${avaHtml(p, 48)}<span class="grow"><b>${esc(p.name)}</b> ${caret}<br><span class="hint">${p.username ? '@' + esc(p.username) : 'без ника в Telegram'}</span></span>
         <select id="st-who" aria-label="Чья статистика">${people.map((x) => `<option value="${esc(x.id)}"${x.id === who ? ' selected' : ''}>${esc(x.name)}${mine && x.id === mine.id ? ' (я)' : ''}</option>`).join('')}</select></label>
         <div class="hours"><span>Часов сыграно</span><b>${String(Math.round(hours * 10) / 10).replace('.', ',')}</b></div></div>
-      ${mine && who !== mine.id ? '<button class="link" data-act="stHome">Вернуться к себе</button>' : ''}
+      ${mine && who !== mine.id && all.some((t) => t.places[mine.id] != null) ? '<button class="link" data-act="stHome">Вернуться к себе</button>' : ''}
       <div class="seg big">${[['tour', 'Турниры'], ['game', 'Игры']].map(([k, t]) => `<button class="${st.kind === k ? 'on' : ''}" data-act="stKind" data-id="${k}">${t} <span>${played.filter((x) => x.kind === k).length}</span></button>`).join('')}</div>
       <div class="filters"><label class="dd${st.period !== '2w' ? ' on' : ''}">${label} ${caret}<select id="st-period" aria-label="Период">${PERIODS.map(([k, t]) => `<option value="${k}"${st.period === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
         ${st.kind === 'tour' ? `<label class="dd${st.format ? ' on' : ''}">${st.format ? E.FORMATS[st.format].title : 'Все форматы'} ${caret}<select id="st-format" aria-label="Формат"><option value="">Все форматы</option>${fmts.map((f) => `<option value="${f}"${st.format === f ? ' selected' : ''}>${E.FORMATS[f].title}</option>`).join('')}</select></label>` : ''}
@@ -719,12 +727,20 @@
       ${body}</div>${stBoard(who, list)}`;
   }
 
+  function stPick(people) {
+    const opts = people.slice().sort((a, b) => a.name.localeCompare(b.name, 'ru')).map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
+    return `<div class="st"><div class="card"><label class="dd">Выбери игрока ${caret}<select id="st-who" aria-label="Чья статистика"><option value="" selected disabled>Выбери игрока</option>${opts}</select></label>
+      <div class="hint">Своей статистики пока нет, она появится после первой игры с нами. А пока можно посмотреть любого игрока</div></div></div>${themeHtml()}`;
+  }
+
   function statsView() {
     // по дате: столбики мест и списки идут от старых к новым, новые показываем первыми
     const all = S.tournaments.map(E.statTour).filter(Boolean).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-    const mine = tgPlayer(S.me.id);
-    if (!player(S.st.who)) S.st.who = mine ? mine.id : ((S.players.find((p) => all.some((t) => t.places[p.id] != null)) || S.players[0] || {}).id || '');
+    const mine = tgPlayer(S.me.id), played = (p) => all.some((t) => t.places[p.id] != null);
+    // кто ни разу не играл, своей статистики не имеет: сначала выбирает, чью смотреть
+    if (!player(S.st.who)) S.st.who = mine ? (played(mine) ? mine.id : '') : ((S.players.find(played) || S.players[0] || {}).id || '');
     const who = S.st.who;
+    if (!who && mine && S.players.some(played)) return stPick(S.players.filter(played));
     if (!who) return '<div class="card hint">Игроков пока нет. Статистика появится после первых игр</div>';
     return `<div class="st">${stHead(who, all)}${stWins(who, all.filter(inFilters))}${stSection(who, all)}</div>${themeHtml()}`;
   }
@@ -1087,6 +1103,7 @@
   }
 
   function decorate() {
+    document.querySelector('header').hidden = false;
     document.querySelectorAll('header button').forEach((b) => {
       b.classList.toggle('on', b.dataset.tab === S.tab);
       b.hidden = !S.me.admin && (b.dataset.tab === 'games' || b.dataset.tab === 'players');
@@ -1510,6 +1527,12 @@
     if (tg.isVersionAtLeast('6.9')) tg.setHeaderColor(v('--card'));
   }
 
+  // Кэш на телефоне: последний ответ сервера для этого аккаунта Telegram. Только с настоящим сервером, в тестовом режиме нет
+  const CACHE = API && tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? 'padel-state-' + tg.initDataUnsafe.user.id : '';
+  const readCache = () => { try { return CACHE ? JSON.parse(localStorage.getItem(CACHE) || 'null') : null; } catch (e) { return null; } };
+  const writeCache = (st) => { try { if (CACHE) localStorage.setItem(CACHE, JSON.stringify(st)); } catch (e) { /* хранилище полное или закрыто: просто без кэша */ } };
+  const dropCache = () => { try { if (CACHE) localStorage.removeItem(CACHE); } catch (e) { /* нет хранилища */ } };
+
   async function start() {
     paintTheme();
     if (tg) {
@@ -1533,14 +1556,39 @@
         document.head.append(s);
       });
     }
-    await C.fontReady('fonts/Inter.ttf').catch(() => toast('Шрифт не загрузился, карточки будут другим шрифтом', true));
-    Object.assign(S, await api('state'));
     // ссылка «Открыть турнир» из чата: t.me/бот?startapp=<id турнира>
     const start = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || new URLSearchParams(location.search).get('tgWebAppStartParam');
-    if (start && byId(S.tournaments, start)) {
+    const route = () => {
+      if (!(start && byId(S.tournaments, start))) return render();
       S.tab = 'tours';
       ACTIONS.openTour(start);
-    } else render();
+    };
+    // Данные прошлого входа с этого телефона показываем сразу, под вкладками бежит полоска, пока сервер отдаёт свежие
+    const cached = readCache();
+    if (cached) {
+      Object.assign(S, cached);
+      document.body.classList.add('stale');
+      route();
+    }
+    let fresh;
+    try {
+      fresh = await api('state');
+    } catch (e) {
+      // сервер отказал (например, человек вышел из чата): прошлые данные не показываем. Нет сети: остаёмся на прошлых
+      if (!cached || (e.server && !e.busy)) {
+        dropCache();
+        throw e;
+      }
+      return toast('Нет связи, показываю данные прошлого входа', true);
+    } finally {
+      document.body.classList.remove('stale');
+    }
+    writeCache(fresh);
+    Object.assign(S, fresh);
+    if (S.me.admin) loadFont();
+    // открыт турнир или форма: под рукой не перерисовываем, турнир сам обновится запросом getTournament
+    if (!cached) route();
+    else if (!S.view) (start && byId(S.tournaments, start) ? route() : render());
   }
 
   start().catch((e) => ($app.innerHTML = `<div class="card">Не загрузилось: ${esc(e.message)}</div>`));

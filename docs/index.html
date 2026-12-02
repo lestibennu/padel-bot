@@ -146,6 +146,18 @@
   td.r, th.r { text-align: right; }
   .pick { padding: 6px 12px; border-radius: 12px; background: var(--bg2); }
   .pick.sel { outline: 2px solid var(--btn); }
+  /* Экран загрузки: мяч прыгает, пока сервер узнаёт, кто открыл, и отдаёт данные. Вкладки появляются уже под роль */
+  header[hidden] { display: none; }
+  .boot { min-height: 70vh; display: grid; place-content: center; justify-items: center; gap: 8px; color: var(--hint); font-size: 13px; line-height: 18px; }
+  .boot .ball { width: 36px; height: 36px; animation: bounce .6s cubic-bezier(.4, 0, .6, 1) infinite alternate; }
+  .boot .shadow { width: 30px; height: 6px; margin-bottom: 8px; border-radius: 50%; background: var(--track); animation: squash .6s cubic-bezier(.4, 0, .6, 1) infinite alternate; }
+  @keyframes bounce { from { transform: translateY(-40px) rotate(-90deg); } to { transform: translateY(0) rotate(0); } }
+  @keyframes squash { from { transform: scaleX(.45); opacity: .5; } to { transform: scaleX(1); opacity: 1; } }
+  /* показаны данные прошлого входа: под вкладками бежит полоска, пока сервер отдаёт свежие */
+  body.stale header { overflow: hidden; }
+  body.stale header::after { content: ''; position: absolute; left: 0; bottom: 0; width: 30%; height: 2px; background: var(--btn); animation: slide 1s ease-in-out infinite; }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+  @media (prefers-reduced-motion: reduce) { .boot .ball, .boot .shadow, body.stale header::after { animation: none; } }
   #toast { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 30; background: var(--toast); color: #fff; border-radius: 12px; padding: 12px 16px; display: none; }
   #toast.err { background: var(--danger-bg); }
   /* Вкладка «Статистика». Четыре размера шрифта: 23 большие цифры, 17 заголовки, 15 текст, 13 подписи.
@@ -286,18 +298,18 @@
 </style>
 </head>
 <body>
-<header>
+<header hidden>
   <button data-tab="stats">Статистика</button>
   <button data-tab="games">Анонсы</button>
   <button data-tab="tours">Игры</button>
   <button data-tab="players">Игроки</button>
 </header>
-<main id="app"><div class="card hint">Загружаю…</div></main>
+<main id="app"><div class="boot" role="status"><svg class="ball" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#ffaa18"/><path d="M5.5 5.2c3 2.6 3 11 0 13.6M18.5 5.2c-3 2.6-3 11 0 13.6" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg><i class="shadow"></i><span>Загружаю</span></div></main>
 <div id="toast"></div>
 <div id="sheet" class="sheet" hidden></div>
 <!-- ?v= меняем при каждой выкладке: иначе телефон может взять старые скрипты из кэша -->
-<script src="engine.js?v=24"></script>
-<script src="cards.js?v=24"></script>
-<script src="app.js?v=24"></script>
+<script src="engine.js?v=25"></script>
+<script src="cards.js?v=25"></script>
+<script src="app.js?v=25"></script>
 </body>
 </html>
