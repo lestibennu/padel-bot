@@ -24,6 +24,10 @@
       title: 'Король корта', pairs: true, teamTable: true, dynamic: true, about: 'пары постоянные, победители поднимаются на корт выше, проигравшие спускаются',
       rules: 'Пары постоянные. Следующий раунд составляется после счёта: победители поднимаются на корт выше, проигравшие спускаются. Победитель верхнего корта остаётся, проигравший на нижнем уходит в очередь, если она есть. На одном корте это «победитель остаётся». Ничьих не бывает, нужен победитель',
     },
+    game: {
+      title: 'Игра', pairs: false, dynamic: true, about: 'просто играем: пары и порядок задаёшь сам, раунды добавляются по ходу',
+      rules: 'Без формата турнира. Пары постоянные (в новый раунд заходит пара, которая дольше ждала, соперники подбираются так, чтобы встречались реже) или меняются (новый раунд повторяет прошлый). Любого игрока в раунде можно заменить нажатием. Мест и медалей нет: в таблице матчи, победы и выигранные геймы или розыгрыши.',
+    },
   };
 
   const plural = (n, one, few, many) => {
@@ -146,6 +150,7 @@
     if (new Set(t.players).size !== t.players.length) return 'Игрок указан дважды';
     if (!(t.courts >= 1)) return 'Нужен хотя бы 1 корт';
     if ((t.format === 'americano' || t.format === 'fixed') && !(t.roundsPlanned >= 1)) return 'Укажи число раундов';
+    if (t.format === 'game' && t.mode === 'fixed' && !(t.pairs && t.pairs.length >= 2)) return 'Составь хотя бы 2 пары';
     return '';
   }
 
@@ -328,7 +333,49 @@
       r.rest = r.rest.map(sw);
     });
     if (onward && FORMATS[t.format].pairs) t.teams = t.teams.map((team) => team.map(sw));
+    // в игре с постоянными парами «и дальше» меняет и саму пару: следующие раунды подставятся уже с заменой
+    if (onward && t.pairs) t.pairs = t.pairs.map((p) => p.map(sw));
     return t;
+  }
+
+  // Следующий раунд игры. Постоянные пары (mode fixed, t.pairs): играют пары, которые играли меньше и дольше ждут,
+  // соперники с самыми редкими встречами; у трёх пар на одном корте выходит круг 1:2, 1:3, 2:3.
+  // Пары меняются: новый раунд повторяет прошлый, кого поменять, меняют нажатием; первый раунд по порядку игроков
+  function gameNext(t) {
+    const mk = (a, b) => ({ court: 0, a, b, sa: null, sb: null });
+    let matches;
+    if (t.mode === 'fixed') {
+      const n = t.pairs.length, key = (p) => p.slice().sort().join('|'), idx = {};
+      t.pairs.forEach((p, i) => (idx[key(p)] = i));
+      const played = Array(n).fill(0), last = Array(n).fill(-1), met = {};
+      t.rounds.forEach((r, ri) => r.matches.forEach((m) => {
+        const a = idx[key(m.a)], b = idx[key(m.b)];
+        [a, b].forEach((i) => { if (i != null) { played[i]++; last[i] = ri; } });
+        if (a != null && b != null) met[Math.min(a, b) + '-' + Math.max(a, b)] = (met[Math.min(a, b) + '-' + Math.max(a, b)] || 0) + 1;
+      }));
+      const on = [...Array(n).keys()].sort((x, y) => played[x] - played[y] || last[x] - last[y] || x - y).slice(0, Math.min(t.courts, Math.floor(n / 2)) * 2).sort((x, y) => x - y);
+      let best = null;
+      const tryAll = (left, acc) => {
+        if (!left.length) {
+          const c = acc.reduce((sum, [a, b]) => sum + (met[a + '-' + b] || 0), 0);
+          if (!best || c < best.c) best = { c, acc };
+          return;
+        }
+        for (let j = 1; j < left.length; j++) tryAll(left.slice(1, j).concat(left.slice(j + 1)), acc.concat([[left[0], left[j]]]));
+      };
+      tryAll(on, []);
+      matches = best.acc.map(([a, b]) => mk(t.pairs[a].slice(), t.pairs[b].slice()));
+    } else {
+      const prev = t.rounds[t.rounds.length - 1];
+      if (prev) matches = prev.matches.map((m) => mk(m.a.slice(), m.b.slice()));
+      else {
+        matches = [];
+        for (let c = 0; c < Math.min(t.courts, Math.floor(t.players.length / 4)); c++) matches.push(mk(t.players.slice(c * 4, c * 4 + 2), t.players.slice(c * 4 + 2, c * 4 + 4)));
+      }
+    }
+    matches.forEach((m, i) => (m.court = i + 1));
+    const busy = new Set(matches.flatMap((m) => m.a.concat(m.b)));
+    return { matches, rest: t.players.filter((p) => !busy.has(p)) };
   }
 
   // Король корта: победитель верхнего корта остаётся, победители ниже поднимаются на корт выше, проигравшие спускаются.
@@ -388,6 +435,8 @@
 
   // Почему нельзя сделать следующий раунд, или пусто, если можно
   function nextBlocker(t) {
+    // в игре раунды добавляют по ходу, счёт прошлого для этого не нужен
+    if (t.format === 'game') return '';
     if (!FORMATS[t.format].dynamic) return 'Расписание этого формата составлено целиком';
     const last = t.rounds[t.rounds.length - 1];
     if (last && !roundDone(last)) return 'Сначала внеси счёт всех матчей раунда';
@@ -405,6 +454,7 @@
     if (t.format === 'americano') t.rounds = americano(t, rand);
     else if (t.format === 'roundrobin') t.rounds = roundRobin(t);
     else if (t.format === 'fixed') t.rounds = fixedRounds(t);
+    else if (t.format === 'game') t.rounds.push(gameNext(t));
     else t.rounds.push(t.format === 'mexicano' ? mexicanoNext(t, rand) : kingNext(t, rand));
     return t;
   }
@@ -419,7 +469,7 @@
   function nextRound(t, seed) {
     const err = nextBlocker(t);
     if (err) throw new Error(err);
-    t.rounds.push(t.format === 'mexicano' ? mexicanoNext(t, rng(seed)) : kingNext(t, rng(seed)));
+    t.rounds.push(t.format === 'mexicano' ? mexicanoNext(t, rng(seed)) : t.format === 'game' ? gameNext(t) : kingNext(t, rng(seed)));
     return t;
   }
 
@@ -554,7 +604,7 @@
   const MIN_MATCHES = 2;
 
   // Турнир для статистики: только матчи с верным счётом и место каждого игрока в таблице.
-  // kind: «+ Игра» (фиксированные пары) это игра, остальное турниры. unit: розыгрыши или геймы. null, если счёта ещё нет
+  // kind: «+ Игра» и старые фиксированные пары это игры, остальное турниры. unit: розыгрыши или геймы. null, если счёта ещё нет
   function statTour(t) {
     if (!t || !t.rounds || !t.scoring || !SCORING[t.scoring.type] || !FORMATS[t.format]) return null;
     const matches = [];
@@ -574,7 +624,7 @@
       if (!played.has(id)) return;
       places[id] = pairs ? at[t.teams.findIndex((team) => team.includes(id))] : at[id];
     });
-    return { id: t.id, date: t.date, format: t.format, kind: t.format === 'fixed' ? 'game' : 'tour', scoring: t.scoring.type, target: t.scoring.target, unit: SCORING[t.scoring.type].unit, n: st.length, pairs, places, matches };
+    return { id: t.id, date: t.date, format: t.format, kind: t.format === 'fixed' || t.format === 'game' ? 'game' : 'tour', scoring: t.scoring.type, target: t.scoring.target, unit: SCORING[t.scoring.type].unit, n: st.length, pairs, places, matches };
   }
 
   // Матчи игрока с его стороны: своя пара, соперники, очки за (f) и против (g)
@@ -582,12 +632,6 @@
 
   // Доля побед: ничья за половину победы
   const rateOf = (list) => (list.length ? list.reduce((s, m) => s + (m.f > m.g ? 1 : m.f === m.g ? 0.5 : 0), 0) / list.length : 0);
-
-  // Итог игры пара на пару: больше выигранных матчей (в игре сетами матч это сет). f и g как у матча, чтобы считать долю побед
-  function gameResult(st, who) {
-    const ms = sideMatches(st, who), w = ms.filter((m) => m.f > m.g).length, l = ms.filter((m) => m.f < m.g).length;
-    return { t: st, ms, w, l, f: w, g: l };
-  }
 
   // Таблица по людям: fill(put), put(id, за, против). Кто вне статистики, тот в конце
   function tally(fill) {
@@ -611,8 +655,9 @@
     const mine = list.filter((t) => t.places[who] != null).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
     const now = mine.filter((t) => inside(t, f.from, f.to)), ms = now.flatMap((t) => sideMatches(t, who));
     const out = {};
-    // крупнее та, где отрыв больше в долях: 16:4 и 6:0 сравнимы, хотя счёт разный
-    out.big = ms.filter((m) => m.f > m.g).sort((x, y) => (y.f - y.g) / (y.f + y.g) - (x.f - x.g) / (x.f + x.g) || y.f - x.f || (y.t.date > x.t.date ? 1 : -1))[0] || null;
+    // самая крупная победа отдельно в розыгрышах и в геймах: 12:4 и сет 2:0 не сравнить. Из равных берём последнюю
+    const biggest = (unit) => ms.filter((m) => m.f > m.g && m.t.unit === unit).sort((x, y) => y.f - y.g - (x.f - x.g) || y.f - x.f || (y.t.date > x.t.date ? 1 : -1))[0] || null;
+    out.big = { points: biggest('points'), games: biggest('games') };
     // из нескольких одинаково хороших берём последний
     out.top = now.filter((t) => t.kind === 'tour' && t.places[who] <= Math.ceil(t.n / 2))
       .sort((x, y) => x.places[who] / x.n - y.places[who] / y.n || (y.date > x.date ? 1 : -1))[0] || null;
@@ -630,11 +675,10 @@
       .find((x) => x.played >= 10 && x.id !== who);
     const beat = leader && ms.filter((m) => m.f > m.g && m.them.includes(leader.id)).sort((x, y) => (y.t.date > x.t.date ? 1 : -1))[0];
     out.leader = beat ? { id: leader.id, rate: leader.rate, m: beat } : null;
-    out.first = mine.length && mine.length <= 2 && inside(mine[0], f.from, f.to) ? mine[0] : null;
     return out;
   }
 
-  const Engine = { FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, gameResult, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, participation, partnerRepeats };
+  const Engine = { FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, participation, partnerRepeats };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else root.Engine = Engine;
 })(this);
