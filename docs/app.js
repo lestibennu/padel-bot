@@ -880,19 +880,31 @@
       ${compact ? (table.byAverage ? '<div class="hint" style="margin-top:6px">Места по среднему за матч</div>' : '') : `<div class="hint" style="margin-top:6px">${notes.join('. ')}</div>`}`;
   }
 
-  // Кто сколько играет и отдыхает в этом расписании и почему, плюс повторы напарников
+  // Кто сколько играет и отдыхает, когда будет поровну, плюс повторы напарников. Отдельной карточкой под матчами, перед таблицей
   function fairnessHtml(t) {
     const f = E.FORMATS[t.format], part = E.participation(t);
     const most = Math.max(...part.map((x) => x.played)), least = Math.min(...part.map((x) => x.played));
-    const even = most === least;
+    const even = most === least, n = t.rounds.length;
     const stops = f.dynamic ? [] : E.fairStops(t);
-    const summary = f.dynamic ? `Пока сыграно матчей: ${t.rounds.length}. ${even ? 'Все сыграли поровну' : `От ${least} до ${most} игр, выравнивается по ходу`}`
-      : even ? `Все сыграют поровну: по ${cnt(most, 'игре', 'игры', 'игр')}` : `Не поровну: от ${least} до ${most} игр. Поровну после матчей: ${stops.join(', ') || 'нет'}`;
+    const games = (x) => cnt(x, 'игре', 'игры', 'игр');
+    let summary = f.dynamic ? `Пока сыграно матчей: ${n}. ${even ? 'Все сыграли поровну' : `От ${least} до ${most} игр, выравнивается по ходу`}`
+      : even ? `Все сыграют поровну: по ${games(most)}` : `Не поровну: от ${least} до ${most} игр. Поровну после матчей: ${stops.join(', ') || 'нет'}`;
+    let plan = '';
+    // Мексиканка: отдых по очереди, поэтому видно заранее, после какого матча у всех будет поровну
+    if (t.format === 'mexicano') {
+      const { k, cycle } = E.restPlan(t.players.length, E.courtsUsed(t), 1), m = E.evenIn(t);
+      summary = `Матчей: ${n}. ${even ? `Поровну: у всех по ${games(most)}` : `Не поровну: от ${least} до ${most} игр`}`;
+      plan = !k ? (even ? 'Отдыхающих нет, все играют каждый матч' : 'Отдыхающих нет, поэтому само не выровняется. Поправь кнопкой «Состав»')
+        : `Каждый матч отдыхает ${k}, по очереди. ` + (m === null ? 'Само не выровняется, поправь кнопкой «Состав»'
+          : m ? `Поровну будет после матча ${n + m}, это ещё ${cnt(m, 'матч', 'матча', 'матчей')}. Дальше поровну каждые ${cnt(cycle, 'матч', 'матча', 'матчей')}`
+          : `Следующий раз поровну после матча ${n + cycle}`);
+    }
     const reps = f.pairs ? [] : E.partnerRepeats(t);
-    return `<details class="fair${even || f.dynamic ? '' : ' uneven'}"><summary>${esc(summary)}</summary>
-      <table><tr><th>Игрок</th><th class="r">Игр</th><th class="r">Отдых</th></tr>
+    return `<div class="card fair${even ? '' : ' uneven'}"><h3>Кто сколько играет</h3><div class="sum">${esc(summary)}</div>
+      ${plan ? `<div class="hint">${esc(plan)}</div>` : ''}
+      <table style="margin-top:8px"><tr><th>Игрок</th><th class="r">Игр</th><th class="r">Отдых</th></tr>
         ${part.slice().sort((a, b) => b.played - a.played).map((x) => `<tr${x.played < most ? ' class="less"' : ''}><td>${esc(name(x.id))}</td><td class="r">${x.played}</td><td class="r">${x.rested}</td></tr>`).join('')}</table>
-      ${f.pairs ? '' : `<div class="hint" style="margin-top:6px">${reps.length ? 'Напарники повторяются: ' + reps.map(([a, b, n]) => `${esc(name(a))} + ${esc(name(b))} ${cnt(n, 'раз', 'раза', 'раз')}`).join(', ') : 'Напарники ни у кого не повторяются'}</div>`}</details>`;
+      ${f.pairs ? '' : `<div class="hint" style="margin-top:6px">${reps.length ? 'Напарники повторяются: ' + reps.map(([a, b, n]) => `${esc(name(a))} + ${esc(name(b))} ${cnt(n, 'раз', 'раза', 'раз')}`).join(', ') : 'Напарники ни у кого не повторяются'}</div>`}</div>`;
   }
 
   // Игрок в матче. У кого есть право, нажимает на двух игроков одного матча и меняет их местами
@@ -948,7 +960,7 @@
   function tourView(t) {
     // «здесь можно честно закончить» нужно, только когда кто-то отдыхает: иначе поровну после каждого матча
     const resting = t.rounds.some((r) => r.rest.length);
-    const f = E.FORMATS[t.format], stops = f.dynamic || !resting ? [] : E.fairStops(t), block = f.dynamic ? E.nextBlocker(t) : '';
+    const f = E.FORMATS[t.format], stops = !resting ? [] : E.fairStops(t), block = f.dynamic ? E.nextBlocker(t) : '';
     const edit = canEdit(t), manage = canManage(t);
     const rounds = t.rounds.map((r, ri) => {
       const time = E.roundTime(t, ri), last = ri === t.rounds.length - 1;
@@ -975,7 +987,6 @@
         ${t.format === 'game' && t.mode === 'fixed' ? `<div style="margin-top:8px">${t.pairs.map((p, i) => `${i + 1}. ${p.map((id) => esc(name(id))).join(' + ')}`).join('<br>')}</div>` : ''}
         ${t.format === 'game' ? '' : rulesHtml(t.format)}
         ${scoringHelpHtml(t.scoring)}
-        ${fairnessHtml(t)}
         ${manage ? rightsHtml(t) : ''}
         ${edit ? `<div id="saved" class="saved ok">${lastSaved ? 'Сохранено в ' + lastSaved : 'Всё сохранено в таблице'}</div>
           ${S.reshuffle || !manage || t.format === 'game' ? '' : '<div class="btns"><button class="btn ghost" data-act="askReshuffle">Перемешать заново</button></div>'}` : ''}
@@ -986,6 +997,7 @@
         ${block ? `<div class="hint" style="margin-top:6px">${esc(block)}</div>` : ''}
         ${t.format === 'game' ? `<div class="hint" style="margin-top:6px">${t.mode === 'fixed' ? 'Новый матч подставится сам: заходит пара, которая дольше ждала' : 'Новый матч повторит прошлый, поменять можно кнопкой «Состав»'}</div>
           ${t.rounds.length > 1 && !t.rounds[t.rounds.length - 1].matches.some((m) => m.sa != null || m.sb != null) ? '<button class="btn danger" data-act="dropRound">Убрать последний матч</button>' : ''}` : ''}</div>` : ''}
+      ${fairnessHtml(t)}
       <div class="card"><h3>Таблица</h3><div class="rules-line">${esc(E.rulesText(t))}</div><div id="standings">${standingsHtml(t)}</div>${tourSendHtml(t)}</div>`;
   }
 

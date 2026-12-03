@@ -435,6 +435,19 @@
     return t.players.map((p) => rows[p]);
   }
 
+  // Мексиканка: через сколько ещё матчей все сыграют поровну, если отдыхают те, кто отдыхал меньше (как в mexicanoNext).
+  // 0: уже поровну, null: само не выровняется (никто не отдыхает, а разница уже есть)
+  function evenIn(t) {
+    const k = t.players.length - 4 * courtsUsed(t), rest = participation(t).map((x) => x.rested).sort((a, b) => a - b);
+    for (let m = 0; m < 1000; m++) {
+      if (rest[0] === rest[rest.length - 1]) return m;
+      if (k <= 0) return null;
+      for (let i = 0; i < k; i++) rest[i]++;
+      rest.sort((a, b) => a - b);
+    }
+    return null;
+  }
+
   // Напарники, которые встречаются больше одного раза: [игрок, игрок, сколько раз]
   function partnerRepeats(t) {
     const c = {};
@@ -696,7 +709,7 @@
     return out;
   }
 
-  const Engine = { FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, participation, partnerRepeats };
+  const Engine = { FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, participation, evenIn, partnerRepeats };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else root.Engine = Engine;
 })(this);
