@@ -285,6 +285,7 @@ function mustEdit(t, who) {
   if (!canEdit(t, who)) throw new Error('Менять этот турнир могут только автор и те, кому он дал право');
 }
 
+const hasScore = (t) => (t.rounds || []).some((r) => r.matches.some((m) => m.sa != null || m.sb != null));
 const sameMatch = (x, y) => !!x && !!y && String(x.a) === String(y.a) && String(x.b) === String(y.b);
 
 // Турнир целиком лежит JSON в одной ячейке, а матчи ещё и плоской таблицей с именами: её удобно смотреть и считать
@@ -669,9 +670,14 @@ const ACTIONS = {
     const old = findTour(t.id);
     if (old) {
       mustEdit(old, who);
+      if (old.finished) throw new Error('Турнир завершён. Чтобы что-то поменять, автор или организатор нажимает «Вернуть турнир»');
       if (Number(t.rev || 0) !== Number(old.rev || 0)) return { conflict: true, tournament: old };
       t.owner = old.owner;
       if (!canManage(old, who)) t.editors = old.editors || [];
+      // По чему первое место, выбирают при создании и дальше не меняют: иначе победителя можно назначить задним числом.
+      // Правила счёта меняют только автор и организатор и только до первого счёта: старый счёт с новыми не сойдётся
+      t.rankBy = old.rankBy || '';
+      if (!canManage(old, who) || hasScore(old)) t.scoring = old.scoring;
       if (!reset) {
         t.rounds.forEach((r, ri) => r.matches.forEach((m, mi) => {
           const o = old.rounds[ri] && old.rounds[ri].matches[mi];
@@ -681,6 +687,8 @@ const ACTIONS = {
     } else t.owner = who.id;
     // анонс задаётся при создании, дальше его меняет только организатор через linkTour: страница с устаревшим турниром не затрёт
     t.event = old ? old.event || '' : String(t.event || '');
+    if (!old) t.rankBy = ['points', 'wins'].indexOf(t.rankBy) >= 0 ? t.rankBy : '';
+    t.finished = false; // завершают только через finishTour
     t.editors = (t.editors || []).map(String).filter((x, i, a) => x !== t.owner && a.indexOf(x) === i);
     t.rev = Number(old ? old.rev || 0 : 0) + 1;
     writeTour(t);
@@ -703,6 +711,7 @@ const ACTIONS = {
   setScore: ({ id, ri, mi, a, b, sa, sb }, who) => {
     const t = findTour(id);
     mustEdit(t, who);
+    if (t.finished) throw new Error('Турнир завершён, счёт не меняется. Вернуть турнир может автор или организатор');
     const m = t.rounds[ri] && t.rounds[ri].matches[mi];
     if (!sameMatch(m, { a, b })) return { conflict: true, tournament: t };
     const score = (x) => (x == null || x === '' ? null : Math.min(99, Math.max(0, parseInt(x, 10) || 0)));
@@ -710,6 +719,19 @@ const ACTIONS = {
     m.sb = score(sb);
     writeTour(t);
     notifyOwner(t, who, 'вносит счёт ' + (m.sa == null ? '?' : m.sa) + ':' + (m.sb == null ? '?' : m.sb) + ' (матч ' + (Number(ri) + 1) + ', корт ' + m.court + ')');
+    return { tournament: t };
+  },
+
+  // «Завершить турнир»: у всех пьедестал, счёт и расписание больше не меняются. finished: false возвращает турнир.
+  // rev растёт, чтобы открытые страницы забрали турнир целиком, а не только счёт
+  finishTour: ({ id, finished }, who) => {
+    const t = findTour(id);
+    if (!t) throw new Error('Турнир не найден, его могли удалить');
+    if (!canManage(t, who)) throw new Error('Завершить или вернуть турнир могут только автор и организатор');
+    t.finished = !!finished;
+    t.rev = Number(t.rev || 0) + 1;
+    writeTour(t);
+    notifyOwner(t, who, t.finished ? 'завершает турнир' : 'возвращает турнир, счёт снова можно менять');
     return { tournament: t };
   },
 
@@ -805,7 +827,7 @@ function botName() {
 
 // Участнику чата можно только это, остальное только организатору
 // Писать в чаты (расписания, итоги, опросы, карточки) может только организатор
-const MEMBER_ACTIONS = ['state', 'getTournament', 'addPlayers', 'saveTournament', 'setScore', 'deleteTournament'];
+const MEMBER_ACTIONS = ['state', 'getTournament', 'addPlayers', 'saveTournament', 'setScore', 'finishTour', 'deleteTournament'];
 const READ_ACTIONS = ['state', 'getTournament'];
 
 // Сыграл хотя бы в одном турнире или игре: только такие участники создают турниры и вносят счёт
