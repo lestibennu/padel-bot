@@ -50,7 +50,8 @@
   // [плашка, подпись, подсветить]. «Можно до 12» не пишем никогда: третьего корта может не быть
   function status(n, need, hi) {
     const extra = n % 4;
-    if (n >= hi) return ['Мест нет', n > hi ? `Записано ${n}, ${n - hi} в запасе` : `Записано ${n} из ${hi}`, true];
+    // «Мест нет» не пишем: отпугивает, люди перестают голосовать. Вместо него «Записано 10 из 8» рыжим
+    if (n >= hi) return [`Записано ${n} из ${hi}`, n > hi ? `${n - hi} в запасе` : '', true];
     if (n < need) return [`Не хватает ${need - n}`, `Записано ${n} из ${need}`, true];
     if (extra) return [`Не хватает ${4 - extra}`, `Записано ${n}, ${extra} в запасе`, true];
     return ['Состав есть', `Записано ${n}`, false];
@@ -159,7 +160,7 @@
     const c = canvas(), ctx = c.getContext('2d'), color = eventColor(e), accent = ACCENT[color] || ORANGE;
     const d = parseDate(e.date), n = e.players.length, [need, hi] = capacity(e);
     let [flag, sub, hot] = status(n, need, hi);
-    if (e.swap && n > need) sub = `Записано ${n}, играем со сменами`;
+    if (e.swap && n > need) sub = 'Играем со сменами';
     ctx.fillStyle = color;
     ctx.fillRect(0, 0, W, W);
     top(ctx, 'rgba(255,255,255,.18)', 'Падел', '#fff', CLUB, '#fff');
@@ -276,11 +277,6 @@
         }
         y += rowH + 22;
       }
-    }
-    if (n >= hi) {
-      const st = { size: 52, weight: 700 }, h = 52 * 1.1 + 10, t = W - PAD - h;
-      roundRect(ctx, PAD - 24, t, measure(ctx, 'Мест нет', st) + 48, h, 18, accent);
-      text(ctx, 'Мест нет', PAD, base(t + 2, 52, 1.1), st, '#fff');
     }
     return c;
   }

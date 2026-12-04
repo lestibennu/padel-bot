@@ -245,18 +245,23 @@
   }
 
   // Мексиканка: первый матч случайный, дальше четвёрки по местам в таблице: 1-е и 3-е место против 2-го и 4-го.
-  // Если такие напарники уже играли вместе, берём другую расстановку
-  function mexicanoNext(t, rand) {
+  // Если такие напарники уже играли вместе, берём другую расстановку. Если повтор везде (из этих четверых любые двое
+  // уже были в паре), берём ту, где напарники были вместе давнее всего: иначе тот же матч мог повториться подряд (04.12)
+  // shuffled: «+ Матч» в американо. Отдых так же по очереди, но четвёрки случайные, а не по таблице
+  function mexicanoNext(t, rand, shuffled) {
     const C = courtsUsed(t), k = t.players.length - 4 * C;
-    const restCount = {}, partners = {};
-    for (const r of t.rounds) {
+    const restCount = {}, partners = {}, lastTogether = {};
+    t.rounds.forEach((r, ri) => {
       r.rest.forEach((p) => (restCount[p] = (restCount[p] || 0) + 1));
-      for (const m of r.matches) for (const s of [m.a, m.b]) partners[key(s[0], s[1])] = (partners[key(s[0], s[1])] || 0) + 1;
-    }
+      for (const m of r.matches) for (const s of [m.a, m.b]) {
+        partners[key(s[0], s[1])] = (partners[key(s[0], s[1])] || 0) + 1;
+        lastTogether[key(s[0], s[1])] = ri + 1;
+      }
+    });
     const last = t.rounds.length ? t.rounds[t.rounds.length - 1].rest : [];
     const rest = new Set(pickRest(t.players, k, restCount, last, rand));
     let act = t.players.filter((p) => !rest.has(p));
-    if (!t.rounds.length) act = shuffle(act, rand);
+    if (!t.rounds.length || shuffled) act = shuffle(act, rand);
     else {
       const place = {};
       standings(t).forEach((row, i) => (place[row.id] = i));
@@ -267,7 +272,8 @@
       const [p1, p2, p3, p4] = act.slice(4 * c, 4 * c + 4);
       const options = [[[p1, p3], [p2, p4]], [[p1, p4], [p2, p3]], [[p1, p2], [p3, p4]]];
       const rep = (o) => (partners[key(o[0][0], o[0][1])] || 0) + (partners[key(o[1][0], o[1][1])] || 0);
-      const best = options.reduce((b, o) => (rep(o) < rep(b) ? o : b));
+      const recent = (o) => Math.max(lastTogether[key(o[0][0], o[0][1])] || 0, lastTogether[key(o[1][0], o[1][1])] || 0);
+      const best = options.reduce((b, o) => (rep(o) < rep(b) || (rep(o) === rep(b) && recent(o) < recent(b)) ? o : b));
       matches.push(blank({ court: c + 1, a: best[0], b: best[1] }));
     }
     return withRest(t, matches);
@@ -457,8 +463,8 @@
 
   // Почему нельзя сделать следующий матч, или пусто, если можно
   function nextBlocker(t) {
-    // в игре матчи добавляют по ходу, счёт прошлого для этого не нужен
-    if (t.format === 'game') return '';
+    // в игре и американо («+ Матч», лишний матч к расписанию) матчи добавляют по ходу, счёт прошлого для этого не нужен
+    if (t.format === 'game' || t.format === 'americano') return '';
     if (!FORMATS[t.format].dynamic) return 'Расписание этого формата составлено целиком';
     const last = t.rounds[t.rounds.length - 1];
     if (last && !roundDone(last)) return 'Сначала внеси счёт на всех кортах';
@@ -491,12 +497,20 @@
   function nextRound(t, seed) {
     const err = nextBlocker(t);
     if (err) throw new Error(err);
-    t.rounds.push(t.format === 'mexicano' ? mexicanoNext(t, rng(seed)) : t.format === 'game' ? gameNext(t) : kingNext(t, rng(seed)));
+    t.rounds.push(t.format === 'mexicano' ? mexicanoNext(t, rng(seed)) : t.format === 'americano' ? mexicanoNext(t, rng(seed), true)
+      : t.format === 'game' ? gameNext(t) : kingNext(t, rng(seed)));
+    if (t.roundsPlanned) t.roundsPlanned = t.rounds.length; // «Перемешать заново» составит столько же
     return t;
   }
 
-  // Таблица. Личный зачёт: сумма очков, а если матчей сыграно поровну не у всех, то среднее за матч.
-  // Круговой и король, таблица по парам: победы (ничья за половину), потом разница очков
+  // По чему место в таблице, выбирают при создании турнира. points: очки или геймы, wins: выигранные матчи, ничья за половину.
+  // Сет у нас и есть матч («сет до N»), поэтому «по сетам» это wins. Не выбрали: личный зачёт по очкам, пары по победам
+  const rankOf = (t) => t.rankBy || (FORMATS[t.format].teamTable ? 'wins' : 'points');
+  const rankText = (t) => (rankOf(t) === 'wins' ? (t.scoring.type === 'bestof' ? 'по выигранным сетам' : 'по выигранным матчам')
+    : SCORING[t.scoring.type].unit === 'games' ? 'по геймам' : 'по очкам');
+
+  // Таблица. Личный зачёт по очкам: сумма, а если матчей сыграно поровну не у всех, то среднее за матч. По победам так же:
+  // число побед или доля побед. Круговой и король, таблица по парам: всегда сумма. При равенстве разница очков
   function standings(t) {
     const pairs = !!FORMATS[t.format].teamTable;
     const rows = {};
@@ -527,14 +541,17 @@
       x.diff = x.pf - x.pa;
       x.avg = x.played ? x.pf / x.played : 0;
     });
-    const equal = list.every((x) => x.played === list[0].played);
-    const cmp = pairs
-      ? (x, y) => y.wins + y.draws / 2 - (x.wins + x.draws / 2) || y.diff - x.diff || y.pf - x.pf
-      : equal
-      ? (x, y) => y.pf - x.pf || y.diff - x.diff
-      : (x, y) => y.avg - x.avg || y.diff - x.diff;
-    list.sort(cmp);
-    list.byAverage = !pairs && !equal;
+    const by = rankOf(t), avg = !pairs && !list.every((x) => x.played === list[0].played);
+    list.forEach((x) => {
+      x.w = x.wins + x.draws / 2;
+      x.main = by === 'wins' ? (avg ? (x.played ? x.w / x.played : 0) : x.w) : avg ? x.avg : x.pf;
+    });
+    // ключ места: у кого он одинаковый, те делят место в статистике
+    const key = (x) => [x.main, x.diff].concat(pairs ? [x.pf] : []);
+    list.sort((x, y) => { const a = key(x), b = key(y); return b[0] - a[0] || b[1] - a[1] || (b[2] || 0) - (a[2] || 0); });
+    list.byAverage = avg;
+    list.by = by;
+    list.key = (x) => key(x).join('|');
     return list;
   }
 
@@ -589,19 +606,22 @@
     const s = SCORING[t.scoring.type];
     return s.text(t.scoring.target) + (s.unit === 'games' ? ', ' + DEUCE[t.scoring.deuce || 'golden'].text : '');
   };
-  const rulesText = (t) => `${FORMATS[t.format].title}, ${scoreText(t)}`;
+  // места пишем, только если выбрали не как обычно для формата: старые тексты не меняются
+  const rulesText = (t) => `${FORMATS[t.format].title}, ${scoreText(t)}${t.rankBy && t.rankBy !== rankOf(Object.assign({}, t, { rankBy: '' })) ? ', места ' + rankText(t) : ''}`;
 
   // Таблица текстом для чата: место, очки или победы, в скобках победы-ничьи-поражения
   function tableLines(t, name) {
     const pairs = !!FORMATS[t.format].teamTable, table = standings(t);
     const out = table.map((x, i) => {
       const who = pairs ? teamName(t, x.id, name) : name(x.id), wdl = `(${x.wins}-${x.draws}-${x.losses})`;
-      if (pairs) return `${i + 1}. ${who}: ${x.wins} ${plural(x.wins, 'победа', 'победы', 'побед')} ${wdl}`;
+      if (pairs && table.by === 'wins') return `${i + 1}. ${who}: ${x.wins} ${plural(x.wins, 'победа', 'победы', 'побед')} ${wdl}`;
+      if (table.by === 'wins') return `${i + 1}. ${who}: побед ${String(x.w).replace('.', ',')} из ${x.played}, очков ${x.pf} ${wdl}`;
       if (table.byAverage) return `${i + 1}. ${who}: ${x.avg.toFixed(1).replace('.', ',')} за матч, ${x.pf} за ${x.played} ${wdl}`;
       return `${i + 1}. ${who}: ${x.pf} ${wdl}`;
     });
     out.push('', 'В скобках победы, ничьи, поражения');
-    if (table.byAverage) out.push('Матчей сыграно не поровну, поэтому места по среднему за матч');
+    if (!pairs && table.by === 'wins') out.push('Места по выигранным матчам, ничья за половину');
+    if (table.byAverage) out.push(`Матчей сыграно не поровну, поэтому места ${table.by === 'wins' ? 'по доле побед' : 'по среднему за матч'}`);
     return out;
   }
 
@@ -639,8 +659,7 @@
     }));
     if (!matches.length) return null;
     // равные по правилам таблицы делят место; в круговом и короле место пары
-    const st = standings(t), pairs = !!FORMATS[t.format].teamTable;
-    const key = (x) => (pairs ? [x.wins + x.draws / 2, x.diff, x.pf] : st.byAverage ? [x.avg, x.diff] : [x.pf, x.diff]).join('|');
+    const st = standings(t), pairs = !!FORMATS[t.format].teamTable, key = st.key;
     const at = {};
     st.forEach((x, i) => (at[x.id] = i && key(st[i - 1]) === key(x) ? at[st[i - 1].id] : i + 1));
     const played = new Set(matches.flatMap(([a, b]) => a.concat(b))), places = {};
@@ -709,7 +728,7 @@
     return out;
   }
 
-  const Engine = { FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, participation, evenIn, partnerRepeats };
+  const Engine = { FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, rankOf, rankText, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, participation, evenIn, partnerRepeats };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else root.Engine = Engine;
 })(this);
