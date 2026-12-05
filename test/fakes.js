@@ -5,7 +5,11 @@
   function create(opts) {
     opts = opts || {};
     const props = {}, sheets = {}, triggers = [], logs = [];
-    const tgState = { calls: [], updates: [], nextMsg: 100, nextPoll: 1, photos: {} };
+    // fail: метод Telegram, который ответит ошибкой, и её текст
+    const tgState = { calls: [], updates: [], nextMsg: 100, nextPoll: 1, photos: {}, members: {}, fail: {} };
+    const cache = {};
+    // запуски workflow на GitHub: code, чем GitHub ответит
+    const gh = { calls: [], code: 204 };
 
     const PropertiesService = {
       getScriptProperties: () => ({
@@ -69,6 +73,8 @@
           return { photos: tgState.photos[p.user_id] ? [[{ file_id: 'f' + p.user_id + 's', width: 160 }, { file_id: 'f' + p.user_id + 'm', width: 320 }]] : [] };
         case 'getFile':
           return { file_path: 'photos/' + p.file_id + '.jpg' };
+        case 'getChatMember':
+          return { status: tgState.members[p.chat_id + ':' + p.user_id] || tgState.members[p.user_id] || 'left', user: { id: p.user_id } };
         case 'getMe':
           return { username: 'test_padel_bot' };
         default:
@@ -78,6 +84,10 @@
 
     const UrlFetchApp = {
       fetch: (url, opt) => {
+        if (url.startsWith('https://api.github.com/')) {
+          gh.calls.push({ url, headers: opt.headers, payload: JSON.parse(opt.payload) });
+          return { getResponseCode: () => gh.code, getContentText: () => (gh.code < 300 ? '' : '{"message":"Bad credentials"}') };
+        }
         if (url.includes('/file/bot')) {
           const user = url.match(/f(\d+)s\.jpg$/);
           return { getBlob: () => ({ getBytes: () => (user && tgState.photos[user[1]]) || [] }) };
@@ -86,11 +96,13 @@
         const json = opt.contentType === 'application/json';
         const payload = json ? JSON.parse(opt.payload) : opt.payload;
         tgState.calls.push({ method, payload, multipart: !json });
+        if (tgState.fail[method]) return { getContentText: () => JSON.stringify({ ok: false, description: tgState.fail[method] }) };
         return { getContentText: () => JSON.stringify({ ok: true, result: reply(method, payload) }) };
       },
     };
 
     const signed = (b) => (b > 127 ? b - 256 : b);
+    let uuid = 0;
     const Utilities = {
       newBlob: (data, type, name) => ({
         type,
@@ -99,6 +111,7 @@
       }),
       base64Encode: (bytes) => btoa(String.fromCharCode(...bytes.map((b) => b & 255))),
       base64Decode: (s) => Array.from(atob(s), (ch) => signed(ch.charCodeAt(0))),
+      getUuid: () => 'uuid-' + ++uuid,
       computeHmacSha256Signature: (value, key) => {
         if (!opts.crypto) throw new Error('HMAC в браузерном макете не нужен');
         const buf = (x) => (typeof x === 'string' ? Buffer.from(x, 'utf8') : Buffer.from(x.map((b) => b & 255)));
@@ -106,7 +119,14 @@
       },
     };
 
-    const LockService = { getScriptLock: () => ({ waitLock: () => {}, tryLock: () => true, releaseLock: () => {} }) };
+    const CacheService = { getScriptCache: () => ({ get: (k) => (k in cache ? cache[k] : null), put: (k, v) => { cache[k] = String(v); } }) };
+    // busy: очередь занята другим запуском; taken: сколько раз вставали в очередь
+    const lock = { busy: false, taken: 0 };
+    const LockService = { getScriptLock: () => ({
+      waitLock: () => { if (lock.busy) throw new Error('Lock timeout'); lock.taken++; },
+      tryLock: () => (lock.busy ? false : (lock.taken++, true)),
+      releaseLock: () => {},
+    }) };
     const ContentService = {
       MimeType: { JSON: 'json' },
       createTextOutput: (text) => {
@@ -122,8 +142,8 @@
     const Logger = { log: (s) => logs.push(String(s)) };
     const quiet = { error: (s) => logs.push('error: ' + s), log: (s) => logs.push(String(s)) };
 
-    const globals = { PropertiesService, SpreadsheetApp, UrlFetchApp, Utilities, LockService, ContentService, ScriptApp, Logger, console: quiet };
-    return { globals, props, sheets, triggers, logs, tg: tgState };
+    const globals = { PropertiesService, SpreadsheetApp, UrlFetchApp, Utilities, CacheService, LockService, ContentService, ScriptApp, Logger, console: quiet };
+    return { globals, props, sheets, triggers, logs, cache, lock, tg: tgState, gh };
   }
 
   // Код Apps Script выполняется с подделками вместо глобальных сервисов Google

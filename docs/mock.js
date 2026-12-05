@@ -37,6 +37,9 @@
     const ev = H('saveEvent', { event: { date: day(0), time: '09:30', length: '1,5 часа', courts: 2, options: ['Иду', 'Не смогу'] } }).event;
     fakeVotes(H('publishPoll', { eventId: ev.id }).event.poll_id);
     gs.sync();
+    // Анна и Борис уже открывали «Падел»: в «Игроках» у них метка «в боте». Вход в демо идёт мимо whoIs, поэтому прямо в лист
+    const pl = fake.sheets.players.data, seen = pl[0].indexOf('seen');
+    pl.filter((r) => r[2] === '50' || r[2] === '51').forEach((r) => (r[seen] = day(1)));
     const ids = H('state').players.map((p) => p.id).slice(0, 8), rand = E.rng(3);
     const score = (r, n) => r.matches.forEach((m) => { m.sa = Math.floor(rand() * (n + 1)); m.sb = n - m.sa; });
     const make = (id, name, date, format, who, rounds, extra) => {

@@ -106,6 +106,13 @@
     return cycle >= 7 ? cycle : cycle * Math.ceil(10 / cycle);
   }
 
+  // Римские цифры для любого n ≥ 1. С 4000 тысячи пишутся с чертой сверху: I̅V̅ = 4000, вторая черта умножает ещё на 1000
+  const ROMAN = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+  function roman(n) {
+    if (n >= 4000) return roman(Math.floor(n / 1000)).replace(/[IVXLCDM]\u0305*/g, '$&\u0305') + (n % 1000 ? roman(n % 1000) : '');
+    return ROMAN.reduce((s, [v, c]) => { for (; n >= v; n -= v) s += c; return s; }, '');
+  }
+
   // mulberry32: одинаковый seed даёт одинаковое расписание, это нужно тестам
   function rng(seed) {
     if (seed == null) return Math.random;
@@ -186,19 +193,35 @@
 
   const blank = (m) => Object.assign({ sa: null, sb: null }, m);
 
-  // Американо: отдых по кругу, затем отжиг, чтобы напарники не повторялись, а соперники были разные
+  // Идеальные таблицы американо (whist): с каждым в паре ровно 1 раз и против каждого ровно 2 раза.
+  // Бывают, когда играют все (игроков = 4 × корта) или отдыхает один (4 × корта + 1). Найдены перебором, проверка в тестах.
+  // Строка = матч, символ = номер игрока в base36, по четыре на корт: a1 a2 b1 b2. Отжиг такого не находит:
+  // 01.12 у 9 игроков пять пар так ни разу и не сыграли друг против друга, а кто-то встретился 4 раза
+  const WHIST = {
+    5: '1423 2034 3140 4201 0312',
+    8: '01243657 12354067 23465107 34506217 45610327 56021437 60132547',
+    9: '12364857 20475638 01583746 45607281 53718062 34826170 78031524 86142305 67250413',
+    12: '0125378a496b 123648905a7b 234759a1608b 34586a02719b 4569701382ab 567a8124930b 67809235a41b 7891a346052b 89a20457163b 9a031568274b a0142679385b',
+    13: '14273c685b9a 253840796cab 3649518a70bc 475a629b81c0 586b73ac9201 697c84b0a312 7a8095c1b423 8b91a602c534 9ca2b7130645 a0b3c8241756 b1c409352867 c2051a463978 03162b574a89',
+  };
+  const whist = (N, C) => (WHIST[N] && N >> 2 === C ? WHIST[N].split(' ').map((r) => [...r].map((c) => parseInt(c, 36))) : []);
+
+  // Американо: сначала идеальная таблица, если она есть (игроки на номера случайно). Матчи сверх неё или все, если таблицы нет:
+  // отдых по кругу, затем отжиг, чтобы напарники не повторялись, а соперники были разные
   function americano(t, rand) {
     const ids = t.players, N = ids.length, C = courtsUsed(t), k = N - 4 * C;
+    const table = whist(N, C), seat = table.length ? shuffle(ids.map((p, i) => i), rand) : [];
     const restCount = {}, plan = [];
     let last = [];
     for (let r = 0; r < t.roundsPlanned; r++) {
-      const rest = pickRest(ids, k, restCount, last, rand);
+      const act = r < table.length ? table[r].map((x) => seat[x]) : null;
+      const rest = act ? ids.filter((p, i) => !act.includes(i)) : pickRest(ids, k, restCount, last, rand);
       rest.forEach((p) => (restCount[p] = (restCount[p] || 0) + 1));
       last = rest;
       const restSet = new Set(rest);
-      plan.push(shuffle(ids.map((p, i) => i).filter((i) => !restSet.has(ids[i])), rand));
+      plan.push(act || shuffle(ids.map((p, i) => i).filter((i) => !restSet.has(ids[i])), rand));
     }
-    optimize(plan, N, C, rand);
+    optimize(plan, N, C, rand, Math.min(table.length, plan.length));
     return plan.map((act) => {
       const matches = [];
       for (let c = 0; c < C; c++) {
@@ -228,18 +251,31 @@
     return s;
   }
 
-  function optimize(plan, N, C, rand) {
-    if (!plan.length || C === 0) return;
+  // Ходы: поменять местами двух игроков или две пары с разных кортов. Второй ход напарников не ломает, меняет только соперников:
+  // без него отжиг застревал, и у 10 игроков на 10 матчей в среднем 3 пары ни разу не играли друг против друга (с ним 1)
+  // from: первые матчи из идеальной таблицы не трогаем, но штраф считаем по всем
+  function optimize(plan, N, C, rand, from) {
+    const n = plan.length - from;
+    if (n <= 0 || C === 0) return;
     let cur = cost(plan, N, C), T = 20;
-    const iters = 4000 * plan.length;
+    const iters = 4000 * n;
     for (let it = 0; it < iters; it++) {
-      const r = plan[Math.floor(rand() * plan.length)];
-      const x = Math.floor(rand() * r.length), y = Math.floor(rand() * r.length);
-      if (x === y) continue;
-      [r[x], r[y]] = [r[y], r[x]];
+      const r = plan[from + Math.floor(rand() * n)];
+      let sw;
+      if (C > 1 && rand() < 0.5) {
+        const p = Math.floor(rand() * 2 * C), q = Math.floor(rand() * 2 * C);
+        if (p >> 1 === q >> 1) continue;
+        sw = [[2 * p, 2 * q], [2 * p + 1, 2 * q + 1]];
+      } else {
+        const x = Math.floor(rand() * r.length), y = Math.floor(rand() * r.length);
+        if (x === y) continue;
+        sw = [[x, y]];
+      }
+      const flip = () => sw.forEach(([x, y]) => ([r[x], r[y]] = [r[y], r[x]]));
+      flip();
       const next = cost(plan, N, C);
       if (next <= cur || rand() < Math.exp((cur - next) / T)) cur = next;
-      else [r[x], r[y]] = [r[y], r[x]];
+      else flip();
       T = Math.max(0.05, T * 0.9995);
     }
   }
@@ -728,7 +764,7 @@
     return out;
   }
 
-  const Engine = { FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, rankOf, rankText, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, participation, evenIn, partnerRepeats };
+  const Engine = { FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, rankOf, rankText, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, whist, roman, participation, evenIn, partnerRepeats };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else root.Engine = Engine;
 })(this);

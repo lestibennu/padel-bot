@@ -5,6 +5,8 @@ const C = require('../docs/cards.js');
 
 test('цвета по дню недели и чётности недели', () => {
   assert.deepEqual(['2026-12-01', '2026-12-04', '2026-12-08', '2026-12-11'].map((date) => C.eventColor({ date })), ['#6A45EE', '#11946A', '#0C73FE', '#FD8F22']);
+  assert.equal(C.eventColor({ date: '2026-12-01', color: '#11946A' }), '#11946A', 'выбранный цвет главнее дня недели');
+  assert.equal(C.eventColor({ date: '2026-12-01', color: 'red' }), '#6A45EE', 'цвет не из палитры не берём');
 });
 
 test('места и статусы как в cards.py', () => {
@@ -13,11 +15,11 @@ test('места и статусы как в cards.py', () => {
   assert.deepEqual(C.capacity({ courts: 2, max: 10 }), [8, 10]);
   assert.deepEqual(C.status(3, 8, 8), ['Не хватает 5', 'Записано 3 из 8', true]);
   assert.deepEqual(C.status(6, 8, 8), ['Не хватает 2', 'Записано 6 из 8', true]);
-  assert.deepEqual(C.status(8, 8, 8), ['Мест нет', 'Записано 8 из 8', true]);
-  assert.deepEqual(C.status(10, 8, 8), ['Мест нет', 'Записано 10, 2 в запасе', true]);
+  assert.deepEqual(C.status(8, 8, 8), ['Записано 8 из 8', '', true]);
+  assert.deepEqual(C.status(10, 8, 8), ['Записано 10 из 8', '2 в запасе', true]);
   assert.deepEqual(C.status(8, 8, 12), ['Состав есть', 'Записано 8', false]);
   assert.deepEqual(C.status(10, 8, 12), ['Не хватает 2', 'Записано 10, 2 в запасе', true]);
-  assert.equal(C.status(12, 8, 12)[0], 'Мест нет');
+  assert.equal(C.status(12, 8, 12)[0], 'Записано 12 из 12');
   assert.deepEqual([C.slots(3, 8, 8), C.slots(10, 8, 8), C.slots(10, 8, 12), C.slots(10, 8, 10)], [8, 10, 12, 10]);
   const res = (n, need, hi) => [...Array(n).keys()].map((i) => C.isRes(i, n, need, hi));
   assert.ok(!res(6, 8, 8).some(Boolean) && !res(10, 8, 10).some(Boolean));

@@ -30,8 +30,10 @@ function initData(user, authDate, token) {
   return Object.entries(Object.assign(params, { hash })).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
 }
 
-const post = (gs, body) => JSON.parse(gs.doPost({ postData: { contents: JSON.stringify(body) } }).text);
+const post = (gs, body) => JSON.parse(gs.doPost({ postData: { contents: JSON.stringify(Object.assign({ v: 4 }, body)) } }).text);
 const ADMIN = { id: 777, first_name: 'Костя', last_name: 'Тест' };
+const BOSS = { id: '777', admin: true };
+const asAdmin = (gs, req) => gs.handle(req, BOSS);
 
 function adminReady() {
   const b = boot();
@@ -58,7 +60,7 @@ test('первый /start становится организатором, /here
   gs.sync();
   assert.equal(f.props.ADMIN_ID, '777');
   assert.equal(f.props.CHAT_ID, '-100');
-  assert.match(f.tg.calls.filter((c) => c.method === 'sendMessage').pop().payload.text, /только у организатора/);
+  assert.match(f.tg.calls.filter((c) => c.method === 'sendMessage').pop().payload.text, /Открывается участникам чата падела/);
 });
 
 test('доступ: подпись Telegram и только организатор', () => {
@@ -72,7 +74,7 @@ test('доступ: подпись Telegram и только организато
 
 test('опрос, порядок голосов, отмена голоса, фото из Telegram, ручное добавление', () => {
   const { f, gs, push } = adminReady();
-  const H = (action, data) => gs.handle(Object.assign({ action }, data));
+  const H = (action, data) => gs.handle(Object.assign({ action }, data), BOSS);
   const { event } = H('saveEvent', { event: { date: '2026-12-08', time: '09:30', length: '1,5 часа', courts: 2, third: true, question: 'Вторник 8.12, 9:30-11:00', options: ['Иду', 'Не смогу'] } });
   assert.equal(event.third, true);
   assert.equal(event.courts, 2);
@@ -108,7 +110,7 @@ test('опрос, порядок голосов, отмена голоса, фо
 
 test('карточки: альбом из двух фото, потом правка тех же сообщений', () => {
   const { f, gs } = adminReady();
-  const H = (action, data) => gs.handle(Object.assign({ action }, data));
+  const H = (action, data) => gs.handle(Object.assign({ action }, data), BOSS);
   const { event } = H('saveEvent', { event: { date: '2026-12-11', time: '09:30', length: '1,5 часа', courts: 2, options: ['Иду', 'Нет'] } });
   const png = 'data:image/png;base64,' + Buffer.from('png').toString('base64');
   const sent = H('sendCards', { eventId: event.id, images: [png, png], caption: 'Пятница 11.12' }).event;
@@ -125,7 +127,7 @@ test('карточки: альбом из двух фото, потом прав
 
 test('объединение игроков переносит голоса, Telegram и ссылки в турнирах', () => {
   const { gs, push } = adminReady();
-  const H = (action, data) => gs.handle(Object.assign({ action }, data));
+  const H = (action, data) => gs.handle(Object.assign({ action }, data), BOSS);
   const { event } = H('saveEvent', { event: { date: '2026-12-08', time: '09:30', length: '1,5 часа', courts: 2, options: ['Иду', 'Нет'] } });
   const ev = H('publishPoll', { eventId: event.id }).event;
   push({ poll_answer: { poll_id: ev.poll_id, user: { id: 21, first_name: 'Mikhail', last_name: 'Tarasov' }, option_ids: [0] } });
@@ -140,15 +142,105 @@ test('объединение игроков переносит голоса, Tel
   assert.deepEqual(C.going(H('state').votes, ev.id), [], 'новые голоса того же Telegram идут к объединённому игроку');
 });
 
+test('ник заранее: игрок без Telegram с @ником получает голос этого человека, нового игрока нет', () => {
+  const { gs, push } = adminReady();
+  const H = (action, data) => gs.handle(Object.assign({ action }, data), BOSS);
+  const alena = H('addPlayer', { name: 'Алёна' }).player, other = H('addPlayer', { name: 'Боря' }).player;
+  H('savePlayer', { player: { id: alena.id, avatar: 'data:image/jpeg;base64,AAAA' } });
+  assert.equal(H('savePlayer', { player: { id: alena.id, username: ' https://t.me/TvoyaYoyo ' } }).player.username, 'tvoyayoyo');
+  assert.throws(() => H('savePlayer', { player: { id: other.id, username: '@tvoyayoyo' } }), /уже у игрока «Алёна»/);
+
+  const { event } = H('saveEvent', { event: { date: '2026-12-08', time: '09:30', length: '1,5 часа', courts: 2, options: ['Иду', 'Нет'] } });
+  const ev = H('publishPoll', { eventId: event.id }).event;
+  push({ poll_answer: { poll_id: ev.poll_id, user: { id: 31, first_name: 'алёна', username: 'TvoyaYoyo' }, option_ids: [0] } });
+  const st = H('state');
+  assert.equal(st.players.length, 2, 'Алёна и Боря: новый игрок не создан');
+  const a = st.players.find((p) => p.id === alena.id);
+  assert.deepEqual([a.name, a.tg_id, a.tg_name, a.avatar], ['Алёна', '31', 'алёна', 'data:image/jpeg;base64,AAAA'], 'имя и фото организатора остаются');
+  assert.deepEqual(C.going(st.votes, ev.id), [alena.id]);
+  assert.throws(() => H('savePlayer', { player: { id: other.id, username: 'tvoyayoyo' } }), /объедини/, 'ник уже у человека из Telegram');
+});
+
+test('«не играет»: галочку ставит и снимает только организатор, игрок остаётся в «Игроках»', () => {
+  const { gs, as } = chatReady();
+  const H = (action, data) => gs.handle(Object.assign({ action }, data), BOSS);
+  const zoya = H('addPlayers', { names: ['Зоя'] }).players[0];
+  assert.equal(zoya.hidden, '');
+  assert.equal(H('savePlayer', { player: { id: zoya.id, hidden: true } }).player.hidden, '1');
+  assert.equal(H('state').players.find((p) => p.id === zoya.id).hidden, '1', 'хранится в таблице');
+  assert.equal(H('savePlayer', { player: { id: zoya.id, name: 'Зоя К.' } }).player.hidden, '1', 'смена имени галочку не снимает');
+  assert.match(as(MISHA, 'savePlayer', { player: { id: zoya.id, hidden: false } }).error, /только организатор/);
+  assert.equal(H('savePlayer', { player: { id: zoya.id, hidden: false } }).player.hidden, '');
+});
+
+test('отметка «в боте»: новому сразу, проголосовавшему при входе один раз и без ожидания очереди', () => {
+  const { f, gs, push } = adminReady();
+  const as = (user, action, data) => post(gs, Object.assign({ action, initData: initData(user) }, data));
+  const H = (action, data) => gs.handle(Object.assign({ action }, data), BOSS);
+  const NEW = { id: 41, first_name: 'Новый' }, VOTER = { id: 42, first_name: 'Голос' };
+  [41, 42].forEach((id) => (f.tg.members['-100:' + id] = 'member'));
+  const seen = (id) => H('state').players.find((p) => p.tg_id === String(id)).seen;
+  as(NEW, 'state');
+  assert.match(seen(41), /^\d{4}-\d{2}-\d{2}$/, 'открыл «Падел» впервые');
+
+  const { event } = H('saveEvent', { event: { date: '2026-12-08', time: '09:30', length: '1,5 часа', courts: 2, options: ['Иду', 'Нет'] } });
+  const ev = H('publishPoll', { eventId: event.id }).event;
+  push({ poll_answer: { poll_id: ev.poll_id, user: VOTER, option_ids: [0] } });
+  assert.equal(seen(42), '', 'голос в опросе не вход в бота');
+
+  f.lock.busy = true;
+  assert.ok(as(VOTER, 'state').players, 'очередь занята: входит без ожидания и без busy');
+  f.lock.busy = false;
+  assert.equal(seen(42), '', 'отметим при следующем входе');
+  delete f.cache.u42;
+  f.lock.taken = 0;
+  as(VOTER, 'state');
+  assert.match(seen(42), /^\d{4}/);
+  assert.equal(f.lock.taken, 1);
+  delete f.cache.u42;
+  as(VOTER, 'state');
+  assert.equal(f.lock.taken, 1, 'отметка уже есть: в очередь больше не встаёт');
+});
+
+test('удаление игрока: вместе с голосами; кто есть в турнире, того не удалить', () => {
+  const { gs, push } = adminReady();
+  const H = (action, data) => gs.handle(Object.assign({ action }, data), BOSS);
+  const { event } = H('saveEvent', { event: { date: '2026-12-08', time: '09:30', length: '1,5 часа', courts: 2, options: ['Иду', 'Нет'] } });
+  const ev = H('publishPoll', { eventId: event.id }).event;
+  push({ poll_answer: { poll_id: ev.poll_id, user: { id: 41, first_name: 'Тест' }, option_ids: [0] } });
+  push({ poll_answer: { poll_id: ev.poll_id, user: { id: 42, first_name: 'Вася' }, option_ids: [0] } });
+  H('state');
+  H('saveTournament', { tournament: { id: 't1', date: '2026-12-08', format: 'americano', players: ['tg42'], rounds: [] } });
+  const r = H('deletePlayer', { id: 'tg41' });
+  assert.deepEqual(r.players.map((p) => p.id), ['tg42']);
+  assert.deepEqual(C.going(r.votes, ev.id), ['tg42']);
+  assert.throws(() => H('deletePlayer', { id: 'tg42' }), /есть в играх и турнирах \(1\)/);
+  assert.match(post(gs, { action: 'deletePlayer', id: 'tg42', initData: 'x' }).error, /./, 'без подписи организатора нельзя');
+});
+
+test('перед отправкой карточек: сохранение анонса сразу отдаёт свежие голоса и только голосующих', () => {
+  const { gs, push } = adminReady();
+  const H = (action, data) => gs.handle(Object.assign({ action }, data), BOSS);
+  H('addPlayer', { name: 'Без голоса' });
+  const { event } = H('saveEvent', { event: { date: '2026-12-08', time: '09:30', length: '1,5 часа', courts: 2, options: ['Иду', 'Нет'] } });
+  assert.equal(event.id.length > 0, true);
+  const ev = H('publishPoll', { eventId: event.id }).event;
+  push({ poll_answer: { poll_id: ev.poll_id, user: { id: 51, first_name: 'Анна' }, option_ids: [0] } });
+  const plain = H('saveEvent', { event: Object.assign({}, ev, { caption: 'x' }) });
+  assert.equal(plain.votes, undefined, 'обычное сохранение без Telegram и голосов');
+  const r = H('saveEvent', { event: Object.assign({}, ev, { caption: 'y' }), fresh: true });
+  assert.deepEqual(C.going(r.votes, ev.id), ['tg51'], 'голос забран из Telegram в этом же запросе');
+  assert.deepEqual(r.players.map((p) => p.name), ['Анна']);
+  assert.equal(r.event.caption, 'y');
+});
+
 test('турнир: JSON целиком и плоская таблица матчей с именами', () => {
   const { f, gs } = adminReady();
-  const H = (action, data) => gs.handle(Object.assign({ action }, data));
+  const H = (action, data) => gs.handle(Object.assign({ action }, data), BOSS);
   const ids = ['А', 'Б', 'В', 'Г'].map((n) => H('addPlayer', { name: n }).player.id);
   const t = { id: 't9', date: '2026-12-01', format: 'americano', players: ids, rounds: [{ matches: [{ court: 1, a: [ids[0], ids[1]], b: [ids[2], ids[3]], sa: 10, sb: 6 }], rest: [] }] };
-  H('saveTournament', { tournament: t });
-  t.rounds[0].matches[0].sa = 9;
-  t.rounds[0].matches[0].sb = 7;
-  H('saveTournament', { tournament: t });
+  assert.equal(H('saveTournament', { tournament: t }).tournament.rev, 1);
+  H('setScore', { id: 't9', ri: 0, mi: 0, a: [ids[0], ids[1]], b: [ids[2], ids[3]], sa: 9, sb: 7 });
   const m = f.sheets.matches.data.slice(1).filter((r) => r[0]);
   assert.deepEqual(m, [['t9', '2026-12-01', 'americano', '1', '1', 'А', 'Б', 'В', 'Г', '9', '7']]);
   assert.equal(H('state').tournaments[0].rounds[0].matches[0].sa, 9);
@@ -159,9 +251,421 @@ test('турнир: JSON целиком и плоская таблица мат�
 
 test('всё пишется текстом, даты не превращаются в числа', () => {
   const { f, gs } = adminReady();
-  gs.handle({ action: 'saveEvent', event: { date: '2026-12-08', time: '09:30', length: '2 часа', courts: 1, options: ['Иду', 'Нет'] } });
+  asAdmin(gs, { action: 'saveEvent', event: { date: '2026-12-08', time: '09:30', length: '2 часа', courts: 1, options: ['Иду', 'Нет'] } });
   const row = f.sheets.events.data[1];
   assert.ok(row.every((v) => typeof v === 'string'));
   assert.equal(row[1], '2026-12-08');
-  assert.throws(() => gs.handle({ action: 'nope' }), /Неизвестное действие/);
+  assert.throws(() => asAdmin(gs, { action: 'nope' }), /Неизвестное действие/);
+});
+
+test('ссылка на таблицу: в state, в ответе на /start и по /table только организатору', () => {
+  const { f, gs, push } = adminReady();
+  const url = asAdmin(gs, { action: 'state' }).sheet;
+  assert.match(url, /^https:\/\/docs\.google\.com\/spreadsheets\/d\/.+\/edit$/);
+  const cmds = f.tg.calls.find((c) => c.method === 'setMyCommands').payload;
+  assert.deepEqual(cmds.scope, { type: 'chat', chat_id: 777 });
+  const startMsg = f.tg.calls.find((c) => c.method === 'sendMessage' && c.payload.chat_id === 777).payload;
+  assert.equal(startMsg.reply_markup.inline_keyboard[0][0].url, url);
+  const before = f.tg.calls.length;
+  push({ message: { text: '/table', chat: { id: 5, type: 'private' }, from: { id: 5 } } });
+  push({ message: { text: '/table', chat: { id: 777, type: 'private' }, from: ADMIN } });
+  gs.sync();
+  const sent = f.tg.calls.slice(before).filter((c) => c.method === 'sendMessage');
+  assert.deepEqual(sent.map((c) => c.payload.chat_id), [777]);
+  assert.equal(sent[0].payload.reply_markup.inline_keyboard[0][0].url, url);
+});
+
+test('несколько игроков одним запросом', () => {
+  const { gs } = adminReady();
+  const { players } = asAdmin(gs, { action: 'addPlayers', names: ['Валя', ' Max ', '', 'Руслан'] });
+  assert.deepEqual(players.map((p) => p.name), ['Валя', 'Max', 'Руслан']);
+  assert.deepEqual(asAdmin(gs, { action: 'state' }).players.map((p) => p.name), ['Валя', 'Max', 'Руслан']);
+  assert.throws(() => asAdmin(gs, { action: 'addPlayers', names: [' '] }), /Впиши имя/);
+});
+
+/* ---------- участники чата и права на турниры ---------- */
+
+const MISHA = { id: 5, first_name: 'Миша' }, GLEB = { id: 6, first_name: 'Глеб' }, STRANGER = { id: 9, first_name: 'Чужой' };
+
+function chatReady() {
+  const b = adminReady();
+  b.f.tg.members[5] = 'member';
+  b.f.tg.members[6] = 'administrator';
+  b.f.tg.members[8] = 'restricted';
+  // Миша и Глеб уже играли: без этого им можно только смотреть
+  b.gs.handle({ action: 'saveTournament', tournament: { id: 'warmup', date: '2026-11-01', format: 'americano', players: ['tg5', 'tg6'], rounds: [] } }, BOSS);
+  const as = (user, action, data) => post(b.gs, Object.assign({ action, initData: initData(user) }, data));
+  return Object.assign(b, { as });
+}
+
+function tour4(id, ids) {
+  return { id, date: '2026-12-08', format: 'americano', scoring: { type: 'total', target: 16 }, players: ids, rounds: [
+    { matches: [{ court: 1, a: [ids[0], ids[1]], b: [ids[2], ids[3]], sa: null, sb: null }], rest: [] },
+    { matches: [{ court: 1, a: [ids[0], ids[2]], b: [ids[1], ids[3]], sa: null, sb: null }], rest: [] },
+  ] };
+}
+
+test('участник чата: видит турниры без таблицы с данными, становится игроком, членство спрашивается один раз', () => {
+  const { f, gs, as } = chatReady();
+  const s = as(MISHA, 'state');
+  assert.deepEqual(s.me, { id: '5', admin: false, played: true });
+  assert.equal(s.sheet, '', 'ссылку на таблицу с данными видит только организатор');
+  assert.ok(s.players.find((p) => p.tg_id === '5' && p.name === 'Миша'));
+  as(MISHA, 'state');
+  assert.equal(f.tg.calls.filter((c) => c.method === 'getChatMember').length, 1, 'второй раз берём из кэша');
+  assert.equal(f.tg.calls.filter((c) => c.method === 'getUpdates').length, 1, 'участник не ходит за голосами в Telegram, getUpdates был только при запуске');
+  assert.match(as(STRANGER, 'state').error, /только участникам чата/);
+  assert.match(as({ id: 8, first_name: 'Немой' }, 'state').error, /только участникам чата/, 'restricted без is_member вне чата');
+  assert.match(as(MISHA, 'saveEvent', { event: {} }).error, /только организатор/);
+  assert.match(as(MISHA, 'mergePlayer', { from: 'a', into: 'b' }).error, /только организатор/);
+  assert.match(post(gs, { action: 'state', initData: initData(ADMIN), v: undefined }).error, /Страница устарела/);
+});
+
+test('турнир участника: менять могут автор, выданные права и организатор, остальные только смотрят', () => {
+  const { as } = chatReady();
+  const ids = as(MISHA, 'addPlayers', { names: ['А', 'Б', 'В', 'Г'] }).players.map((p) => p.id);
+  const t = as(MISHA, 'saveTournament', { tournament: Object.assign(tour4('tm', ids), { owner: '777', editors: ['6', '6', '5'] }) }).tournament;
+  assert.equal(t.owner, '5', 'автора ставит сервер, а не страница');
+  assert.deepEqual(t.editors, ['6'], 'без повторов и без самого автора');
+  const score = (who, sa) => as(who, 'setScore', { id: 'tm', ri: 0, mi: 0, a: [ids[0], ids[1]], b: [ids[2], ids[3]], sa, sb: 16 - sa });
+
+  assert.ok(score(GLEB, 10).tournament, 'Глебу автор дал право');
+  as(MISHA, 'saveTournament', { tournament: Object.assign({}, t, { editors: [] }) });
+  assert.match(score(GLEB, 9).error, /только автор/, 'право забрали');
+  const glebT = as(GLEB, 'getTournament', { id: 'tm' }).tournament;
+  assert.equal(glebT.rounds[0].matches[0].sa, 10, 'смотреть можно');
+  assert.match(as(GLEB, 'saveTournament', { tournament: glebT }).error, /только автор/);
+  assert.match(as(GLEB, 'deleteTournament', { id: 'tm' }).error, /автор и организатор/);
+  assert.match(as(GLEB, 'sendText', { text: 'x', tournamentId: 'tm' }).error, /только организатор/);
+  assert.match(as(MISHA, 'sendText', { text: 'x', tournamentId: 'tm' }).error, /только организатор/, 'в чат пишет только организатор, даже автор турнира нет');
+
+  const t2 = as(MISHA, 'getTournament', { id: 'tm' }).tournament;
+  as(MISHA, 'saveTournament', { tournament: Object.assign(t2, { editors: ['6'] }) });
+  const t3 = as(GLEB, 'getTournament', { id: 'tm' }).tournament;
+  t3.editors = ['6', '9'];
+  t3.date = '2026-12-09';
+  const saved = as(GLEB, 'saveTournament', { tournament: t3 }).tournament;
+  assert.equal(saved.date, '2026-12-09', 'дату правит и тот, кому дали право');
+  assert.deepEqual(saved.editors, ['6'], 'а раздавать права может только автор');
+
+  assert.ok(as(ADMIN, 'setScore', { id: 'tm', ri: 1, mi: 0, a: [ids[0], ids[2]], b: [ids[1], ids[3]], sa: 8, sb: 8 }).tournament, 'организатор может всё');
+  assert.ok(as(MISHA, 'deleteTournament', { id: 'tm' }).ok);
+});
+
+test('счёт по матчам: два корта одновременно не затирают друг друга, старая версия не пишется поверх', () => {
+  const { as } = chatReady();
+  const ids = as(ADMIN, 'addPlayers', { names: ['1', '2', '3', '4', '5', '6', '7', '8'] }).players.map((p) => p.id);
+  const t = tour4('tc', ids);
+  t.rounds[0].matches.push({ court: 2, a: [ids[4], ids[5]], b: [ids[6], ids[7]], sa: null, sb: null });
+  const mine = as(ADMIN, 'saveTournament', { tournament: Object.assign(t, { editors: ['5'] }) }).tournament;
+  const misha = as(MISHA, 'getTournament', { id: 'tc' }).tournament;
+  as(ADMIN, 'setScore', { id: 'tc', ri: 0, mi: 0, a: [ids[0], ids[1]], b: [ids[2], ids[3]], sa: 10, sb: 6 });
+  const after = as(MISHA, 'setScore', { id: 'tc', ri: 0, mi: 1, a: [ids[4], ids[5]], b: [ids[6], ids[7]], sa: 3, sb: 13 }).tournament;
+  assert.deepEqual(after.rounds[0].matches.map((m) => [m.sa, m.sb]), [[10, 6], [3, 13]]);
+
+  // страница со старым счётом сохраняет расписание: счёт берётся из таблицы
+  misha.date = '2026-12-10';
+  const kept = as(MISHA, 'saveTournament', { tournament: misha }).tournament;
+  assert.deepEqual(kept.rounds[0].matches.map((m) => [m.sa, m.sb]), [[10, 6], [3, 13]]);
+  // а у организатора версия уже устарела: вместо записи получает свежую
+  const stale = as(ADMIN, 'saveTournament', { tournament: mine });
+  assert.equal(stale.conflict, true);
+  assert.equal(stale.tournament.date, '2026-12-10');
+  // счёт в матч, которого после перемешивания нет, не пишется
+  const shuffled = Object.assign({}, kept, { rounds: [{ matches: [{ court: 1, a: [ids[7], ids[0]], b: [ids[1], ids[2]], sa: null, sb: null }], rest: [] }] });
+  const reset = as(ADMIN, 'saveTournament', { tournament: shuffled, reset: true }).tournament;
+  assert.deepEqual(reset.rounds[0].matches.map((m) => [m.sa, m.sb]), [[null, null]]);
+  assert.equal(as(MISHA, 'setScore', { id: 'tc', ri: 0, mi: 0, a: [ids[0], ids[1]], b: [ids[2], ids[3]], sa: 1, sb: 2 }).conflict, true);
+  assert.equal(as(MISHA, 'setScore', { id: 'tc', ri: 0, mi: 0, a: [ids[7], ids[0]], b: [ids[1], ids[2]], sa: '120', sb: '' }).tournament.rounds[0].matches[0].sa, 99);
+});
+
+test('старые турниры без автора считаются турнирами организатора, текст в чат с кнопкой турнира', () => {
+  const { f, gs, as } = chatReady();
+  gs.handle({ action: 'saveTournament', tournament: { id: 'old', date: '2026-11-01', format: 'americano', players: [], rounds: [] } }, BOSS);
+  const row = f.sheets.tournaments.data.find((r) => r[0] === 'old');
+  const legacy = JSON.parse(row[3]);
+  delete legacy.owner;
+  delete legacy.rev;
+  row[3] = JSON.stringify(legacy);
+  assert.equal(as(MISHA, 'getTournament', { id: 'old' }).tournament.owner, '777');
+  assert.match(as(MISHA, 'deleteTournament', { id: 'old' }).error, /автор и организатор/);
+  as(ADMIN, 'sendText', { text: 'Итоги', tournamentId: 'old' });
+  const msg = f.tg.calls.filter((c) => c.method === 'sendMessage').pop().payload;
+  assert.equal(msg.chat_id, '-100');
+  assert.equal(msg.reply_markup.inline_keyboard[0][0].url, 'https://t.me/test_padel_bot?startapp=old');
+  assert.throws(() => gs.handle({ action: 'state' }), /только организатор/, 'без роли сервер ничего не делает');
+});
+
+test('уведомления автору: чужая правка раз в 30 минут, удаление всегда, свои правки молча', () => {
+  const { f, as } = chatReady();
+  const ids = as(ADMIN, 'addPlayers', { names: ['А', 'Б', 'В', 'Г'] }).players.map((p) => p.id);
+  as(ADMIN, 'saveTournament', { tournament: Object.assign(tour4('tn', ids), { name: 'Кубок', editors: ['6'] }) });
+  as(GLEB, 'state');
+  const dm = () => f.tg.calls.filter((c) => c.method === 'sendMessage' && String(c.payload.chat_id) === '777');
+  const before = dm().length;
+  as(ADMIN, 'setScore', { id: 'tn', ri: 0, mi: 0, a: [ids[0], ids[1]], b: [ids[2], ids[3]], sa: 9, sb: 7 });
+  assert.equal(dm().length, before, 'свой счёт без уведомления');
+  as(GLEB, 'setScore', { id: 'tn', ri: 0, mi: 0, a: [ids[0], ids[1]], b: [ids[2], ids[3]], sa: 10, sb: 6 });
+  const msg = dm().pop().payload;
+  assert.match(msg.text, /^«Кубок»: Глеб вносит счёт 10:6 \(матч 1, корт 1\)\. /);
+  assert.equal(msg.reply_markup.inline_keyboard[0][0].url, 'https://t.me/test_padel_bot?startapp=tn');
+  as(GLEB, 'setScore', { id: 'tn', ri: 1, mi: 0, a: [ids[0], ids[2]], b: [ids[1], ids[3]], sa: 8, sb: 8 });
+  assert.equal(dm().length, before + 1, 'вторая правка за 30 минут молча');
+
+  // турнир участника: организатор удаляет, автору приходит сообщение
+  const mine = as(MISHA, 'saveTournament', { tournament: Object.assign(tour4('tm2', ids), { date: '2026-12-11' }) }).tournament;
+  assert.equal(mine.owner, '5');
+  as(ADMIN, 'deleteTournament', { id: 'tm2' });
+  const toMisha = f.tg.calls.filter((c) => c.method === 'sendMessage' && String(c.payload.chat_id) === '5').pop().payload;
+  assert.equal(toMisha.text, 'Удалили «Американо, 11.12». Кто: Костя Тест');
+});
+
+test('цвет карточки сохраняется в анонсе, setup дописывает новые колонки в заголовок', () => {
+  const { f, gs } = adminReady();
+  const { event } = asAdmin(gs, { action: 'saveEvent', event: { date: '2026-12-08', time: '09:30', length: '1,5 часа', courts: 2, options: ['Иду', 'Нет'], color: '#11946A' } });
+  assert.equal(event.color, '#11946A');
+  f.sheets.events.data[0] = f.sheets.events.data[0].slice(0, 12);
+  gs.setup();
+  assert.equal(f.sheets.events.data[0][12], 'color');
+  assert.equal(asAdmin(gs, { action: 'state' }).events[0].color, '#11946A', 'данные под заголовком на месте');
+});
+
+test('группа с темами: /here запоминает тему, опрос, карточки и итоги идут в неё, а не в General', () => {
+  const { f, gs, push } = adminReady();
+  push({ message: { text: '/here@salo_padel_bot', chat: { id: -300, type: 'supergroup', title: 'Asia life', is_forum: true }, from: ADMIN, message_thread_id: 42, is_topic_message: true } });
+  gs.sync();
+  assert.equal(f.props.CHAT_THREAD, '42');
+  const reply = f.tg.calls.filter((c) => c.method === 'sendMessage').pop().payload;
+  assert.deepEqual([reply.chat_id, reply.message_thread_id], ['-300', '42'], 'ответ на /here в той же теме');
+  const H = (action, data) => gs.handle(Object.assign({ action }, data), BOSS);
+  const { event } = H('saveEvent', { event: { date: '2026-12-08', time: '09:30', length: '1,5 часа', courts: 2, options: ['Иду', 'Нет'] } });
+  H('publishPoll', { eventId: event.id });
+  assert.equal(f.tg.calls.find((c) => c.method === 'sendPoll').payload.message_thread_id, '42');
+  const png = 'data:image/png;base64,' + Buffer.from('png').toString('base64');
+  H('sendCards', { eventId: event.id, images: [png, png], caption: 'x' });
+  assert.equal(f.tg.calls.find((c) => c.method === 'sendMediaGroup').payload.message_thread_id, '42');
+  H('saveTournament', { tournament: { id: 'tt', date: '2026-12-08', format: 'americano', players: [], rounds: [] } });
+  H('sendText', { text: 'Итоги', tournamentId: 'tt' });
+  assert.equal(f.tg.calls.filter((c) => c.method === 'sendMessage').pop().payload.message_thread_id, '42');
+  // /here в General (без темы) возвращает всё в General
+  push({ message: { text: '/here', chat: { id: -300, type: 'supergroup', title: 'Asia life', is_forum: true }, from: ADMIN } });
+  gs.sync();
+  assert.equal(f.props.CHAT_THREAD, '');
+  assert.equal(f.tg.calls.filter((c) => c.method === 'sendMessage').pop().payload.message_thread_id, undefined);
+  // если Telegram пришлёт для General тему номер 1, всё равно пишем в General без номера
+  push({ message: { text: '/here@salo_padel_bot', chat: { id: -300, type: 'supergroup', title: 'Asia life', is_forum: true }, from: ADMIN, message_thread_id: 1, is_topic_message: true } });
+  gs.sync();
+  assert.equal(f.props.CHAT_THREAD, '');
+});
+
+test('карточки помнят нарисованный состав: страница по нему видит, что пора перерисовать', () => {
+  const { gs } = adminReady();
+  const H = (action, data) => gs.handle(Object.assign({ action }, data), BOSS);
+  const { event } = H('saveEvent', { event: { date: '2026-12-11', time: '09:30', length: '1,5 часа', courts: 2, options: ['Иду', 'Нет'] } });
+  const png = 'data:image/png;base64,' + Buffer.from('png').toString('base64');
+  assert.equal(H('sendCards', { eventId: event.id, images: [png, png], caption: 'x', going: ['tg1', 'tg2'] }).event.cards_going, 'tg1,tg2');
+  H('saveEvent', { event: Object.assign({}, event, { time: '10:00', cards_going: 'подмена' }) });
+  assert.equal(H('state').events[0].cards_going, 'tg1,tg2', 'сохранение анонса со страницы не трогает, что нарисовано');
+});
+
+test('два чата: тестовый и основной, у анонса свой чат, «Падел» открывают участники любого', () => {
+  const { f, gs, push } = adminReady();
+  const H = (action, data) => gs.handle(Object.assign({ action }, data), BOSS);
+  push({ message: { text: '/here@salo_padel_bot', chat: { id: -300, type: 'supergroup', title: 'Тест', is_forum: true }, from: ADMIN, message_thread_id: 42, is_topic_message: true } });
+  gs.sync();
+  const png = 'data:image/png;base64,' + Buffer.from('png').toString('base64');
+  const { event: early } = H('saveEvent', { event: { date: '2026-12-04', time: '09:30', length: '1,5 часа', courts: 2, options: ['Иду', 'Нет'] } });
+  H('publishPoll', { eventId: early.id });
+  H('sendCards', { eventId: early.id, images: [png, png], caption: 'x', going: [] });
+  assert.equal(H('state').events[0].chat, '-300', 'анонс запомнил, куда ушёл');
+
+  // основной чат: последний /here делает его чатом по умолчанию, тестовый остаётся в списке
+  push({ message: { text: '/here@salo_padel_bot', chat: { id: -500, type: 'supergroup', title: 'Падел' }, from: ADMIN } });
+  gs.sync();
+  const st = H('state');
+  assert.deepEqual(st.chats.map((c) => [c.id, c.main]), [['-100', false], ['-300', false], ['-500', true]]);
+  // карточки старого анонса правятся в тестовом чате, а не в новом основном
+  H('sendCards', { eventId: early.id, images: [png, png], caption: 'x', edit: true, going: [] });
+  assert.ok(f.tg.calls.filter((c) => c.method === 'editMessageMedia').every((c) => c.payload.chat_id === '-300'));
+
+  // новый анонс: выбор «Куда отправлять»
+  const { event: test } = H('saveEvent', { event: { date: '2026-12-08', time: '09:30', length: '1,5 часа', courts: 2, options: ['Иду', 'Нет'], chat: '-300' } });
+  H('publishPoll', { eventId: test.id });
+  const poll = f.tg.calls.filter((c) => c.method === 'sendPoll').pop().payload;
+  assert.deepEqual([poll.chat_id, poll.message_thread_id], ['-300', '42'], 'в тестовый чат и его тему');
+  H('saveEvent', { event: Object.assign({}, test, { chat: '-500' }) });
+  assert.equal(H('state').events.find((e) => e.id === test.id).chat, '-300', 'после опроса чат не меняется');
+  assert.throws(() => H('saveEvent', { event: { date: '2026-12-09', time: '09:30', length: '1,5 часа', courts: 2, options: ['Иду', 'Нет'], chat: '-999' } }), /отвязан/, 'чат не из списка не примет');
+  const { event: main } = H('saveEvent', { event: { date: '2026-12-11', time: '09:30', length: '1,5 часа', courts: 2, options: ['Иду', 'Нет'] } });
+  H('publishPoll', { eventId: main.id });
+  assert.equal(f.tg.calls.filter((c) => c.method === 'sendPoll').pop().payload.chat_id, '-500', 'без выбора в основной');
+
+  // доступ: участник только основного чата и участник только тестового
+  f.tg.members['-500:5'] = 'member';
+  f.tg.members['-300:6'] = 'member';
+  const as = (user, action) => post(gs, { action, initData: initData(user) });
+  assert.ok(as({ id: 5, first_name: 'Миша' }, 'state').me);
+  assert.ok(as({ id: 6, first_name: 'Глеб' }, 'state').me);
+  assert.match(as({ id: 9, first_name: 'Чужой' }, 'state').error, /только участникам/);
+
+  // отвязать основной: основным становится последний оставшийся
+  const left = H('forgetChat', { id: '-500' }).chats;
+  assert.deepEqual(left.map((c) => [c.id, c.main]), [['-100', false], ['-300', true]]);
+  assert.equal(f.props.CHAT_THREAD, '42');
+});
+
+test('названия чатов: организатор зовёт чаты «Тестовый» и «Прод», /here название не стирает', () => {
+  const { gs, push } = adminReady();
+  const H = (action, data) => gs.handle(Object.assign({ action }, data), BOSS);
+  push({ message: { text: '/here', chat: { id: -200, type: 'supergroup', title: 'Падел прод' }, from: ADMIN } });
+  gs.sync();
+  H('labelChat', { id: '-100', label: '  Тестовый ' });
+  const r = H('labelChat', { id: '-200', label: 'Прод' });
+  assert.deepEqual(r.chats.map((c) => [c.id, c.label, c.main]), [['-100', 'Тестовый', false], ['-200', 'Прод', true]]);
+  push({ message: { text: '/here', chat: { id: -100, type: 'supergroup', title: 'Падел' }, from: ADMIN } });
+  gs.sync();
+  assert.equal(H('state').chats.find((c) => c.id === '-100').label, 'Тестовый', 'повторный /here делает чат основным, но название оставляет');
+  assert.throws(() => H('labelChat', { id: '-999', label: 'x' }), /отвязан/);
+});
+
+test('карточки в выбранный чат: пока нет опроса и карточек, потом чат анонса не меняется', () => {
+  const { f, gs, push } = adminReady();
+  const H = (action, data) => gs.handle(Object.assign({ action }, data), BOSS);
+  push({ message: { text: '/here', chat: { id: -200, type: 'supergroup', title: 'Прод' }, from: ADMIN } });
+  gs.sync();
+  const png = 'data:image/png;base64,' + Buffer.from('png').toString('base64');
+  const { event } = H('saveEvent', { event: { date: '2026-12-08', time: '09:30', length: '1,5 часа', courts: 2, options: ['Иду', 'Нет'] } });
+  const sent = H('sendCards', { eventId: event.id, images: [png, png], caption: 'x', to: '-100' }).event;
+  assert.equal(sent.chat, '-100', 'выбрал тестовый, хотя основной уже прод');
+  const again = H('sendCards', { eventId: event.id, images: [png, png], caption: 'x', to: '-200' }).event;
+  assert.equal(again.chat, '-100', 'карточки уже в тестовом: туда же, а не в другой чат');
+  const groups = f.tg.calls.filter((c) => c.method === 'sendMediaGroup').map((c) => c.payload.chat_id);
+  assert.deepEqual(groups, ['-100', '-100']);
+});
+
+test('доступ по списку «Игроки»: ник вписан заранее или уже привязан, пускаем без чата и без сообщений', () => {
+  const { f, gs, as } = chatReady();
+  const ANYA = { id: 61, first_name: 'Аня', username: 'Anya_Padel' }, CHUZHOY = { id: 62, first_name: 'Чужой', username: 'stranger' };
+  assert.match(as(ANYA, 'state').error, /только участникам чата/, 'пока ника нет в списке, не пускаем');
+  const anya = asAdmin(gs, { action: 'addPlayer', name: 'Аня' }).player;
+  asAdmin(gs, { action: 'savePlayer', player: { id: anya.id, username: '@anya_padel' } });
+  const sentBefore = f.tg.calls.filter((c) => /^send/.test(c.method)).length;
+  const s = as(ANYA, 'state');
+  assert.equal(s.me.admin, false);
+  assert.equal(s.players.find((p) => p.id === anya.id).tg_id, '61', 'вошла и привязалась к строке, которую вписал организатор');
+  assert.equal(f.tg.calls.filter((c) => /^send/.test(c.method)).length, sentBefore, 'никаких сообщений ни ей, ни в чат');
+  assert.match(as(CHUZHOY, 'state').error, /только участникам чата/, 'чужого ника в списке нет');
+  assert.match(as(ANYA, 'sendText', { text: 'x', tournamentId: 'x' }).error, /только организатор/, 'смотреть можно, писать в чат нельзя');
+});
+
+test('20 человек открывают «Падел» разом: чтение без очереди, в очередь только запись, занято: busy', () => {
+  const { f, gs } = adminReady();
+  const as = (user, action, data) => post(gs, Object.assign({ action, initData: initData(user) }, data));
+  const people = Array.from({ length: 20 }, (_, i) => ({ id: 100 + i, first_name: 'Игрок' + i }));
+  people.forEach((u) => (f.tg.members['-100:' + u.id] = 'member'));
+
+  // первый вход: новый человек встаёт в очередь один раз, чтобы записаться в «Игроки»
+  f.lock.taken = 0;
+  people.forEach((u) => assert.ok(as(u, 'state').me));
+  assert.equal(f.lock.taken, 20, 'по одной записи на нового человека');
+
+  // утром проверка у всех устарела, а очередь занята: знакомые всё равно входят, не вставая в неё
+  Object.keys(f.cache).forEach((k) => delete f.cache[k]);
+  f.lock.taken = 0;
+  f.lock.busy = true;
+  people.forEach((u) => assert.equal(as(u, 'state').players.filter((p) => /^Игрок/.test(p.name)).length, 20));
+  assert.equal(as(people[0], 'getTournament', { id: 'нет' }).tournament, null, 'турнир раз в 20 секунд тоже без очереди');
+  assert.equal(f.lock.taken, 0, 'чтение очередь не трогает');
+
+  // запись при занятой очереди: busy, страница повторит; новенький тоже ждёт, но не теряется
+  const novice = { id: 999, first_name: 'Новенький' };
+  f.tg.members['-100:999'] = 'member';
+  assert.equal(as(people[0], 'saveTournament', { tournament: { id: 'x' } }).busy, true);
+  assert.equal(as(novice, 'state').busy, true);
+  assert.equal(as(ADMIN, 'state').busy, true, 'организатор пишет свежие голоса, ему очередь нужна');
+  f.lock.busy = false;
+  assert.ok(as(novice, 'state').players.some((p) => p.tg_id === '999'), 'очередь освободилась, новенький записан');
+});
+
+test('кто ни разу не играл, только смотрит: ни турнира, ни счёта, ни игроков; после первой игры можно', () => {
+  const { f, as } = chatReady();
+  const NEW = { id: 7, first_name: 'Новичок' };
+  f.tg.members[7] = 'member';
+  const s = as(NEW, 'state');
+  assert.equal(s.me.played, false, 'страница прячет кнопки создания и правки');
+  assert.ok(s.players.some((p) => p.tg_id === '7'), 'в «Игроки» записан: его можно добавить в турнир');
+  assert.ok(as(NEW, 'getTournament', { id: 'warmup' }).tournament, 'смотреть можно');
+  const no = /после первой игры/;
+  assert.match(as(NEW, 'addPlayers', { names: ['Х'] }).error, no);
+  assert.match(as(NEW, 'saveTournament', { tournament: tour4('tx', ['tg7', 'a', 'b', 'c']) }).error, no);
+  // даже если организатор по ошибке дал ему право вносить счёт
+  const ids = as(ADMIN, 'addPlayers', { names: ['А', 'Б', 'В', 'Г'] }).players.map((p) => p.id);
+  as(ADMIN, 'saveTournament', { tournament: Object.assign(tour4('te', ids), { editors: ['7'] }) });
+  assert.match(as(NEW, 'setScore', { id: 'te', ri: 0, mi: 0, a: [ids[0], ids[1]], b: [ids[2], ids[3]], sa: 10, sb: 6 }).error, no);
+  assert.match(as(NEW, 'deleteTournament', { id: 'te' }).error, no);
+  assert.equal(as(ADMIN, 'getTournament', { id: 'te' }).tournament.rounds[0].matches[0].sa, null, 'счёт не записан');
+  // организатор добавил его в турнир: теперь он как все участники
+  as(ADMIN, 'saveTournament', { tournament: tour4('tf', ['tg7', ids[0], ids[1], ids[2]]) });
+  assert.equal(as(NEW, 'state').me.played, true);
+  assert.equal(as(NEW, 'saveTournament', { tournament: tour4('ty', ['tg7', ids[0], ids[1], ids[2]]) }).tournament.owner, '7');
+});
+
+test('первый вход быстрее: фото нового человека сервер качает фоном в sync, а не пока человек ждёт', () => {
+  const { f, gs, as } = chatReady();
+  f.tg.photos[5] = [1, 2, 3, -1];
+  const photoCalls = () => f.tg.calls.filter((c) => c.method === 'getUserProfilePhotos').length;
+  const before = photoCalls();
+  assert.equal(as(MISHA, 'state').players.find((p) => p.tg_id === '5').avatar, '', 'сразу без фото');
+  assert.equal(photoCalls(), before, 'на входе в Telegram за фото не ходим');
+  gs.sync();
+  assert.equal(as(MISHA, 'state').players.find((p) => p.tg_id === '5').avatar, 'data:image/jpeg;base64,AQID/w==', 'через минуту фото есть');
+  gs.sync();
+  assert.equal(photoCalls(), before + 1, 'у кого фото уже есть, второй раз не качаем');
+});
+
+test('анонс и турнир: состав «из анонса» привязан сразу, менять привязку может только организатор, правка турнира её не затирает', () => {
+  const { f, gs, as } = chatReady();
+  const ev = asAdmin(gs, { action: 'saveEvent', event: { date: '2026-12-08', time: '09:30', length: '2 часа', courts: 1, options: ['Иду', 'Не смогу'] } }).event;
+  const t = as(MISHA, 'saveTournament', { tournament: Object.assign(tour4('tl', ['tg5', 'tg6', 'x1', 'x2']), { event: ev.id }) }).tournament;
+  assert.equal(t.event, ev.id, 'создан с составом из анонса');
+  assert.match(as(MISHA, 'linkTour', { id: 'tl', event: '' }).error, /организатор/);
+  const again = as(MISHA, 'saveTournament', { tournament: Object.assign({}, t, { event: '' }) }).tournament;
+  assert.equal(again.event, ev.id, 'страница со старым турниром привязку не сбрасывает');
+  const calls = f.tg.calls.length;
+  assert.equal(asAdmin(gs, { action: 'linkTour', id: 'tl', event: '' }).tournament.event, '');
+  assert.equal(f.tg.calls.length, calls, 'автору турнира ничего не пишем');
+  assert.equal(as(MISHA, 'getTournament', { id: 'tl' }).tournament.event, '', 'отвязка сохранилась');
+  assert.throws(() => asAdmin(gs, { action: 'linkTour', id: 'tl', event: 'nope' }), /не найден/);
+});
+
+test('завершённый турнир: завершают автор и организатор, счёт и расписание закрыты, правило мест и счёт не подменить', () => {
+  const { as } = chatReady();
+  const ids = as(MISHA, 'addPlayers', { names: ['А', 'Б', 'В', 'Г'] }).players.map((p) => p.id);
+  const t = as(MISHA, 'saveTournament', { tournament: Object.assign(tour4('tf', ids), { editors: ['6'], rankBy: 'wins' }) }).tournament;
+  assert.equal(t.rankBy, 'wins');
+  assert.equal(as(MISHA, 'saveTournament', { tournament: Object.assign(tour4('tx', ids), { rankBy: 'любое' }) }).tournament.rankBy, '', 'неизвестное правило не сохраняем');
+
+  // Глеб с правом вносить счёт не меняет ни правило мест, ни правила счёта
+  const g = as(GLEB, 'getTournament', { id: 'tf' }).tournament;
+  const byGleb = as(GLEB, 'saveTournament', { tournament: Object.assign(g, { rankBy: 'points', scoring: { type: 'total', target: 21 } }) }).tournament;
+  assert.equal(byGleb.rankBy, 'wins');
+  assert.equal(byGleb.scoring.target, 16);
+  // автор до первого счёта счёт менять может, правило мест нет
+  const byMisha = as(MISHA, 'saveTournament', { tournament: Object.assign(byGleb, { rankBy: 'points', scoring: { type: 'total', target: 14 } }) }).tournament;
+  assert.equal(byMisha.rankBy, 'wins');
+  assert.equal(byMisha.scoring.target, 14);
+  as(GLEB, 'setScore', { id: 'tf', ri: 0, mi: 0, a: [ids[0], ids[1]], b: [ids[2], ids[3]], sa: 9, sb: 5 });
+  const late = as(MISHA, 'saveTournament', { tournament: Object.assign(as(MISHA, 'getTournament', { id: 'tf' }).tournament, { scoring: { type: 'total', target: 16 } }) }).tournament;
+  assert.equal(late.scoring.target, 14, 'после первого счёта правила счёта не меняются');
+
+  assert.match(as(GLEB, 'finishTour', { id: 'tf', finished: true }).error, /автор и организатор/);
+  const done = as(MISHA, 'finishTour', { id: 'tf', finished: true }).tournament;
+  assert.equal(done.finished, true);
+  assert.equal(done.rev, late.rev + 1, 'открытые страницы заберут турнир целиком');
+  assert.match(as(GLEB, 'setScore', { id: 'tf', ri: 1, mi: 0, a: [ids[0], ids[2]], b: [ids[1], ids[3]], sa: 7, sb: 7 }).error, /завершён/);
+  assert.match(as(MISHA, 'saveTournament', { tournament: done }).error, /завершён/);
+  const back = as(ADMIN, 'finishTour', { id: 'tf', finished: false }).tournament;
+  assert.equal(back.finished, false, 'организатор может вернуть чужой турнир');
+  assert.ok(as(GLEB, 'setScore', { id: 'tf', ri: 1, mi: 0, a: [ids[0], ids[2]], b: [ids[1], ids[3]], sa: 7, sb: 7 }).tournament);
+  assert.equal(as(MISHA, 'saveTournament', { tournament: Object.assign(back, { finished: true }) }).tournament.finished, false, 'завершить можно только кнопкой, не сохранением');
 });
