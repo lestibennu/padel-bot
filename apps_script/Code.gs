@@ -687,6 +687,8 @@ const ACTIONS = {
       if (old.finished) throw new Error('Турнир завершён. Чтобы что-то поменять, автор или организатор нажимает «Вернуть турнир»');
       if (Number(t.rev || 0) !== Number(old.rev || 0)) return { conflict: true, tournament: old };
       t.owner = old.owner;
+      // название меняется только через renameTour: там проверка, что это автор или организатор
+      t.name = old.name || '';
       if (!canManage(old, who)) t.editors = old.editors || [];
       // По чему первое место, выбирают при создании и дальше не меняют: иначе победителя можно назначить задним числом.
       // Правила счёта меняют только автор и организатор и только до первого счёта: старый счёт с новыми не сойдётся
@@ -746,6 +748,20 @@ const ACTIONS = {
     t.rev = Number(t.rev || 0) + 1;
     writeTour(t);
     notifyOwner(t, who, t.finished ? 'завершает турнир' : 'возвращает турнир, счёт снова можно менять');
+    return { tournament: t };
+  },
+
+  // Название меняют автор и организатор, и у завершённого турнира тоже: на счёт и места оно не влияет.
+  // Пустое название значит «по формату и дате». rev растёт, чтобы страница со старой версией не вернула прежнее
+  renameTour: ({ id, name }, who) => {
+    const t = findTour(id);
+    if (!t) throw new Error('Турнир не найден, его могли удалить');
+    if (!canManage(t, who)) throw new Error('Переименовать могут только автор и организатор');
+    const was = tourTitle(t);
+    t.name = String(name == null ? '' : name).trim().slice(0, 60);
+    t.rev = Number(t.rev || 0) + 1;
+    writeTour(t);
+    notifyOwner(t, who, 'меняет название, было «' + was + '»');
     return { tournament: t };
   },
 
@@ -841,7 +857,7 @@ function botName() {
 
 // Участнику чата можно только это, остальное только организатору
 // Писать в чаты (расписания, итоги, опросы, карточки) может только организатор
-const MEMBER_ACTIONS = ['state', 'getTournament', 'addPlayers', 'saveTournament', 'setScore', 'finishTour', 'deleteTournament'];
+const MEMBER_ACTIONS = ['state', 'getTournament', 'addPlayers', 'saveTournament', 'setScore', 'finishTour', 'renameTour', 'deleteTournament'];
 const READ_ACTIONS = ['state', 'getTournament'];
 
 // Сыграл хотя бы в одном турнире или игре: только такие участники создают турниры и вносят счёт

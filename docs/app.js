@@ -1074,7 +1074,10 @@
     return `
       <div class="card"><div class="row"><button class="btn ghost" data-act="tab" data-id="tours">‹ Игры</button><div class="grow"></div>
         ${manage ? '<button class="btn danger" data-act="deleteTour">Удалить</button>' : ''}</div>
-        <h2 style="margin-top:12px">${esc(tourTitle(t))}</h2>
+        ${manage && S.nameEdit === t.id ? `<div style="margin-top:12px"><input id="t-name" value="${esc(t.name || '')}" placeholder="${esc(tourTitle(Object.assign({}, t, { name: '' })))}" maxlength="60" enterkeyhint="done">
+            <div class="hint" style="margin-top:6px">Пустое поле: название по формату и дате</div>
+            <div class="btns"><button class="btn" data-act="saveName">Сохранить</button><button class="btn ghost" data-act="cancelName">Отмена</button></div></div>`
+          : `<div class="row" style="margin:4px 0;min-height:44px"><h2 class="grow" style="margin:0">${esc(tourTitle(t))}</h2>${manage ? '<button class="icon" data-act="renameTour" aria-label="Переименовать">✎</button>' : ''}</div>`}
         ${edit ? `<div class="row" style="margin-top:4px"><span class="hint">Дата</span><input type="date" id="t-date" value="${esc(t.date)}" style="width:auto"></div>`
           : `<div class="hint">${esc(dateLabel(t.date))}</div>`}
         <div class="row"><div class="rules-line grow">${esc(E.rulesText(t))}</div>
@@ -1598,6 +1601,21 @@
       putTour((await api('finishTour', { id: S.view.t.id, finished: false })).tournament);
       render();
     }, 'Турнир снова открыт, счёт можно менять'),
+    renameTour: () => {
+      S.nameEdit = S.view.t.id;
+      render();
+      const el = document.getElementById('t-name');
+      if (el) el.focus();
+    },
+    cancelName: () => {
+      S.nameEdit = null;
+      render();
+    },
+    saveName: () => run(async () => {
+      putTour((await api('renameTour', { id: S.view.t.id, name: document.getElementById('t-name').value })).tournament);
+      S.nameEdit = null;
+      render();
+    }, 'Название сохранено'),
     editRules: () => {
       const t = S.view.t;
       // счёт мог появиться после отрисовки кнопки: ввод счёта перерисовывает только матч

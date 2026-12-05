@@ -603,6 +603,7 @@ test('кто ни разу не играл, только смотрит: ни т
   as(ADMIN, 'saveTournament', { tournament: Object.assign(tour4('te', ids), { editors: ['7'] }) });
   assert.match(as(NEW, 'setScore', { id: 'te', ri: 0, mi: 0, a: [ids[0], ids[1]], b: [ids[2], ids[3]], sa: 10, sb: 6 }).error, no);
   assert.match(as(NEW, 'deleteTournament', { id: 'te' }).error, no);
+  assert.match(as(NEW, 'renameTour', { id: 'te', name: 'Мой' }).error, no);
   assert.equal(as(ADMIN, 'getTournament', { id: 'te' }).tournament.rounds[0].matches[0].sa, null, 'счёт не записан');
   // организатор добавил его в турнир: теперь он как все участники
   as(ADMIN, 'saveTournament', { tournament: tour4('tf', ['tg7', ids[0], ids[1], ids[2]]) });
@@ -668,4 +669,28 @@ test('завершённый турнир: завершают автор и ор
   assert.equal(back.finished, false, 'организатор может вернуть чужой турнир');
   assert.ok(as(GLEB, 'setScore', { id: 'tf', ri: 1, mi: 0, a: [ids[0], ids[2]], b: [ids[1], ids[3]], sa: 7, sb: 7 }).tournament);
   assert.equal(as(MISHA, 'saveTournament', { tournament: Object.assign(back, { finished: true }) }).tournament.finished, false, 'завершить можно только кнопкой, не сохранением');
+});
+
+test('название турнира: меняют автор и организатор, и у завершённого; право на счёт и сохранение его не меняют', () => {
+  const { f, as } = chatReady();
+  const ids = as(MISHA, 'addPlayers', { names: ['А', 'Б', 'В', 'Г'] }).players.map((p) => p.id);
+  const t = as(MISHA, 'saveTournament', { tournament: Object.assign(tour4('tn', ids), { editors: ['6'] }) }).tournament;
+  assert.match(as(GLEB, 'renameTour', { id: 'tn', name: 'Глеб чемпион' }).error, /автор и организатор/, 'право на счёт не даёт переименовать');
+  const byGleb = as(GLEB, 'saveTournament', { tournament: Object.assign(as(GLEB, 'getTournament', { id: 'tn' }).tournament, { name: 'Глеб чемпион' }) }).tournament;
+  assert.equal(byGleb.name, '', 'и в обход кнопки, сохранением, тоже');
+
+  const named = as(MISHA, 'renameTour', { id: 'tn', name: '  Кубок декабря  ' }).tournament;
+  assert.equal(named.name, 'Кубок декабря');
+  assert.equal(named.rev, byGleb.rev + 1, 'страница со старой версией получит свежую, а не вернёт прежнее название');
+  assert.ok(as(MISHA, 'saveTournament', { tournament: t }).conflict, 'старая версия не пишется поверх');
+  assert.equal(as(MISHA, 'renameTour', { id: 'tn', name: 'x'.repeat(80) }).tournament.name.length, 60);
+
+  as(MISHA, 'finishTour', { id: 'tn', finished: true });
+  const calls = f.tg.calls.length;
+  const done = as(ADMIN, 'renameTour', { id: 'tn', name: 'Финал' }).tournament;
+  assert.equal(done.name, 'Финал', 'организатор переименовывает чужой и завершённый турнир');
+  assert.equal(done.finished, true, 'турнир остаётся завершённым');
+  assert.match(JSON.stringify(f.tg.calls.slice(calls)), /меняет название, было/, 'автору приходит, что было');
+  assert.equal(as(MISHA, 'renameTour', { id: 'tn', name: '' }).tournament.name, '', 'пустое: снова по формату и дате');
+  assert.match(as(MISHA, 'renameTour', { id: 'nope', name: 'x' }).error, /не найден/);
 });
