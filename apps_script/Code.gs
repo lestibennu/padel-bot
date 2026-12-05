@@ -8,7 +8,9 @@ const prop = (k) => PROPS().getProperty(k) || '';
 const setProp = (k, v) => PROPS().setProperty(k, String(v));
 
 const SCHEMA = {
-  players: ['id', 'name', 'tg_id', 'tg_name', 'username', 'avatar'],
+  // hidden: «не играет», зашёл только посмотреть. Его нет в выборе участников, бота он смотрит как все
+  // seen: день, когда впервые заметили, что человек открыл «Падел». Голос в опросе не считается
+  players: ['id', 'name', 'tg_id', 'tg_name', 'username', 'avatar', 'hidden', 'seen'],
   events: ['id', 'date', 'time', 'length', 'courts', 'third', 'question', 'options', 'caption', 'poll_id', 'poll_msg', 'card_msgs', 'color', 'cards_going', 'chat'],
   votes: ['event_id', 'seq', 'player_id', 'going', 'source', 'at'],
   tournaments: ['id', 'date', 'format', 'data', 'updated'],
@@ -112,10 +114,14 @@ function doPost(e) {
       const user = checkInit(req.initData);
       // старая страница пишет турнир целиком и затёрла бы чужой счёт, поэтому её не пускаем
       if (!(Number(req.v) >= 4)) throw new Error('Страница устарела: закрой «Падел» и открой заново');
-      const write = () => {
-        if (locked) return;
-        if (!lock.tryLock(25000)) throw BUSY;
-        locked = true;
+      // soft: встать в очередь, только если она свободна, без ожидания и без busy. Для необязательной записи
+      const write = (soft) => {
+        if (locked) return true;
+        if (!lock.tryLock(soft ? 0 : 25000)) {
+          if (soft) return false;
+          throw BUSY;
+        }
+        return (locked = true);
       };
       const who = whoIs(user, write);
       // state пишет только у организатора: он забирает свежие голоса из Telegram
@@ -163,9 +169,14 @@ function whoIs(user, write) {
   const id = String(user.id), admin = id === prop('ADMIN_ID'), cache = CacheService.getScriptCache();
   if (!cache.get('u' + id)) {
     if (!admin && !inList(user) && !isChatMember(id)) throw new Error(prop('ADMIN_ID') ? 'Нет доступа: «Падел» открыт только участникам чата падела' : 'Нет доступа. Если ты организатор, напиши боту /start');
-    if (!rows('players').some((p) => p.tg_id === id)) {
+    const p = rows('players').find((x) => x.tg_id === id);
+    if (!p) {
       write();
       ensurePlayer(user, true);
+    } else if (!p.seen && write(true)) {
+      // отметка «в боте» у тех, кто есть в «Игроках» раньше неё: один раз на человека. Очередь занята, отметим через 6 часов
+      const fresh = rows('players').find((x) => x.tg_id === id);
+      if (fresh && !fresh.seen) upsert('players', Object.assign(fresh, { seen: today() }));
     }
     cache.put('u' + id, '1', 21600);
   }
@@ -389,6 +400,7 @@ const cleanNick = (s) => String(s || '').trim().replace(/^(https?:\/\/)?t\.me\//
 
 // Вчера по UTC: так сегодняшний анонс не теряется ни в каком поясе
 const sinceDay = () => new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+const today = () => new Date().toISOString().slice(0, 10);
 
 // Новый голосующий становится игроком с именем и фото из Telegram. Имя потом можно поменять на странице.
 // Если организатор заранее вписал его @ник игроку без Telegram, голос попадает этому игроку: имя и фото остаются его
@@ -399,12 +411,13 @@ function ensurePlayer(u, quick) {
   if (found) return found;
   const tgName = [u.first_name, u.last_name].filter(Boolean).join(' ');
   const nick = cleanNick(u.username), waiting = nick && all.find((p) => !p.tg_id && cleanNick(p.username) === nick);
+  const seen = quick ? today() : '';
   if (waiting) {
-    Object.assign(waiting, { tg_id: String(u.id), tg_name: tgName, username: u.username, avatar: waiting.avatar || photo() });
+    Object.assign(waiting, { tg_id: String(u.id), tg_name: tgName, username: u.username, avatar: waiting.avatar || photo(), seen: waiting.seen || seen });
     upsert('players', waiting);
     return waiting;
   }
-  const p = { id: 'tg' + u.id, name: tgName, tg_id: String(u.id), tg_name: tgName, username: u.username || '', avatar: photo() };
+  const p = { id: 'tg' + u.id, name: tgName, tg_id: String(u.id), tg_name: tgName, username: u.username || '', avatar: photo(), seen };
   append('players', p);
   return p;
 }
@@ -607,7 +620,7 @@ const ACTIONS = {
     const players = list.map((name) => ({ id: newId('p'), name }));
     if (start + players.length - 1 > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), players.length + 200);
     sh.getRange(start, 1, players.length, SCHEMA.players.length).setNumberFormat('@').setValues(players.map((p) => toRow('players', p)));
-    return { players: players.map((p) => Object.assign({ tg_id: '', tg_name: '', username: '', avatar: '' }, p)) };
+    return { players: players.map((p) => Object.assign({ tg_id: '', tg_name: '', username: '', avatar: '', hidden: '', seen: '' }, p)) };
   },
   // username: @ник для игрока без Telegram, по нему бот узнает человека, когда тот проголосует или откроет «Падел»
   savePlayer: ({ player }) => {
@@ -622,6 +635,7 @@ const ACTIONS = {
       if (String(player.avatar).length >= CELL_MAX) throw new Error('Фото слишком большое');
       p.avatar = player.avatar;
     }
+    if (player.hidden != null) p.hidden = player.hidden ? '1' : '';
     upsert('players', p);
     return { player: p };
   },
@@ -654,7 +668,7 @@ const ACTIONS = {
   mergePlayer: ({ from, into }) => {
     const f = findPlayer(from), t = findPlayer(into);
     if (f.tg_id && t.tg_id) throw new Error('У обоих есть Telegram, это разные люди');
-    ['tg_id', 'tg_name', 'username', 'avatar'].forEach((k) => (t[k] = t[k] || f[k]));
+    ['tg_id', 'tg_name', 'username', 'avatar', 'seen'].forEach((k) => (t[k] = t[k] || f[k]));
     rewrite('players', rows('players').filter((p) => p.id !== f.id).map((p) => (p.id === t.id ? t : p)));
     rewrite('votes', rows('votes').map((v) => (v.player_id === f.id ? Object.assign(v, { player_id: t.id }) : v)));
     rewrite('tournaments', rows('tournaments').map((x) => Object.assign(x, { data: x.data.split('"' + f.id + '"').join('"' + t.id + '"') })));
