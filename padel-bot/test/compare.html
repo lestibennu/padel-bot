@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- Сверка новой отрисовки со старыми PNG из padel_cards: событие передаётся в адресе после #, имена в репозиторий не попадают -->
+<meta charset="utf-8">
+<style>body{margin:0;background:#888;display:grid;grid-template-columns:540px 540px;gap:8px}canvas,img{width:540px;height:540px}</style>
+<script src="../docs/cards.js"></script>
+<script>
+(async () => {
+  const e = JSON.parse(decodeURIComponent(location.hash.slice(1)));
+  await Cards.fontReady('../docs/fonts/Inter.ttf');
+  e.players = await Promise.all(e.players.map(([name, src]) => new Promise((ok) => {
+    const img = new Image();
+    img.onload = () => ok({ name, img });
+    img.onerror = () => ok({ name });
+    img.src = src;
+  })));
+  for (const [draw, n] of [[Cards.drawMain, 1], [Cards.drawList, 2]]) {
+    document.body.append(draw(e));
+    const old = new Image();
+    old.src = `../../padel_cards/out/${e.date}_${n}.png`;
+    document.body.append(old);
+  }
+  document.title = 'ready';
+})();
+</script>

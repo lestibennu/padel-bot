@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Падел</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  /* Цвета и размеры из дизайн-системы Сало (ink, graphite, brand) и гайдов DSGN в Confluence.
+     От Telegram берём только светлую или тёмную тему: app.js ставит data-theme по tg.colorScheme.
+     Новые цвета не придумываем, всё через переменные ниже */
+  :root {
+    --font: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Roboto', system-ui, sans-serif;
+    --page: #f2f4f5;               /* ink 50: фон экрана */
+    --card: #ffffff;               /* карточки и шапка; полный hex: его же получает шапка Telegram */
+    --sheet: #fff;
+    --bg2: #f2f4f5;                /* подложки внутри карточки: поля, плитки, чипы */
+    --text: #0c131d;               /* ink 800 */
+    --hint: #5a6472;               /* ink 500: подписи */
+    --hint2: #848f9d;              /* ink 400: номера строк, иконки */
+    --tab: rgba(90, 100, 114, .6); /* неактивная вкладка */
+    --line: #dbdfe5;               /* ink 150: рамки полей и фильтров */
+    --line2: #dbdfe5;              /* разделители строк */
+    --link: #0a64dd;               /* brand 800: синий текст */
+    --btn: #0c73fe;                /* brand 500: нажимаемое */
+    --btn-text: #fff;
+    --brand-soft: #edf4ff;         /* brand 25: выбранный фильтр */
+    --btn2: rgba(67, 83, 106, .08);/* вторичная кнопка, «i» */
+    --track: rgba(17, 33, 56, .12);/* дорожка переключателя */
+    --seg-on: #fff;
+    --danger: #c12c3c; --danger-bg: #d83b4c; --ok: #0e7e25; --warn: #ab5600;
+    --tour-soft: rgba(146, 192, 255, .28); --game-soft: rgba(252, 179, 139, .28);
+    --toast: rgba(12, 19, 29, .95);
+    --pod-top: #f8dc8e; --pod-front: #f0c866; --pod-side: #e2b34c; /* тумбы пьедестала */
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --page: #141414; --card: #1d1e20; --sheet: #2e3035; --bg2: rgba(255, 255, 255, .08); --text: #eeefef; --hint: #8a8f94; --hint2: #8a8f94; --tab: rgba(138, 143, 148, .6);
+    --line: #3d3f43; --line2: #2e3035; --link: #74b2f5; --btn: #1781f3; --brand-soft: rgba(23, 129, 243, .16); --btn2: rgba(255, 255, 255, .12); --track: rgba(255, 255, 255, .12); --seg-on: #3d3f43;
+    --danger: #f66a78; --ok: #4ec165; --warn: #faaf2e; --tour-soft: rgba(23, 129, 243, .16); --game-soft: rgba(250, 116, 45, .16); --toast: #3d3f43; --pod-top: #e7c873; --pod-front: #d9ad4b; --pod-side: #c39837; color-scheme: dark; } }
+  :root[data-theme="dark"] {
+    --page: #141414; --card: #1d1e20; --sheet: #2e3035; --bg2: rgba(255, 255, 255, .08); --text: #eeefef; --hint: #8a8f94; --hint2: #8a8f94; --tab: rgba(138, 143, 148, .6);
+    --line: #3d3f43; --line2: #2e3035; --link: #74b2f5; --btn: #1781f3; --brand-soft: rgba(23, 129, 243, .16); --btn2: rgba(255, 255, 255, .12); --track: rgba(255, 255, 255, .12); --seg-on: #3d3f43;
+    --danger: #f66a78; --ok: #4ec165; --warn: #faaf2e; --tour-soft: rgba(23, 129, 243, .16); --game-soft: rgba(250, 116, 45, .16); --toast: #3d3f43; --pod-top: #e7c873; --pod-front: #d9ad4b; --pod-side: #c39837; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  /* Шрифт: 23 большие цифры и заголовок экрана, 17 заголовки и поля ввода (меньше 16 iPhone увеличивает экран), 15 текст, 13 подписи */
+  body { margin: 0; background: var(--page); color: var(--text); font: 15px/20px var(--font); -webkit-font-smoothing: antialiased; padding-bottom: 40px; }
+  /* вкладки подчёркиваются, а не заливаются: так они не путаются с переключателями ниже */
+  header { position: sticky; top: 0; z-index: 2; display: flex; padding: 0 8px; background: var(--card); border-bottom: 1px solid var(--line2); }
+  header button { flex: 1; min-height: 46px; padding: 0 4px; background: none; color: var(--tab); font-weight: 600; box-shadow: inset 0 -2px 0 transparent; }
+  header button.on { color: var(--text); box-shadow: inset 0 -2px 0 var(--btn); }
+  main { padding: 16px; max-width: 720px; margin: 0 auto; }
+  .card { background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+  .row { display: flex; align-items: center; gap: 12px; }
+  .row.wrap { flex-wrap: wrap; }
+  .grow { flex: 1; min-width: 0; }
+  .hint { color: var(--hint); font-size: 13px; line-height: 18px; }
+  .item { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 12px 0; border-bottom: 1px solid var(--line2); }
+  .item:last-child { border-bottom: 0; }
+  .tap { cursor: pointer; }
+  h2 { margin: 0 0 12px; font-size: 23px; line-height: 28px; }
+  h3 { margin: 4px 0 8px; font-size: 17px; line-height: 22px; }
+  button { font: inherit; border: 0; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--btn); outline-offset: 2px; }
+  /* всё нажимаемое не меньше 44 px; высоту не фиксируем, только минимальную: у многих увеличен шрифт */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; background: var(--btn); color: var(--btn-text); padding: 0 16px; border-radius: 12px; font-size: 15px; line-height: 20px; font-weight: 600; transition: transform .1s; }
+  .btn:active { transform: scale(.97); }
+  .btn.ghost { background: var(--btn2); color: var(--text); }
+  .btn.danger { background: none; color: var(--danger); padding: 0; }
+  .btn:disabled { opacity: .45; }
+  .btn.small { padding: 0 12px; }
+  .btn.wide { width: 100%; min-height: 52px; font-size: 17px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  label { display: block; font-size: 13px; line-height: 18px; color: var(--hint); margin: 12px 0 4px; }
+  input, select, textarea { font: 17px/22px var(--font); color: var(--text); background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; width: 100%; min-height: 44px; }
+  input[type=checkbox] { width: 26px; height: 26px; min-height: 0; margin: 0; flex: none; accent-color: var(--btn); }
+  textarea { min-height: 64px; resize: vertical; }
+  /* дата и время на iPhone шире своей колонки и наезжали на соседнее поле: снимаем системный вид и минимальную ширину */
+  input[type=date], input[type=time] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; }
+  input::-webkit-date-and-time-value { text-align: left; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  .grid2 > * { min-width: 0; }
+  .ava { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex: none; background: var(--bg2); display: grid; place-items: center; font-weight: 700; color: #fff; }
+  .num { width: 30px; text-align: right; color: var(--hint2); flex: none; }
+  .tag { display: inline-block; padding: 0 8px; border-radius: 999px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--text); background: var(--game-soft); }
+  .previews { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .previews img { width: 100%; border-radius: 8px; display: block; box-shadow: 0 0 0 1px var(--line2); }
+  .court { font-size: 13px; line-height: 18px; color: var(--hint); margin-top: 12px; }
+  .match { display: grid; grid-template-columns: 1fr 48px 8px 48px 1fr; align-items: center; gap: 6px; padding: 4px 0; }
+  .match input { text-align: center; padding: 0; height: 44px; font-size: 19px; font-weight: 600; }
+  .match input.bad { border-color: var(--danger); color: var(--danger); }
+  .match input[readonly] { background: none; border-color: var(--line2); }
+  .rules-line { font-weight: 600; margin: 4px 0 8px; }
+  .colon { text-align: center; color: var(--hint); }
+  .side { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .who { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .side.b .who { flex-direction: row-reverse; }
+  .who.tap { border-radius: 8px; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .swatch { position: relative; width: 36px; height: 36px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line); }
+  .swatch::after { content: ''; position: absolute; inset: -4px; }
+  .swatch.auto { width: auto; padding: 0 12px; border-radius: 999px; background: var(--bg2); color: var(--text); font-weight: 600; }
+  .swatch.on { outline: 3px solid var(--text); outline-offset: 2px; }
+  .who.sel { outline: 2px solid var(--btn); outline-offset: 2px; }
+  .side.won { color: var(--ok); font-weight: 700; }
+  .side.draw { color: var(--warn); font-weight: 600; }
+  .side.lost { color: var(--hint); }
+  .msg { font-size: 13px; line-height: 18px; min-height: 0; padding-bottom: 6px; border-bottom: 1px solid var(--line2); }
+  .msg.error { color: var(--danger); }
+  .msg.warn { color: var(--warn); }
+  .stop { margin-top: 12px; padding: 8px 12px; border-radius: 12px; color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok); }
+  .note { padding: 12px; border-radius: 12px; margin-bottom: 8px; }
+  .note.warn { color: var(--warn); box-shadow: inset 0 0 0 1px var(--warn); }
+  .plan-line { margin: 6px 0; }
+  details { margin-top: 0; }
+  summary { cursor: pointer; color: var(--link); font-weight: 600; padding: 12px 0; }
+  details p { margin: 8px 0; color: var(--hint); }
+  details p.cur { color: var(--text); }
+  .fair .sum { color: var(--ok); font-weight: 600; margin: 4px 0; }
+  details.rights .item { padding: 6px 0; }
+  .fair.uneven .sum { color: var(--warn); }
+  tr.less td { color: var(--warn); }
+  tr.few td { color: var(--hint); }
+  tr.few .w, tr.few .d, tr.few .l { color: inherit; font-weight: 400; }
+  /* переключатель как сегмент Сало: выбранный светлый на серой дорожке. «Турниры / Игры» (.big) выбранный синим */
+  .seg { display: flex; gap: 2px; padding: 4px; border-radius: 12px; background: var(--track); margin-bottom: 4px; }
+  .seg button { flex: 1; min-height: 36px; background: none; color: var(--text); font-weight: 600; padding: 0 4px; border-radius: 8px; transition: background-color .2s ease-in-out; }
+  .seg button.on { background: var(--seg-on); color: var(--text); box-shadow: 0 1px 4px rgba(0, 0, 0, .06); }
+  .saved { font-size: 13px; line-height: 18px; margin-top: 12px; color: var(--hint); }
+  .saved.err { color: var(--danger); }
+  .pickline { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line2); min-height: 56px; }
+  .pickrow { flex: 1; display: flex; align-items: center; gap: 12px; margin: 0; padding: 10px 0; color: var(--text); font-size: 17px; line-height: 22px; min-width: 0; }
+  /* «Игроки»: человек в три узких ряда. Поля 16px: на меньших iPhone приближает страницу */
+  .pi { display: flex; align-items: flex-start; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line2); }
+  .pi:last-child { border-bottom: 0; }
+  .pi > .grow { display: grid; gap: 6px; }
+  .pi .pava { margin: 2px 0 0; flex: none; cursor: pointer; }
+  .pi input:not([type=checkbox]) { font-size: 16px; line-height: 20px; min-height: 36px; padding: 7px 10px; border-radius: 10px; }
+  .pi .r1, .pi .r3 { display: flex; align-items: center; gap: 6px; }
+  .pi .r3 { flex-wrap: wrap; gap: 4px; }
+  .pi .off { display: flex; align-items: center; gap: 6px; margin: 0; flex: none; }
+  .pi .off input { width: 20px; height: 20px; }
+  .pi .meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pi .tag { margin-right: 6px; padding: 0 6px; font-size: 12px; background: var(--brand-soft); color: var(--link); }
+  .pi .btn.small { flex: none; min-height: 30px; padding: 0 8px; font-size: 14px; border-radius: 9px; white-space: nowrap; }
+  .pi .merge { position: relative; gap: 4px; }
+  .pi .merge select { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; font-size: 16px; cursor: pointer; }
+  .pi .caret { width: 10px; height: 10px; flex: none; color: var(--hint2); }
+  .pi .del { margin-left: auto; min-width: 30px; font-size: 16px; }
+  .icon { background: none; color: var(--hint2); font-size: 20px; min-width: 44px; min-height: 44px; padding: 0; }
+  .w { color: var(--ok); font-weight: 700; }
+  .d { color: var(--warn); }
+  .l { color: var(--danger); }
+  .rest { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 8px; }
+  .confirm { margin-top: 12px; padding: 12px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--warn); }
+  .hold { position: relative; overflow: hidden; background: var(--danger-bg); color: #fff; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+  .hold::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(255, 255, 255, .35); }
+  .hold.holding::before { width: 100%; transition: width 2s linear; }
+  .hold span { position: relative; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { padding: 8px 4px; text-align: left; border-bottom: 1px solid var(--line2); }
+  td.r { white-space: nowrap; }
+  th { color: var(--hint); font-weight: 600; font-size: 13px; line-height: 18px; }
+  td.r, th.r { text-align: right; }
+  .pick { padding: 6px 12px; border-radius: 12px; background: var(--bg2); }
+  .pick.sel { outline: 2px solid var(--btn); }
+  /* Экран загрузки: мяч прыгает, пока сервер узнаёт, кто открыл, и отдаёт данные. Вкладки появляются уже под роль */
+  header[hidden] { display: none; }
+  .boot { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; color: var(--hint); font-size: 13px; line-height: 18px; }
+  .boot .ball { width: 36px; height: 36px; animation: bounce .6s cubic-bezier(.4, 0, .6, 1) infinite alternate; }
+  .boot .shadow { width: 30px; height: 6px; margin-bottom: 8px; border-radius: 50%; background: var(--track); animation: squash .6s cubic-bezier(.4, 0, .6, 1) infinite alternate; }
+  /* Таблица турнира: заголовки нажимаются, сортировка как в статистике. # это место в турнире, сортировка его не меняет */
+  .ttour th .h { position: relative; display: inline-block; padding: 0 0 8px; background: none; color: inherit; font: inherit; font-weight: 600; text-align: inherit; }
+  .ttour th.on .h { color: var(--link); }
+  .ttour th .h .ar { position: absolute; right: 0; bottom: 0; border: 4px solid transparent; }
+  .ttour th .h .ar.dn { border-top: 5px solid currentColor; border-bottom: 0; }
+  .ttour th .h .ar.up { border-bottom: 5px solid currentColor; border-top: 0; }
+  .ttour td.r { white-space: nowrap; }
+  .sortnote { display: flex; align-items: center; gap: 8px; background: var(--bg2); border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; }
+  .sortnote .link { min-height: 36px; padding: 0; background: none; color: var(--link); font-weight: 600; font-size: 13px; white-space: nowrap; }
+  .tplace { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 13px; font-weight: 700; }
+  .tplace.m1 { background: #ffaa18; color: #0c131d; } .tplace.m2 { background: #bdc5d0; color: #0c131d; } .tplace.m3 { background: #bb4506; color: #fff; }
+  /* Пьедестал после «Завершить турнир»: объёмные золотые тумбы 2-1-3, на них аватарки с кольцом цвета медали */
+  .pod { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 6px; margin-top: 6px; }
+  .pod .col { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
+  .pod .who { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-bottom: 6px; }
+  .pod .ava { font-size: 20px; box-shadow: 0 0 0 3px var(--card), 0 0 0 6px var(--ring); }
+  .pod .who.many { gap: 10px; }
+  .pod .who.many .ava { font-size: 14px; box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ring); }
+  .pod .p1 { --ring: #ffaa18; } .pod .p2 { --ring: #bdc5d0; } .pod .p3 { --ring: #bb4506; }
+  .pod .nm { margin-top: 4px; font-weight: 600; line-height: 18px; overflow-wrap: anywhere; }
+  .pod .val { margin-bottom: 8px; color: var(--hint); font-size: 13px; line-height: 18px; white-space: nowrap; }
+  .pod .step { position: relative; width: 100%; display: grid; place-items: center; margin-top: 10px; border-radius: 2px; background: var(--pod-front); color: #fff; font-size: 34px; font-weight: 800; line-height: 1; text-shadow: 0 1px 2px rgba(0, 0, 0, .12); transform-origin: bottom; animation: podrise .55s cubic-bezier(.2, .8, .2, 1) both; }
+  .pod .step::before { content: ""; position: absolute; left: -4px; right: -4px; top: -10px; height: 10px; border-radius: 3px 3px 0 0; background: var(--pod-top); }
+  .pod .p1 .step { height: 112px; font-size: 44px; animation-delay: .3s; } .pod .p2 .step { height: 80px; animation-delay: .15s; } .pod .p3 .step { height: 60px; }
+  .pod .p1 > :not(.step) { animation: podfade .4s .7s both; } .pod .p2 > :not(.step) { animation: podfade .4s .55s both; } .pod .p3 > :not(.step) { animation: podfade .4s .4s both; }
+  .podbase { height: 10px; border-radius: 3px; background: var(--pod-side); box-shadow: 0 8px 14px -6px rgba(12, 19, 29, .1); }
+  .podwrap.still .pod * { animation: none; }
+  @keyframes podrise { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+  @keyframes podfade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .pod * { animation: none !important; } }
+  @keyframes bounce { from { transform: translateY(-40px) rotate(-90deg); } to { transform: translateY(0) rotate(0); } }
+  @keyframes squash { from { transform: scaleX(.45); opacity: .5; } to { transform: scaleX(1); opacity: 1; } }
+  /* показаны данные прошлого входа: под вкладками бежит полоска, пока сервер отдаёт свежие */
+  body.stale header { overflow: hidden; }
+  body.stale header::after { content: ''; position: absolute; left: 0; bottom: 0; width: 30%; height: 2px; background: var(--btn); animation: slide 1s ease-in-out infinite; }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+  @media (prefers-reduced-motion: reduce) { .boot .ball, .boot .shadow, body.stale header::after { animation: none; } }
+  #toast { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 30; background: var(--toast); color: #fff; border-radius: 12px; padding: 12px 16px; display: none; }
+  #toast.err { background: var(--danger-bg); }
+  /* Вкладка «Статистика». Четыре размера шрифта: 23 большие цифры, 17 заголовки, 15 текст, 13 подписи.
+     Турниры синей подложкой, игры оранжевой, текст на них обычного цвета. Медали: золото и серебро с тёмной цифрой, бронза с белой */
+  .st { --sb: var(--btn); --gold: #ffaa18; --silver: #bdc5d0; --bronze: #bb4506; }
+  .st .card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .st h3 { margin: 0; font-size: 17px; }
+  .st .hint, .st .lbl { font-size: 13px; line-height: 18px; color: var(--hint); }
+  /* выпадающий выбор: таблетка со стрелкой, нажатие открывает системный список телефона. Не по умолчанию: синяя (.on) */
+  .st .dd { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; min-height: 44px; margin: 0; padding: 0 12px 0 16px; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); color: var(--text); font-size: 15px; font-weight: 500; }
+  .st .dd.on { background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--btn); color: var(--link); }
+  .st .dd select { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; min-height: 0; font-size: 16px; cursor: pointer; padding: 0; border: 0; }
+  .st .caret { width: 10px; height: 10px; flex: none; color: var(--hint2); }
+  .st .dd.on .caret { color: inherit; }
+  /* фильтры тянутся на всю ширину: два в строку, третий один на всю строку */
+  .st .filters { display: flex; flex-wrap: wrap; gap: 8px; }
+  .st .filters .dd { flex: 1 1 140px; }
+  .st .head { display: flex; align-items: center; gap: 12px; }
+  .st .dd.person { flex: 1; justify-content: flex-start; gap: 12px; padding: 0; border-radius: 0; background: none; box-shadow: none; font-weight: 400; }
+  .st .dd.person b { font-size: 17px; line-height: 22px; }
+  .st button.dd { width: 100%; text-align: left; }
+  .st .hours { display: grid; justify-items: end; flex: none; }
+  .st .hours span { font-size: 13px; line-height: 18px; color: var(--hint); }
+  .st .hours b { font-size: 23px; line-height: 28px; font-variant-numeric: tabular-nums; }
+  .st .link { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; padding: 0; background: none; color: var(--link); font-weight: 600; }
+  .st .seg { margin: 0; }
+  .st .seg button { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .seg.small button { font-size: 13px; }
+  /* строка вкладок и «i» справа: у каждой карточки «i» у правого края. Подписи вкладок рядом с «i» мельче, чтобы не обрезались */
+  .st .bar2 { display: flex; align-items: center; gap: 8px; }
+  .st .bar2 .seg { flex: 1; min-width: 0; }
+  .st .bar2 .seg button { font-size: 13px; }
+  .st .tiles { display: flex; flex-wrap: wrap; gap: 8px; }
+  /* три плитки в ряд, четыре два на два */
+  .st .tiles:has(> :nth-child(4):last-child) > .tile { flex-basis: 40%; }
+  .st .tile { flex: 1 1 90px; display: grid; align-content: start; gap: 2px; min-width: 0; padding: 12px; border-radius: 12px; background: var(--bg2); }
+  .st .tile span { font-size: 13px; line-height: 18px; color: var(--hint); }
+  .st .tile b { font-size: 23px; line-height: 28px; font-variant-numeric: tabular-nums; }
+  /* «Лучшие моменты» как информеры: цвет у подложки, подписи цветом текста */
+  .st .wins { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .st .win { display: grid; align-content: start; gap: 2px; min-width: 0; padding: 12px; border-radius: 12px; background: var(--tour-soft); }
+  .st .win .k { font-size: 13px; line-height: 18px; font-weight: 600; }
+  .st .win b { font-size: 17px; line-height: 22px; font-variant-numeric: tabular-nums; }
+  .st .win b small, .st .win span { font-size: 13px; line-height: 18px; color: var(--hint); }
+  .st .win b small { display: block; font-weight: 400; }
+  .st .win.game { background: var(--game-soft); }
+  .st .win.all { background: var(--bg2); }
+  .st .medal { width: 26px; height: 26px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--bg2); color: var(--hint); }
+  .st .medal.m1 { background: var(--gold); color: #0c131d; } .st .medal.m2 { background: var(--silver); color: #0c131d; } .st .medal.m3 { background: var(--bronze); color: #fff; }
+  .st .medal.zero { opacity: .35; }
+  .st .medals { display: flex; gap: 4px; align-items: center; min-height: 28px; }
+  /* итог раунда: победа синим, ничья синей рамкой, поражение серым */
+  .st .res { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; font-size: 13px; font-weight: 700; flex: none; }
+  .st .res.w { background: var(--sb); color: #fff; } .st .res.l { background: var(--bg2); color: var(--hint); } .st .res.d { box-shadow: inset 0 0 0 1.5px var(--sb); color: var(--sb); }
+  /* табло: слева пара игрока, по центру счёт, справа соперники */
+  .st .board2 { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; }
+  .st .team { display: grid; gap: 4px; min-width: 0; }
+  .st .team.r { justify-items: end; }
+  .st .pl { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+  .st .pl .ava { font-size: 11px; }
+  .st .team.r .pl { flex-direction: row-reverse; }
+  .st .pl span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .st .pl.me span { font-weight: 700; }
+  .st .sc { display: flex; gap: 6px; justify-content: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .st .matches { display: grid; gap: 12px; justify-items: start; padding: 4px 0 12px; }
+  .st .mrow { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; align-items: center; width: 100%; }
+  /* Игры и турниры: переключатель, жирные названия; форма новой игры: люди кружками, пары списком */
+  .ttl { font-weight: 700; font-size: 17px; line-height: 22px; }
+  .seg.big button.on { background: var(--btn); color: #fff; box-shadow: none; }
+  .seg button span { opacity: .6; font-weight: 500; }
+  .seg.big button.on span { opacity: .85; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 3px 12px 3px 3px; border-radius: 999px; background: var(--bg2); font-weight: 600; color: var(--text); }
+  .chip .ava { font-size: 13px; }
+  /* выбранное заливкой, а не рамкой */
+  .chip.sel { background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--btn); color: var(--link); }
+  .mcourt { margin-top: 14px; }
+  .slots { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; margin-top: 4px; }
+  .slots .vs { grid-column: 1 / -1; color: var(--hint); font-size: 11px; line-height: 14px; text-align: center; }
+  .slot { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px; padding: 4px 8px 4px 4px; border-radius: 12px; background: var(--bg2); color: var(--text); font-weight: 600; text-align: left; }
+  .slot span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .slot .ava { flex: none; font-size: 13px; }
+  .slot.empty { justify-content: center; background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--hint); font-weight: 400; }
+  .slot.sel { background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--btn); color: var(--link); }
+  .sendbox { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line2); }
+  .sendbox label { margin-top: 0; }
+  .chip .x { margin-left: 2px; color: var(--hint); font-weight: 400; }
+  .plan { display: grid; grid-template-columns: auto minmax(0, 1.3fr) minmax(0, 1fr); column-gap: 10px; margin-top: 10px; font-size: 13px; line-height: 18px; }
+  .plan.norest { grid-template-columns: auto minmax(0, 1fr); }
+  .plan > .h { padding-bottom: 6px; color: var(--hint); font-weight: 600; }
+  .plan > .c { display: grid; gap: 6px; align-content: start; padding: 8px 0; border-top: 1px solid var(--line2); }
+  .plan > .c.n { color: var(--hint2); font-variant-numeric: tabular-nums; }
+  .plan .ct { display: grid; gap: 2px; }
+  .plan .ct + .ct { padding-top: 6px; border-top: 1px dashed var(--line2); }
+  .plan .pp { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .plan .two { display: flex; flex: none; }
+  .plan .two .ava { font-size: 11px; }
+  .plan .two .ava + .ava { margin-left: -6px; box-shadow: 0 0 0 2px var(--card); }
+  .plan .vs { padding-left: 2px; color: var(--hint); font-size: 11px; line-height: 14px; }
+  .pairs { display: grid; gap: 8px; }
+  .pair { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; background: var(--bg2); }
+  .pair b { width: 20px; color: var(--hint); }
+  .pair .ava { font-size: 13px; }
+  /* Окно «Отправить в чат?» и пояснения «i»: снизу экрана */
+  .sheet { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, .45); display: flex; align-items: flex-end; justify-content: center; }
+  .sheet[hidden] { display: none; }
+  .sheet .panel { background: var(--sheet); width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; overscroll-behavior: contain; border-radius: 20px 20px 0 0; padding: 20px 16px calc(20px + env(safe-area-inset-bottom, 0px)); }
+  .sheet .pv { margin-top: 6px; }
+  .sheet .whopick { width: 100%; background: none; color: var(--text); text-align: left; }
+  .sheet .whopick.on { font-weight: 600; }
+  .sheet .whopick .tick { color: var(--link); font-weight: 700; }
+  /* окно «i»: каждая строка отдельным абзацем, термин жирным над определением */
+  .gloss p { margin: 0 0 12px; }
+  .gloss p:last-child { margin-bottom: 0; }
+  .gloss b { display: block; font-weight: 600; }
+  .pvtext { white-space: pre-wrap; font: 15px/20px var(--font); background: var(--bg2); border-radius: 12px; padding: 12px; max-height: 40vh; overflow: auto; margin: 0; }
+  /* Пояснение кнопкой «i»: квадрат 28 со скруглёнными углами, прямая i; нажимается на 44. В строке уходит к правому краю, все «i» карточки на одной оси */
+  .i { position: relative; width: 28px; height: 28px; border-radius: 8px; flex: none; display: inline-grid; place-items: center; margin-left: auto; padding: 0; border: 0; background: var(--btn2); color: var(--hint); font: 700 15px/1 -apple-system, system-ui, sans-serif; }
+  .i::after { content: ''; position: absolute; inset: -8px; }
+  /* Таблицы статистики: шапка и строки в одной сетке, строка нажимается целиком. Столбцы по ширине содержимого.
+     Скролл вбок остаётся запасным, названия столбцов короткие, чтобы на 375 px он не понадобился */
+  .st .tt { display: grid; align-items: stretch; overflow-x: auto; overscroll-behavior-x: contain; }
+  .st .tt.tours { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  .st .tt.games { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+  .st .tt .h { position: relative; display: flex; justify-content: flex-end; align-self: end; padding: 0 0 10px 6px; background: none; color: var(--hint); font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; }
+  .st .tt .h.l { justify-content: flex-start; padding-left: 0; }
+  .st .tt .h.on { color: var(--link); }
+  /* направление сортировки: треугольник под названием, ширину столбца не меняет и на соседний не наезжает */
+  .st .tt .h .ar { position: absolute; right: 0; bottom: 1px; border: 4px solid transparent; }
+  .st .tt .h .ar.dn { border-top: 5px solid currentColor; border-bottom: 0; }
+  .st .tt .h .ar.up { border-bottom: 5px solid currentColor; border-top: 0; }
+  .st .trow { display: contents; color: var(--text); font: inherit; text-align: left; }
+  .st div.trow { display: contents; }
+  .st .trow > span, .st .tt > .n { display: flex; align-items: center; min-height: 48px; padding: 8px 0; border-top: 1px solid var(--line2); }
+  .st .trow.few > span, .st .tt > .n.few { opacity: .45; }
+  .st .tt .r { justify-content: flex-end; padding-left: 6px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .st .tt .pc { font-weight: 700; }
+  .st .tt .n { padding-right: 8px; color: var(--hint2); font-variant-numeric: tabular-nums; }
+  .st .tt.tours .trow > span:first-child, .st .tt.tours .h:first-child, .st .tt.board .h:first-child { padding-right: 8px; }
+  .st .tn { display: flex; flex-direction: column; justify-content: center; align-items: flex-start !important; min-width: 0; }
+  .st .tn.row { flex-direction: row; align-items: center !important; justify-content: flex-start; gap: 8px; }
+  .st .tn > * { max-width: 100%; }
+  .st .tn b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .st .tn b.me { font-weight: 800; }
+  .st .tn small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 18px; color: var(--hint); }
+  .st .tfull { grid-column: 1 / -1; }
+  /* медали в таблице внахлёст, как стопка монет: три медали не шире заголовка */
+  .st .tt .medals { justify-content: flex-end; gap: 0; min-height: 0; }
+  .st .tt .medals .medal { width: 22px; height: 22px; box-shadow: 0 0 0 2px var(--card); }
+  .st .tt .medals .medal + .medal { margin-left: -5px; }
+  .st .avas { display: flex; gap: 2px; margin-bottom: 2px; }
+  .st .tt .ava { font-size: 11px; }
+  /* заголовок процентов в две строки: «WR» над словом */
+  .st .tt .h .wr { display: block; text-align: right; }
+  /* пара на пару: напарник с фото в подписи */
+  .st .tn small.with .ava { display: inline-grid; vertical-align: -3px; margin: 0 3px 0 2px; font-size: 9px; }
+</style>
+</head>
+<body>
+<header hidden>
+  <button data-tab="stats">Статистика</button>
+  <button data-tab="games">Анонсы</button>
+  <button data-tab="tours">Игры</button>
+  <button data-tab="players">Игроки</button>
+</header>
+<main id="app"><div class="boot" role="status"><svg class="ball" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#ffaa18"/><path d="M5.5 5.2c3 2.6 3 11 0 13.6M18.5 5.2c-3 2.6-3 11 0 13.6" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg><i class="shadow"></i><span>Загружаю</span></div></main>
+<div id="toast"></div>
+<div id="sheet" class="sheet" hidden></div>
+<!-- ?v= меняем при каждой выкладке: иначе телефон может взять старые скрипты из кэша -->
+<script src="engine.js?v=47"></script>
+<script src="cards.js?v=47"></script>
+<script src="app.js?v=47"></script>
+</body>
+</html>
