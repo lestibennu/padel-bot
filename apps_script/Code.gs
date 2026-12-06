@@ -617,6 +617,26 @@ const ACTIONS = {
     return { event: ev };
   },
 
+  // Убрать из чата карточки (what: 'cards') или опрос ('poll'). Анонс и голоса в «Падел» остаются.
+  // Удалённые руками пропускаем. Telegram даёт боту удалять только сообщения моложе 48 часов, если бот не админ чата с правом удалять
+  deleteFromChat: ({ eventId, what }) => {
+    const ev = findEvent(eventId), poll = what === 'poll', chat = String(ev.chat || prop('CHAT_ID'));
+    const ids = poll ? [ev.poll_msg].filter(Boolean) : ev.card_msgs;
+    if (!ids.length) throw new Error(poll ? 'Опроса этого анонса в чате нет' : 'Карточек этого анонса в чате нет');
+    ids.forEach((id) => {
+      try {
+        tg('deleteMessage', { chat_id: chat, message_id: Number(id) });
+      } catch (err) {
+        if (/not found/.test(err.message)) return;
+        throw new Error('Telegram не дал удалить (' + err.message + '). Бот удаляет сообщения моложе 48 часов, а старше, только если он админ чата с правом удалять. Можно удалить руками в чате');
+      }
+    });
+    // опрос удалён: новых голосов из него не будет, а опубликовать заново можно
+    Object.assign(ev, poll ? { poll_id: '', poll_msg: '' } : { card_msgs: [], cards_going: '' });
+    upsert('events', ev);
+    return { event: ev };
+  },
+
   addPlayer: ({ name }) => {
     const p = { id: newId('p'), name: String(name || '').trim() };
     if (!p.name) throw new Error('Впиши имя');

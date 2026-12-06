@@ -702,3 +702,39 @@ test('название турнира: меняют автор и организ
   assert.equal(as(MISHA, 'renameTour', { id: 'tn', name: '' }).tournament.name, '', 'пустое: снова по формату и дате');
   assert.match(as(MISHA, 'renameTour', { id: 'nope', name: 'x' }).error, /не найден/);
 });
+
+test('удалить из чата: карточки и опрос отдельно, анонс и голоса в «Падел» остаются, только организатор', () => {
+  const { f, gs, push, as } = chatReady();
+  const H = (action, data) => asAdmin(gs, Object.assign({ action }, data));
+  const ev = H('saveEvent', { event: { date: '2026-12-11', time: '09:30', length: '1,5 часа', courts: 2, options: ['Иду', 'Нет'] } }).event;
+  const poll = H('publishPoll', { eventId: ev.id }).event;
+  push({ poll_answer: { poll_id: poll.poll_id, user: { id: 11, first_name: 'Anna' }, option_ids: [0] } });
+  const png = 'data:image/png;base64,' + Buffer.from('png').toString('base64');
+  const sent = H('sendCards', { eventId: ev.id, images: [png, png], caption: 'Пятница' }).event;
+  const dels = () => f.tg.calls.filter((c) => c.method === 'deleteMessage').map((c) => [c.payload.chat_id, c.payload.message_id]);
+
+  assert.match(as(MISHA, 'deleteFromChat', { eventId: ev.id, what: 'cards' }).error, /только организатор/);
+  assert.deepEqual(dels(), [], 'участник ничего не удалил');
+
+  const noCards = H('deleteFromChat', { eventId: ev.id, what: 'cards' }).event;
+  assert.deepEqual(dels(), sent.card_msgs.map((id) => ['-100', Number(id)]), 'обе карточки альбома');
+  assert.deepEqual([noCards.card_msgs, noCards.cards_going], [[], '']);
+  assert.equal(String(noCards.poll_msg), String(poll.poll_msg), 'опрос не тронут');
+  assert.throws(() => H('deleteFromChat', { eventId: ev.id, what: 'cards' }), /Карточек этого анонса в чате нет/);
+
+  // старше 48 часов: Telegram не даёт, анонс остаётся как был
+  f.tg.fail.deleteMessage = "Bad Request: message can't be deleted";
+  assert.throws(() => H('deleteFromChat', { eventId: ev.id, what: 'poll' }), /48 часов.*руками/);
+  assert.equal(H('state').events.find((e) => e.id === ev.id).poll_msg, String(poll.poll_msg));
+
+  // уже удалили руками: Telegram его не находит, считаем удалённым
+  f.tg.fail.deleteMessage = 'Bad Request: message to delete not found';
+  const noPoll = H('deleteFromChat', { eventId: ev.id, what: 'poll' }).event;
+  assert.deepEqual([noPoll.poll_id, noPoll.poll_msg], ['', '']);
+  delete f.tg.fail.deleteMessage;
+
+  const s = H('state');
+  assert.ok(s.events.find((e) => e.id === ev.id), 'анонс в «Падел» остался');
+  assert.deepEqual(C.going(s.votes, ev.id), ['tg11'], 'голоса остались');
+  assert.ok(H('publishPoll', { eventId: ev.id }).event.poll_id, 'опрос можно опубликовать заново');
+});

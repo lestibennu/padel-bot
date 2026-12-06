@@ -218,6 +218,7 @@
         <label>Варианты ответа, каждый с новой строки. Записанными считаются те, кто выбрал первый</label><textarea id="f-options">${esc(opts)}</textarea>
         <div class="btns"><button class="btn ghost" data-act="saveGame">Сохранить</button>
           ${ev.poll_id ? '<span class="hint" style="align-self:center">Опрос опубликован</span>' : `<button class="btn" data-act="publishPoll"${S.chat ? '' : ' disabled'}>Опубликовать опрос</button>`}</div>
+        ${ev.poll_msg ? '<div class="btns"><button class="btn danger" data-act="unpostPoll">Удалить опрос из чата</button></div>' : ''}
       </div>
       <div class="card"><div class="row"><h3 class="grow">Кто идёт: ${n}</h3>${ev.poll_id ? '<button class="btn ghost" data-act="refresh">Подтянуть из опроса</button>' : ''}</div>
         ${ids.map((id, i) => `<div class="item"><div class="num">${i + 1}</div>${avaHtml(player(id))}
@@ -237,6 +238,7 @@
         <label>Текст под карточками</label><textarea id="f-caption" data-auto="${esc(C.title(ev))}">${esc(ev.caption || ev.question || C.title(ev))}</textarea>
         <div class="btns"><button class="btn" data-act="sendCards"${S.chat ? '' : ' disabled'}>${ev.card_msgs && ev.card_msgs.length ? 'Отправить заново' : 'Отправить в чат'}</button>
           ${ev.card_msgs && ev.card_msgs.length ? '<button class="btn ghost" data-act="editCards">Обновить отправленные</button>' : ''}</div>
+        ${ev.card_msgs && ev.card_msgs.length ? '<div class="btns"><button class="btn danger" data-act="unpostCards">Удалить анонс из чата</button></div>' : ''}
       </div>`;
   }
 
@@ -1451,13 +1453,15 @@
     }),
     saveGame: () => run(async () => { await saveGame(S.view.ev); render(); }, 'Сохранено'),
     deleteGame: async () => {
-      if (!(await ask('Удалить анонс? Опрос и карточки в чате останутся'))) return;
+      if (!(await ask('Удалить анонс из «Падел»? Опрос и карточки в чате останутся, их убирают кнопками «Удалить … из чата»'))) return;
       run(async () => {
         await api('deleteEvent', { id: S.view.ev.id });
         S.events = S.events.filter((e) => e.id !== S.view.ev.id);
         ACTIONS.tab('games');
       });
     },
+    unpostPoll: () => unpost('poll'),
+    unpostCards: () => unpost('cards'),
     publishPoll: () => run(async () => {
       const draft = Object.assign({}, S.view.ev, readGame(S.view.ev));
       const to = await confirmSend({ what: 'Опрос анонса', pick: true, chat: draft.chat, ok: 'Опубликовать',
@@ -1793,6 +1797,17 @@
       Object.assign(ev, event);
       render();
     }, auto ? 'Состав поменялся, карточки в чате перерисованы' : edit ? 'Карточки в чате обновлены' : 'Карточки в чате');
+  }
+
+  // Убрать из чата опрос или карточки, анонс в «Падел» остаётся. Удаление не отменить, поэтому спрашиваем
+  async function unpost(what) {
+    const poll = what === 'poll';
+    if (!(await ask(poll ? 'Удалить опрос из чата? Голоса в «Падел» останутся, новых из этого опроса не будет' : 'Удалить карточки анонса из чата? В «Падел» анонс останется'))) return;
+    run(async () => {
+      const { event } = await api('deleteFromChat', { eventId: S.view.ev.id, what });
+      Object.assign(S.view.ev, event);
+      render();
+    }, poll ? 'Опрос удалён из чата' : 'Карточки удалены из чата');
   }
 
   // Карточки в чате устарели: кто-то записался или передумал после отправки. Только у организатора и только для игр
