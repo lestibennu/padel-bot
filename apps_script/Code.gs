@@ -404,7 +404,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 // Новый голосующий становится игроком с именем и фото из Telegram. Имя потом можно поменять на странице.
 // Если организатор заранее вписал его @ник игроку без Telegram, голос попадает этому игроку: имя и фото остаются его
-// quick: человек открыл «Падел» впервые. Фото не качаем, это три запроса к Telegram: его подтянет sync в течение 10 минут
+// quick: человек открыл «Падел» впервые. Фото не качаем, это три запроса к Telegram: его подтянет sync в ближайшую минуту
 function ensurePlayer(u, quick) {
   const all = rows('players'), found = all.find((p) => p.tg_id === String(u.id));
   const photo = () => (quick ? '' : tgAvatar(u.id));
@@ -415,21 +415,27 @@ function ensurePlayer(u, quick) {
   if (waiting) {
     Object.assign(waiting, { tg_id: String(u.id), tg_name: tgName, username: u.username, avatar: waiting.avatar || photo(), seen: waiting.seen || seen });
     upsert('players', waiting);
+    if (!waiting.avatar) setProp('AVNEW', '1');
     return waiting;
   }
   const p = { id: 'tg' + u.id, name: tgName, tg_id: String(u.id), tg_name: tgName, username: u.username || '', avatar: photo(), seen };
   append('players', p);
+  // флаг после записи: sync, увидев его, точно найдёт человека в листе
+  if (!p.avatar) setProp('AVNEW', '1');
   return p;
 }
 
-// Фото тех, кто вошёл без него (ensurePlayer quick). По три за раз, у кого фото скрыто, пробуем раз в 6 часов.
-// Лист игроков читаем раз в 10 минут, а не каждую минуту: это самая долгая часть запуска, когда в чате тихо,
-// а лимит Google на запуски по расписанию 90 минут в сутки
+// Фото тех, кто остался без него (ensurePlayer ставит AVNEW). По три за раз, у кого фото скрыто, пробуем раз в 6 часов.
+// Лист игроков читаем, только когда есть AVNEW, и раз в 6 часов на всякий: чтение листа самая долгая часть запуска,
+// когда в чате тихо, а лимит Google на запуски по расписанию 90 минут в сутки
 function fillAvatars() {
   const cache = CacheService.getScriptCache();
-  if (cache.get('avscan')) return;
-  cache.put('avscan', '1', 600);
-  rows('players').filter((p) => p.tg_id && !p.avatar && !cache.get('av' + p.tg_id)).slice(0, 3).forEach((p) => {
+  if (!prop('AVNEW') && cache.get('avscan')) return;
+  setProp('AVNEW', '');
+  cache.put('avscan', '1', 21600);
+  const todo = rows('players').filter((p) => p.tg_id && !p.avatar && !cache.get('av' + p.tg_id));
+  if (todo.length > 3) setProp('AVNEW', '1'); // остальных в следующую минуту
+  todo.slice(0, 3).forEach((p) => {
     cache.put('av' + p.tg_id, '1', 21600);
     const avatar = tgAvatar(p.tg_id);
     if (avatar) upsert('players', Object.assign(p, { avatar }));

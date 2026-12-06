@@ -619,11 +619,15 @@ test('первый вход быстрее: фото нового человек
   assert.equal(as(MISHA, 'state').players.find((p) => p.tg_id === '5').avatar, '', 'сразу без фото');
   assert.equal(photoCalls(), before, 'на входе в Telegram за фото не ходим');
   gs.sync();
-  assert.equal(photoCalls(), before, 'лист игроков читаем не чаще раза в 10 минут');
-  delete f.cache.avscan; // прошло 10 минут
+  assert.equal(as(MISHA, 'state').players.find((p) => p.tg_id === '5').avatar, 'data:image/jpeg;base64,AQID/w==', 'через минуту фото есть');
+  // в тихую минуту таблицу не открываем вовсе: это самая долгая часть запуска
+  const open = f.globals.SpreadsheetApp.openById;
+  let opens = 0;
+  f.globals.SpreadsheetApp.openById = (id) => (opens++, open(id));
   gs.sync();
-  assert.equal(as(MISHA, 'state').players.find((p) => p.tg_id === '5').avatar, 'data:image/jpeg;base64,AQID/w==', 'через 10 минут фото есть');
-  delete f.cache.avscan;
+  assert.equal(opens, 0, 'новых без фото нет: лист игроков не читаем');
+  f.globals.SpreadsheetApp.openById = open;
+  delete f.cache.avscan; // прошло 6 часов
   gs.sync();
   assert.equal(photoCalls(), before + 1, 'у кого фото уже есть, второй раз не качаем');
 });
