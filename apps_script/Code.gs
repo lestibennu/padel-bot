@@ -404,7 +404,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 // Новый голосующий становится игроком с именем и фото из Telegram. Имя потом можно поменять на странице.
 // Если организатор заранее вписал его @ник игроку без Telegram, голос попадает этому игроку: имя и фото остаются его
-// quick: человек открыл «Падел» впервые. Фото не качаем, это три запроса к Telegram: его подтянет sync в течение минуты
+// quick: человек открыл «Падел» впервые. Фото не качаем, это три запроса к Telegram: его подтянет sync в течение 10 минут
 function ensurePlayer(u, quick) {
   const all = rows('players'), found = all.find((p) => p.tg_id === String(u.id));
   const photo = () => (quick ? '' : tgAvatar(u.id));
@@ -422,9 +422,13 @@ function ensurePlayer(u, quick) {
   return p;
 }
 
-// Фото тех, кто вошёл без него (ensurePlayer quick). По три за запуск, у кого фото скрыто, пробуем раз в 6 часов
+// Фото тех, кто вошёл без него (ensurePlayer quick). По три за раз, у кого фото скрыто, пробуем раз в 6 часов.
+// Лист игроков читаем раз в 10 минут, а не каждую минуту: это самая долгая часть запуска, когда в чате тихо,
+// а лимит Google на запуски по расписанию 90 минут в сутки
 function fillAvatars() {
   const cache = CacheService.getScriptCache();
+  if (cache.get('avscan')) return;
+  cache.put('avscan', '1', 600);
   rows('players').filter((p) => p.tg_id && !p.avatar && !cache.get('av' + p.tg_id)).slice(0, 3).forEach((p) => {
     cache.put('av' + p.tg_id, '1', 21600);
     const avatar = tgAvatar(p.tg_id);
@@ -560,9 +564,11 @@ const ACTIONS = {
 
   vote: ({ eventId, playerId, going }) => {
     syncUpdates();
-    findEvent(eventId);
+    const ev = findEvent(eventId);
     findPlayer(playerId);
     append('votes', { event_id: eventId, seq: nextSeq(), player_id: playerId, going: going ? 1 : 0, source: 'manual', at: new Date().toISOString() });
+    // ручная правка идёт в журнал после голосов из опроса и перекрывает их; карточки в чате перерисует GitHub, как после голоса
+    if (ev.card_msgs.length && ev.date >= sinceDay()) setProp('REDRAW', '1');
     return { votes: rows('votes') };
   },
 

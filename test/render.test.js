@@ -153,6 +153,29 @@ test('GitHub запускается только по новому голосу 
   assert.equal(f.gh.calls.length, 1, 'голос уже забрал и нарисовал запуск GitHub: второй не нужен');
 });
 
+test('ручная правка состава в анонсе с карточками тоже их перерисовывает и главнее голоса в опросе', async () => {
+  const { f, gs, H, announce, drawn, robot } = ready();
+  Object.assign(f.props, { GITHUB_REPO: 'me/padel-bot', GITHUB_TOKEN: 'github_pat_test' });
+  const ev = announce(day(2), true), old = announce(day(-3), true);
+  gs.sync();
+  H('vote', { eventId: ev.id, playerId: 'tg51', going: 0 });
+  gs.sync();
+  assert.equal(f.gh.calls.length, 1, 'ручная правка будит GitHub, как голос в опросе');
+  await robot();
+  assert.deepEqual(drawn.pop().players.map((p) => p.name), ['Борис'], 'Анна голосовала «иду», но убрана вручную');
+
+  const { player } = H('addPlayer', { name: 'Миша' });
+  H('vote', { eventId: ev.id, playerId: player.id, going: 1 });
+  gs.sync();
+  assert.equal(f.gh.calls.length, 2);
+  await robot();
+  assert.deepEqual(drawn.pop().players.map((p) => p.name), ['Борис', 'Миша'], 'добавленный вручную тоже на карточках');
+
+  H('vote', { eventId: old.id, playerId: player.id, going: 1 });
+  gs.sync();
+  assert.equal(f.gh.calls.length, 2, 'прошедший анонс не перерисовываем');
+});
+
 test('GitHub не принял запуск: организатору одно сообщение за 6 часов, карточки не ломаются', () => {
   const { f, gs, announce } = ready();
   Object.assign(f.props, { GITHUB_REPO: 'me/padel-bot', GITHUB_TOKEN: 'old' });
