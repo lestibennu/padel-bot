@@ -12,7 +12,8 @@ const SCHEMA = {
   // seen: день, когда впервые заметили, что человек открыл «Падел». Голос в опросе не считается
   players: ['id', 'name', 'tg_id', 'tg_name', 'username', 'avatar', 'hidden', 'seen'],
   // on_card: номера вариантов опроса, выбравшие которые идут на карточку. Пусто у старых анонсов: первый вариант
-  events: ['id', 'date', 'time', 'length', 'courts', 'third', 'question', 'options', 'caption', 'poll_id', 'poll_msg', 'card_msgs', 'color', 'cards_going', 'chat', 'on_card'],
+  // reminded: на какие дату и время уже ушло напоминание за сутки. Перенесли игру: напомним заново
+  events: ['id', 'date', 'time', 'length', 'courts', 'third', 'question', 'options', 'caption', 'poll_id', 'poll_msg', 'card_msgs', 'color', 'cards_going', 'chat', 'on_card', 'reminded'],
   // picked: какие варианты выбраны в опросе, как прислал Telegram. По нему going пересчитывается, когда меняют галочки
   votes: ['event_id', 'seq', 'player_id', 'going', 'source', 'at', 'picked'],
   tournaments: ['id', 'date', 'format', 'data', 'updated'],
@@ -57,6 +58,7 @@ function sync() {
       setProp('REDRAW', '');
       askRedraw();
     }
+    remind();
   } finally {
     lock.releaseLock();
   }
@@ -126,6 +128,8 @@ function doPost(e) {
         return (locked = true);
       };
       const who = whoIs(user, write);
+      // часовой пояс телефона организатора: по нему сервер понимает, когда «за сутки до игры»
+      if (who.admin && /^[\w+-]+(\/[\w+-]+)*$/.test(req.tz || '') && req.tz !== prop('TZ')) setProp('TZ', req.tz);
       // state пишет только у организатора: он забирает свежие голоса из Telegram
       if (req.action !== 'getTournament' && !(req.action === 'state' && !who.admin)) write();
       out = handle(req, who);
@@ -349,7 +353,7 @@ function chats() {
 }
 
 // Для страницы: label это название, которое дал организатор («Тестовый», «Прод»), title как в Telegram
-const chatList = () => chats().map((c) => ({ id: String(c.id), title: c.title || String(c.id), label: c.label || '', main: String(c.id) === prop('CHAT_ID') }));
+const chatList = () => chats().map((c) => ({ id: String(c.id), title: c.title || String(c.id), label: c.label || '', main: String(c.id) === prop('CHAT_ID'), remind: !!c.remind }));
 
 function findChat(id) {
   const want = String(id || prop('CHAT_ID')), c = chats().find((x) => String(x.id) === want);
@@ -364,6 +368,10 @@ function toChat(payload, chatId) {
   if (c.thread) out.message_thread_id = String(c.thread);
   return out;
 }
+
+// Тема, где написали команду. General и группа без тем: пусто, туда пишем без номера темы:
+// так бот уже писал туда, а номер 1 у General Telegram может не принять
+const topic = (m) => (m.is_topic_message && m.message_thread_id && String(m.message_thread_id) !== '1' ? String(m.message_thread_id) : '');
 
 // Голоса и команды забираем сами (getUpdates), без вебхука: так надёжнее с Apps Script
 function syncUpdates() {
@@ -484,9 +492,8 @@ function onMessage(m) {
   } else if (/^\/table/.test(text) && m.chat.type === 'private' && admin()) {
     sendSheetLink(m.chat.id, 'Здесь все игроки, игры, голоса и турниры. Лист matches: каждый матч строкой со счётом');
   } else if (/^\/here/.test(text) && m.chat.type !== 'private' && String(from.id) === prop('ADMIN_ID')) {
-    // в группе с темами запоминаем тему; /here в General или в обычной группе тему сбрасывает.
-    // General пишем без номера темы: так бот уже писал туда, а номер 1 у General Telegram может не принять
-    const thread = m.is_topic_message && m.message_thread_id && String(m.message_thread_id) !== '1' ? String(m.message_thread_id) : '';
+    // в группе с темами запоминаем тему; /here в General или в обычной группе тему сбрасывает
+    const thread = topic(m);
     const id = String(m.chat.id), title = (m.chat.title || '') + (thread ? ', тема, где написали /here' : '');
     // анонсы до списка чатов не помнят свой чат: закрепляем их за прежним основным, иначе правка карточек уйдёт в новый
     if (prop('CHAT_ID') && prop('CHAT_ID') !== id) {
@@ -499,7 +506,75 @@ function onMessage(m) {
     setProp('CHAT_THREAD', thread);
     setProp('CHAT_TITLE', title);
     tg('sendMessage', toChat({ text: 'Буду публиковать опросы и карточки сюда. Турниры и итоги в «Падел», в личке с ботом. Чтобы бот пускал участников чата, сделай его админом чата' }));
+  } else if (/^\/remind/.test(text) && m.chat.type !== 'private' && admin()) {
+    // напоминания за сутки до игры для анонсов этого чата. remind: номер темы, где написали /remind, или general
+    const id = String(m.chat.id), thread = topic(m), off = /\boff\b/i.test(text), here = { chat_id: id };
+    if (thread) here.message_thread_id = thread;
+    if (!chats().some((c) => String(c.id) === id)) return tg('sendMessage', Object.assign(here, { text: 'Сначала привяжи чат: напиши /here в теме, где опросы и карточки' }));
+    setProp('CHATS', JSON.stringify(chats().map((c) => (String(c.id) === id ? Object.assign(c, { remind: off ? '' : thread || 'general' }) : c))));
+    tg('sendMessage', Object.assign(here, { text: off ? 'Напоминания выключены. Включить: /remind в нужной теме'
+      : 'Буду напоминать сюда за сутки до игры и отмечать всех, кто идёт. Сейчас по часам бота ' + Utilities.formatDate(new Date(), tz(), 'HH:mm') + '. Выключить: /remind off' }));
   }
+}
+
+/* ---------- напоминание за сутки ---------- */
+
+// Часовой пояс игр: телефона организатора, его присылает страница. Пока «Падел» не открывали, пояс проекта Apps Script
+const tz = () => prop('TZ') || Session.getScriptTimeZone();
+const html = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// С ником @ник: так уведомление приходит точно. Без ника ссылка на человека, без Telegram просто имя
+const mention = (p) => (p.username ? '@' + html(cleanNick(p.username)) : p.tg_id ? '<a href="tg://user?id=' + html(p.tg_id) + '">' + html(p.name) + '</a>' : html(p.name));
+
+// За сутки до начала игры отмечает в теме /remind всех, кто идёт. Лист анонсов читаем раз в 10 минут и только если
+// напоминания включены. Уходит в течение часа после «за сутки»: анонс, созданный позже, обходится без напоминания,
+// иначе бот отметил бы тех, кто только что проголосовал. Никто не идёт: молчим
+function remind() {
+  const on = chats().filter((c) => c.remind), cache = CacheService.getScriptCache();
+  if (!on.length || cache.get('remscan')) return;
+  cache.put('remscan', '1', 600);
+  const wall = (s) => Date.parse(s.replace(' ', 'T') + ':00Z'); // время на часах числом, чтобы вычитать
+  const now = wall(Utilities.formatDate(new Date(), tz(), 'yyyy-MM-dd HH:mm'));
+  const due = rows('events').filter((e) => {
+    const at = e.date + ' ' + e.time, left = wall(at) - now;
+    return e.id && e.reminded !== at && left <= 864e5 && left > 864e5 - 36e5;
+  });
+  if (!due.length) return;
+  const votes = rows('votes'), players = rows('players');
+  due.forEach((ev) => {
+    const c = on.find((x) => String(x.id) === String(ev.chat || prop('CHAT_ID')));
+    const who = goingIds(votes, ev.id).map((id) => players.find((p) => p.id === id)).filter(Boolean);
+    if (!c || !who.length) return;
+    const msg = { chat_id: String(c.id) }, text = (tag) => 'Привет, ребят! Завтра играем в ' + ev.time.replace(/^0/, '') + '\nЕсли вы поменяли планы, дайте знать, пожалуйста\n\n' + who.map(tag).join(', ');
+    if (c.remind !== 'general') msg.message_thread_id = c.remind;
+    try {
+      try {
+        tg('sendMessage', Object.assign({ text: text(mention), parse_mode: 'HTML' }, msg));
+      } catch (err) {
+        // ссылку на человека без ника Telegram может не принять: тогда просто имена
+        console.error('remind ' + ev.id + ': ' + err);
+        tg('sendMessage', Object.assign({ text: text((p) => (p.username ? '@' + cleanNick(p.username) : p.name)) }, msg));
+      }
+      upsert('events', Object.assign(ev, { reminded: ev.date + ' ' + ev.time }));
+    } catch (err) {
+      console.error('remind ' + ev.id + ': ' + err);
+    }
+  });
+}
+
+// Кто идёт, по порядку записи. Та же логика, что going в docs/cards.js (там подробности), совпадение проверяет test/backend.test.js
+function goingIds(votes, eventId) {
+  const order = new Map(), KEEP = 5 * 60 * 1000;
+  votes
+    .filter((v) => String(v.event_id) === String(eventId))
+    .sort((a, b) => Number(a.seq) - Number(b.seq))
+    .forEach((v) => {
+      const p = v.player_id, off = order.get(p), at = Date.parse(v.at);
+      if (String(v.going) === '1') {
+        if (off && !(at - off <= KEEP)) order.delete(p);
+        order.set(p, 0);
+      } else if (off === 0) order.set(p, at || -1);
+    });
+  return [...order.keys()].filter((p) => order.get(p) === 0);
 }
 
 /* ---------- действия страницы ---------- */
@@ -537,6 +612,7 @@ const ACTIONS = {
     ev.poll_msg = old ? old.poll_msg : '';
     ev.card_msgs = old ? json(old.card_msgs, []) : [];
     ev.cards_going = old ? old.cards_going : '';
+    ev.reminded = old ? old.reminded : '';
     // после публикации опроса чат и тексты вариантов не меняются: опрос уже там, а Telegram его не правит
     if (old && old.poll_id) {
       ev.chat = old.chat;

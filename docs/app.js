@@ -16,7 +16,8 @@
   async function api(action, data) {
     if (!API) return window.MockApi(action, JSON.parse(JSON.stringify(data || {})));
     // v: сервер не пускает старые страницы, которые писали турнир целиком
-    const body = JSON.stringify(Object.assign({ action, v: 4, initData: tg ? tg.initData : '' }, data));
+    // tz: по поясу телефона организатора сервер понимает, когда «за сутки до игры»
+    const body = JSON.stringify(Object.assign({ action, v: 4, initData: tg ? tg.initData : '', tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, data));
     const read = ['state', 'getTournament'].includes(action), pause = (i) => new Promise((ok) => setTimeout(ok, 1000 * 2 ** i));
     // busy: сервер не дождался очереди на запись, ничего не записал. Повторяем через 1, 2 и 4 секунды
     for (let i = 0; ; i++) {
@@ -186,10 +187,11 @@
     return `
       <div class="card"><div class="row"><h2 class="grow">Анонсы</h2><button class="btn" data-act="newGame">+ Анонс</button></div>
         ${S.chats.length ? `<label>Чаты</label>${S.chats.map((c) => `<div class="item"><div class="grow"><input data-chat-label="${esc(c.id)}" value="${esc(c.label)}" placeholder="Название, например Тестовый или Прод">
-            <div class="hint" style="margin-top:2px">${esc(c.title)}${c.main ? ', основной' : ''}</div></div>
+            <div class="hint" style="margin-top:2px">${esc(c.title)}${c.main ? ', основной' : ''}${c.remind ? ', напоминания за сутки включены' : ''}</div></div>
           <button class="btn danger" data-act="forgetChat" data-id="${esc(c.id)}">Отвязать</button></div>`).join('')}
           <div class="hint" style="margin-top:6px">Название видно только тебе: им подписан выбор, куда отправлять</div>` : ''}
-        <div class="hint" style="margin-top:6px">${S.chats.length ? 'Новый анонс по умолчанию идёт в основной. ' : 'Чат не привязан. '}Чтобы добавить чат или тему, добавь туда бота админом и напиши <b>/here@salo_padel_bot</b>: этот чат станет основным</div></div>
+        <div class="hint" style="margin-top:6px">${S.chats.length ? 'Новый анонс по умолчанию идёт в основной. ' : 'Чат не привязан. '}Чтобы добавить чат или тему, добавь туда бота админом и напиши <b>/here@salo_padel_bot</b>: этот чат станет основным.
+          Напоминание за сутки до игры с отметкой всех, кто идёт: <b>/remind@salo_padel_bot</b> в теме, куда его присылать</div></div>
       <div class="card">${list.length ? list.map((ev) => {
         const n = going(ev).length, [need, hi] = C.capacity(ev), [flag] = C.status(n, need, hi);
         return `<div class="item tap" data-act="openGame" data-id="${esc(ev.id)}">
