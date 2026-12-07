@@ -112,13 +112,6 @@
       base64Encode: (bytes) => btoa(String.fromCharCode(...bytes.map((b) => b & 255))),
       base64Decode: (s) => Array.from(atob(s), (ch) => signed(ch.charCodeAt(0))),
       getUuid: () => 'uuid-' + ++uuid,
-      // только поля, которые нужны Code.gs: yyyy MM dd HH mm
-      formatDate: (d, tz, fmt) => {
-        const p = {};
-        new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-          .formatToParts(d).forEach((x) => (p[x.type] = x.value));
-        return fmt.replace('yyyy', p.year).replace('MM', p.month).replace('dd', p.day).replace('HH', p.hour).replace('mm', p.minute);
-      },
       computeHmacSha256Signature: (value, key) => {
         if (!opts.crypto) throw new Error('HMAC в браузерном макете не нужен');
         const buf = (x) => (typeof x === 'string' ? Buffer.from(x, 'utf8') : Buffer.from(x.map((b) => b & 255)));
@@ -147,10 +140,9 @@
       newTrigger: (fn) => ({ timeBased: () => ({ everyMinutes: (n) => ({ create: () => triggers.push({ fn, n }) }) }) }),
     };
     const Logger = { log: (s) => logs.push(String(s)) };
-    const Session = { getScriptTimeZone: () => opts.tz || 'UTC' };
     const quiet = { error: (s) => logs.push('error: ' + s), log: (s) => logs.push(String(s)) };
 
-    const globals = { PropertiesService, SpreadsheetApp, UrlFetchApp, Utilities, CacheService, LockService, ContentService, ScriptApp, Logger, Session, console: quiet };
+    const globals = { PropertiesService, SpreadsheetApp, UrlFetchApp, Utilities, CacheService, LockService, ContentService, ScriptApp, Logger, console: quiet };
     return { globals, props, sheets, triggers, logs, cache, lock, tg: tgState, gh };
   }
 

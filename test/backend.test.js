@@ -779,61 +779,50 @@ test('варианты «на карточку»: идёт выбравший л
   assert.deepEqual(C.going(H('state').votes, legacy.id), ['tg32']);
 });
 
-test('напоминание за сутки: в теме /remind, все, кто идёт, по поясу организатора, один раз; перенос игры напоминает заново', () => {
+test('напоминание перед игрой: вручную в тему /remind, отметки как в Telegram, только организатор', () => {
   const { f, gs, push } = adminReady();
   const H = (action, data) => gs.handle(Object.assign({ action }, data), BOSS);
   const say = (text, chat, thread) => push({ message: Object.assign({ text, chat: { id: chat, type: 'supergroup', title: 'Падел' }, from: ADMIN }, thread ? { is_topic_message: true, message_thread_id: thread } : {}) });
-  const reminders = () => f.tg.calls.filter((c) => c.method === 'sendMessage' && /Завтра играем/.test(c.payload.text));
-  const run = () => {
-    delete f.cache.remscan; // иначе следующая проверка через 10 минут
-    gs.sync();
-  };
-  post(gs, { action: 'state', initData: initData(ADMIN), tz: 'Asia/Bangkok' });
-  assert.equal(f.props.TZ, 'Asia/Bangkok', 'пояс с телефона организатора');
-  // часы в Бангкоке (UTC+7, без летнего времени) через h часов
-  const at = (h) => {
-    const s = new Date(Date.now() + (7 + h) * 36e5).toISOString();
-    return { date: s.slice(0, 10), time: s.slice(11, 16) };
-  };
-  const game = (h) => H('saveEvent', { event: Object.assign({ length: '2 часа', courts: 2, options: ['Иду', 'Не иду'] }, at(h)) }).event;
-  const ev = game(23.5), late = game(22), early = game(25);
+  const ev = H('saveEvent', { event: { date: '2026-12-09', time: '09:30', length: '2 часа', courts: 2, options: ['Иду', 'Не иду'] } }).event;
   const pollId = H('publishPoll', { eventId: ev.id }).event.poll_id;
   const vote = (user, opt) => push({ poll_answer: { poll_id: pollId, user, option_ids: opt } });
   vote({ id: 51, first_name: 'Анна', username: 'Anna_K' }, [0]);
   vote({ id: 52, first_name: 'Борис <b>' }, [0]);
   vote({ id: 53, first_name: 'Вера', username: 'vera' }, [1]);
   const { player } = H('addPlayer', { name: 'Миша' });
-  [ev, late, early].forEach((e) => H('vote', { eventId: e.id, playerId: player.id, going: 1 }));
-  run();
-  assert.equal(reminders().length, 0, 'без /remind не напоминаем');
+  H('vote', { eventId: ev.id, playerId: player.id, going: 1 });
+  const going = C.going(H('state').votes, ev.id), text = 'Привет, ребят! Завтра играем в 9:30\nЕсли поменяли планы, <дайте знать>';
+  gs.sync();
+  assert.throws(() => H('sendReminder', { eventId: ev.id, text, going }), /напиши \/remind@test_padel_bot/, 'без темы для напоминаний не шлём');
 
   say('/remind@test_padel_bot', -300, 7);
   say('/remind@test_padel_bot', -100, 7);
-  run();
-  const replies = f.tg.calls.filter((c) => c.method === 'sendMessage' && /привяжи чат|по часам бота/.test(c.payload.text));
+  gs.sync();
+  const replies = f.tg.calls.filter((c) => c.method === 'sendMessage' && /привяжи чат|Напоминания перед игрой/.test(c.payload.text));
   assert.deepEqual(replies.map((c) => [c.payload.chat_id, c.payload.message_thread_id]), [['-300', '7'], ['-100', '7']], 'ответ в той же теме');
-  assert.match(replies[0].payload.text, /Сначала привяжи чат/, 'в непривязанном чате не включаем');
-  assert.equal(replies[1].payload.text.match(/по часам бота (\d\d:\d\d)/)[1], at(0).time);
-  assert.equal(reminders().length, 1, 'только игра через 23,5 часа: на 22 часа анонс создан поздно, 25 часов ещё рано');
-  const r = reminders()[0].payload;
-  assert.deepEqual([r.chat_id, r.message_thread_id, r.parse_mode], ['-100', '7', 'HTML']);
-  assert.deepEqual(C.going(H('state').votes, ev.id), ['tg51', 'tg52', player.id], 'тот же состав, что на странице');
-  assert.equal(r.text, 'Привет, ребят! Завтра играем в ' + ev.time.replace(/^0/, '') + '\nЕсли вы поменяли планы, дайте знать, пожалуйста\n\n'
-    + '@anna_k, <a href="tg://user?id=52">Борис &lt;b&gt;</a>, Миша', 'с ником @ник, без ника ссылка, без Telegram имя; Вера не идёт');
-  run();
-  assert.equal(reminders().length, 1, 'второй раз не напоминаем');
+  assert.match(replies[0].payload.text, /Сначала привяжи чат/, 'непривязанный чат не включаем');
+  assert.equal(H('state').chats[0].remind, true);
+  const before = f.tg.calls.length;
+  gs.sync();
+  assert.equal(f.tg.calls.filter((c, i) => i >= before && c.method === 'sendMessage').length, 0, 'сам ничего не шлёт');
 
-  H('saveEvent', { event: Object.assign({}, ev, at(23.7)) });
-  run();
-  assert.equal(reminders().length, 2, 'игру перенесли: напоминаем заново');
+  const sent = H('sendReminder', { eventId: ev.id, text, going }).event;
+  const r = f.tg.calls.filter((c) => c.method === 'sendMessage').pop().payload;
+  assert.deepEqual([r.chat_id, r.message_thread_id, r.parse_mode], ['-100', '7', 'HTML']);
+  assert.equal(r.text, 'Привет, ребят! Завтра играем в 9:30\nЕсли поменяли планы, &lt;дайте знать&gt;\n\n@anna_k, <a href="tg://user?id=52">Борис &lt;b&gt;</a>, Миша',
+    'с ником @ник, без ника ссылка, без Telegram имя; Вера не идёт');
+  assert.ok(Date.parse(sent.reminded), 'помним, когда отправили');
+  H('saveEvent', { event: Object.assign({}, ev, { time: '10:00' }) });
+  assert.equal(H('state').events[0].reminded, sent.reminded, 'сохранение анонса отметку не стирает');
+  assert.throws(() => H('sendReminder', { eventId: ev.id, text, going: [] }), /никто не идёт/);
+  assert.throws(() => gs.handle({ action: 'sendReminder', eventId: ev.id, text, going }, { id: '51', admin: false }), /только организатор/);
 
   say('/remind off', -100, 7);
-  run();
-  assert.equal(H('state').chats[0].remind, false);
   say('/remind', -100);
-  H('saveEvent', { event: Object.assign({}, ev, at(23.8)) });
-  run();
-  assert.equal(H('state').chats[0].remind, true);
-  assert.equal(reminders().length, 3);
-  assert.equal(reminders()[2].payload.message_thread_id, undefined, '/remind в General: без номера темы');
+  gs.sync();
+  H('sendReminder', { eventId: ev.id, text, going });
+  assert.equal(f.tg.calls.filter((c) => c.method === 'sendMessage').pop().payload.message_thread_id, undefined, '/remind в General: без номера темы');
+  say('/remind off', -100);
+  gs.sync();
+  assert.equal(H('state').chats[0].remind, false);
 });
