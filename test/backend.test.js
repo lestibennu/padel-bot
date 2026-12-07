@@ -82,6 +82,9 @@ test('опрос, порядок голосов, отмена голоса, фо
   const poll = f.tg.calls.find((c) => c.method === 'sendPoll').payload;
   assert.deepEqual(poll.options, [{ text: 'Иду' }, { text: 'Не смогу' }]);
   assert.equal(poll.is_anonymous, false);
+  assert.equal(poll.allows_multiple_answers, true, 'можно выбрать несколько вариантов');
+  assert.equal(poll.allows_revoting, true, 'ответ можно поменять');
+  assert.equal(poll.allow_adding_options, false, 'свои варианты добавлять нельзя');
   assert.equal(poll.chat_id, '-100');
   assert.throws(() => H('publishPoll', { eventId: event.id }), /уже опубликован/);
 
@@ -93,9 +96,10 @@ test('опрос, порядок голосов, отмена голоса, фо
   vote(11, 'Anna', []);
   vote(14, 'Gleb', [0]);
   vote(11, 'Anna', [0]);
+  vote(15, 'Dina', [0, 1]);
   push({ poll_answer: { poll_id: 'other', user: { id: 99, first_name: 'X' }, option_ids: [0] } });
   const s = H('state');
-  assert.deepEqual(C.going(s.votes, ev.id), ['tg11', 'tg12', 'tg14'], 'Анна отменила голос и сразу проголосовала снова: место сохраняется');
+  assert.deepEqual(C.going(s.votes, ev.id), ['tg11', 'tg12', 'tg14', 'tg15'], 'Анна отменила голос и сразу проголосовала снова: место сохраняется; Дина выбрала два варианта и тоже идёт');
   const anna = s.players.find((p) => p.id === 'tg11');
   assert.equal(anna.avatar, 'data:image/jpeg;base64,AQID/w==');
   assert.equal(s.players.find((p) => p.id === 'tg12').avatar, '');
@@ -103,7 +107,7 @@ test('опрос, порядок голосов, отмена голоса, фо
 
   const { player } = H('addPlayer', { name: 'Миша' });
   const after = H('vote', { eventId: ev.id, playerId: player.id, going: 1 }).votes;
-  assert.deepEqual(C.going(after, ev.id), ['tg11', 'tg12', 'tg14', player.id]);
+  assert.deepEqual(C.going(after, ev.id), ['tg11', 'tg12', 'tg14', 'tg15', player.id]);
   H('saveEvent', { event: Object.assign({}, ev, { poll_id: 'hack', time: '10:00' }) });
   assert.equal(H('state').events[0].poll_id, ev.poll_id, 'страница не перетирает id опроса');
 });

@@ -648,7 +648,8 @@ const ACTIONS = {
     const ev = findEvent(eventId);
     if (ev.poll_id) throw new Error('Опрос уже опубликован');
     if (ev.options.length < 2) throw new Error('Нужно хотя бы 2 варианта ответа');
-    const target = toChat({ question: ev.question, options: ev.options.map((text) => ({ text })), is_anonymous: false }, ev.chat);
+    // имена видны, можно выбрать несколько и передумать, свои варианты добавлять нельзя
+    const target = toChat({ question: ev.question, options: ev.options.map((text) => ({ text })), is_anonymous: false, allows_multiple_answers: true, allows_revoting: true, allow_adding_options: false }, ev.chat);
     const msg = tg('sendPoll', target);
     ev.chat = target.chat_id;
     ev.poll_id = msg.poll.id;

@@ -64,10 +64,10 @@
     H('saveTournament', { tournament: g });
   }
 
-  // После публикации опроса «голосуют» десять выдуманных людей, один передумывает
+  // После публикации опроса «голосуют» десять выдуманных людей: один передумывает, один выбирает два варианта
   function fakeVotes(pollId) {
     let id = 1000 + fake.tg.updates.length;
-    PEOPLE.forEach((first, i) => fake.tg.updates.push({ update_id: id++, poll_answer: { poll_id: pollId, user: { id: 50 + i, first_name: first }, option_ids: [i === 2 ? 1 : 0] } }));
+    PEOPLE.forEach((first, i) => fake.tg.updates.push({ update_id: id++, poll_answer: { poll_id: pollId, user: { id: 50 + i, first_name: first }, option_ids: i === 2 ? [1] : i === 3 ? [0, 1] : [0] } }));
     fake.tg.updates.push({ update_id: id++, poll_answer: { poll_id: pollId, user: { id: 50, first_name: PEOPLE[0] }, option_ids: [] } });
   }
 
