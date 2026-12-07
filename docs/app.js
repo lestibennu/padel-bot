@@ -343,10 +343,13 @@
     }
   }
 
+  // Варианты нового опроса: три «Иду» с форматом идут на карточку, «Не иду» нет
+  const defaultOptions = () => ({ options: ['Иду. Хочу Американо', 'Иду. Хочу Мексиканку', 'Иду. Хочу фиксированные пары', 'Не иду'], on_card: [0, 1, 2] });
+
   // fresh: перед отправкой карточек сервер заодно отдаёт свежие голоса и голосующих этого анонса
   async function saveGame(ev, fresh) {
     const next = readGame(ev);
-    if (!next.options.length) Object.assign(next, { options: ['Иду', 'Не смогу'], on_card: [0] });
+    if (!next.options.length) Object.assign(next, defaultOptions());
     const r = await api('saveEvent', { event: next, fresh });
     Object.assign(ev, r.event);
     // голоса приходят и когда поменяли галочки «на карточку»: сервер их пересчитал
@@ -1485,7 +1488,7 @@
     },
     newGame: () => run(async () => {
       const date = nextGameDate();
-      const { event } = await api('saveEvent', { event: { date, time: '09:30', length: '1,5 часа', courts: 2, third: false, options: ['Иду', 'Не смогу'] } });
+      const { event } = await api('saveEvent', { event: Object.assign({ date, time: '09:30', length: '1,5 часа', courts: 2, third: false }, defaultOptions()) });
       S.events.push(event);
       ACTIONS.openGame(event.id);
     }),
@@ -1520,7 +1523,7 @@
     publishPoll: () => run(async () => {
       const draft = Object.assign({}, S.view.ev, readGame(S.view.ev));
       const to = await confirmSend({ what: 'Опрос анонса', pick: true, chat: draft.chat, ok: 'Опубликовать',
-        preview: `<b>${esc(draft.question || C.title(draft))}</b><br>${(draft.options.length ? draft.options : ['Иду', 'Не смогу']).map((o) => '☐ ' + esc(o)).join('<br>')}<br><span class="hint">Можно выбрать несколько и потом передумать</span>` });
+        preview: `<b>${esc(draft.question || C.title(draft))}</b><br>${(draft.options.length ? draft.options : defaultOptions().options).map((o) => '☐ ' + esc(o)).join('<br>')}<br><span class="hint">Можно выбрать несколько и потом передумать</span>` });
       if (!to) return false;
       S.view.ev.chat = to;
       const ev = await saveGame(S.view.ev);
