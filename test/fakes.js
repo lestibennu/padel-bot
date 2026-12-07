@@ -65,6 +65,8 @@
       switch (method) {
         case 'getUpdates':
           return tgState.updates.filter((u) => u.update_id >= Number(p.offset || 0)).slice(0, 100);
+        case 'sendMessage':
+          return { message_id: tgState.nextMsg++ };
         case 'sendPoll':
           return { message_id: tgState.nextMsg++, poll: { id: 'poll' + tgState.nextPoll++ } };
         case 'sendMediaGroup':

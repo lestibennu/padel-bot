@@ -779,10 +779,11 @@ test('варианты «на карточку»: идёт выбравший л
   assert.deepEqual(C.going(H('state').votes, legacy.id), ['tg32']);
 });
 
-test('напоминание перед игрой: вручную в тему /remind, отметки как в Telegram, только организатор', () => {
+test('напоминание перед игрой: вручную в любой привязанный чат и известную тему, отметки как в Telegram, удаление из чата', () => {
   const { f, gs, push } = adminReady();
   const H = (action, data) => gs.handle(Object.assign({ action }, data), BOSS);
-  const say = (text, chat, thread) => push({ message: Object.assign({ text, chat: { id: chat, type: 'supergroup', title: 'Падел' }, from: ADMIN }, thread ? { is_topic_message: true, message_thread_id: thread } : {}) });
+  const say = (text, chat, thread, name) => push({ message: Object.assign({ text, chat: { id: chat, type: 'supergroup', title: 'Чат ' + chat }, from: ADMIN },
+    thread ? { is_topic_message: true, message_thread_id: thread, reply_to_message: name ? { forum_topic_created: { name } } : { text: 'чужое' } } : {}) });
   const ev = H('saveEvent', { event: { date: '2026-12-09', time: '09:30', length: '2 часа', courts: 2, options: ['Иду', 'Не иду'] } }).event;
   const pollId = H('publishPoll', { eventId: ev.id }).event.poll_id;
   const vote = (user, opt) => push({ poll_answer: { poll_id: pollId, user, option_ids: opt } });
@@ -792,37 +793,51 @@ test('напоминание перед игрой: вручную в тему /
   const { player } = H('addPlayer', { name: 'Миша' });
   H('vote', { eventId: ev.id, playerId: player.id, going: 1 });
   const going = C.going(H('state').votes, ev.id), text = 'Привет, ребят! Завтра играем в 9:30\nЕсли поменяли планы, <дайте знать>';
-  gs.sync();
-  assert.throws(() => H('sendReminder', { eventId: ev.id, text, going }), /напиши \/remind@test_padel_bot/, 'без темы для напоминаний не шлём');
+  const send = (to) => H('sendReminder', { eventId: ev.id, text, going, to }).event;
+  const last = () => f.tg.calls.filter((c) => c.method === 'sendMessage').pop().payload;
 
-  say('/remind@test_padel_bot', -300, 7);
-  say('/remind@test_padel_bot', -100, 7);
-  gs.sync();
-  const replies = f.tg.calls.filter((c) => c.method === 'sendMessage' && /привяжи чат|Напоминания перед игрой/.test(c.payload.text));
-  assert.deepEqual(replies.map((c) => [c.payload.chat_id, c.payload.message_thread_id]), [['-300', '7'], ['-100', '7']], 'ответ в той же теме');
-  assert.match(replies[0].payload.text, /Сначала привяжи чат/, 'непривязанный чат не включаем');
-  assert.equal(H('state').chats[0].remind, true);
-  const before = f.tg.calls.length;
-  gs.sync();
-  assert.equal(f.tg.calls.filter((c, i) => i >= before && c.method === 'sendMessage').length, 0, 'сам ничего не шлёт');
-
-  const sent = H('sendReminder', { eventId: ev.id, text, going }).event;
-  const r = f.tg.calls.filter((c) => c.method === 'sendMessage').pop().payload;
-  assert.deepEqual([r.chat_id, r.message_thread_id, r.parse_mode], ['-100', '7', 'HTML']);
-  assert.equal(r.text, 'Привет, ребят! Завтра играем в 9:30\nЕсли поменяли планы, &lt;дайте знать&gt;\n\n@anna_k, <a href="tg://user?id=52">Борис &lt;b&gt;</a>, Миша',
+  // без /remind можно в тему, где написали /here (у adminReady это General)
+  send('-100|general');
+  assert.equal(last().message_thread_id, undefined);
+  assert.equal(last().text, 'Привет, ребят! Завтра играем в 9:30\nЕсли поменяли планы, &lt;дайте знать&gt;\n\n@anna_k, <a href="tg://user?id=52">Борис &lt;b&gt;</a>, Миша',
     'с ником @ник, без ника ссылка, без Telegram имя; Вера не идёт');
-  assert.ok(Date.parse(sent.reminded), 'помним, когда отправили');
-  H('saveEvent', { event: Object.assign({}, ev, { time: '10:00' }) });
-  assert.equal(H('state').events[0].reminded, sent.reminded, 'сохранение анонса отметку не стирает');
-  assert.throws(() => H('sendReminder', { eventId: ev.id, text, going: [] }), /никто не идёт/);
-  assert.throws(() => gs.handle({ action: 'sendReminder', eventId: ev.id, text, going }, { id: '51', admin: false }), /только организатор/);
+  assert.equal(last().parse_mode, 'HTML');
+  assert.throws(() => send('-100|7'), /Этой темы нет в списке/, 'в неизвестную тему не шлём');
 
-  say('/remind off', -100, 7);
-  say('/remind', -100);
+  say('/remind@test_padel_bot', -300, 7, 'Чужая');
+  say('/remind@test_padel_bot', -100, 7, 'Напоминания');
+  say('/remind@test_padel_bot', -100, 9);
+  say('/here@test_padel_bot', -200, 4, 'Анонсы');
   gs.sync();
-  H('sendReminder', { eventId: ev.id, text, going });
-  assert.equal(f.tg.calls.filter((c) => c.method === 'sendMessage').pop().payload.message_thread_id, undefined, '/remind в General: без номера темы');
-  say('/remind off', -100);
+  assert.match(f.tg.calls.find((c) => c.method === 'sendMessage' && c.payload.chat_id === '-300').payload.text, /Сначала привяжи чат/);
+  const chats = H('state').chats;
+  assert.deepEqual(chats.map((c) => [c.id, c.remind, c.places]), [
+    ['-100', '9', [{ id: 'general', name: 'General' }, { id: '7', name: 'Напоминания' }, { id: '9', name: 'тема 9' }]],
+    ['-200', '', [{ id: '4', name: 'Анонсы' }]],
+  ], 'темы из /here и /remind с названиями из Telegram, последняя /remind выбрана первой');
+  assert.throws(() => send('-300|7'), /отвязан/, 'в непривязанный чат не шлём');
+
+  send('-100|7');
+  assert.equal(last().message_thread_id, '7');
+  const sent = send('-200|4').remind_msgs;
+  assert.deepEqual([last().chat_id, last().message_thread_id], ['-200', '4'], 'другой чат и его тема');
+  assert.deepEqual(sent.map((r) => [r.chat, r.msg]), [['-100', sent[0].msg], ['-100', sent[1].msg], ['-200', sent[2].msg]]);
+  assert.ok(sent.every((r) => Date.parse(r.at)), 'помним, когда отправили');
+  H('saveEvent', { event: Object.assign({}, ev, { time: '10:00' }) });
+  assert.equal(H('state').events[0].remind_msgs.length, 3, 'сохранение анонса отправленные не стирает');
+  assert.throws(() => H('sendReminder', { eventId: ev.id, text, going: [], to: '-100|7' }), /никто не идёт/);
+  assert.throws(() => gs.handle({ action: 'sendReminder', eventId: ev.id, text, going, to: '-100|7' }, { id: '51', admin: false }), /только организатор/);
+  assert.throws(() => gs.handle({ action: 'deleteFromChat', eventId: ev.id, what: 'remind' }, { id: '51', admin: false }), /только организатор/);
+
+  const before = f.tg.calls.length;
+  assert.deepEqual(H('deleteFromChat', { eventId: ev.id, what: 'remind' }).event.remind_msgs, []);
+  assert.deepEqual(f.tg.calls.slice(before).filter((c) => c.method === 'deleteMessage').map((c) => [c.payload.chat_id, c.payload.message_id]),
+    sent.map((r) => [r.chat, r.msg]), 'каждое из своего чата');
+  assert.ok(H('state').events[0].poll_id, 'опрос и анонс на месте');
+  assert.throws(() => H('deleteFromChat', { eventId: ev.id, what: 'remind' }), /Напоминаний этого анонса в чате нет/);
+
+  say('/remind off', -100, 9);
   gs.sync();
-  assert.equal(H('state').chats[0].remind, false);
+  assert.deepEqual(H('state').chats[0].places.map((t) => t.id), ['general', '7'], '/remind off убирает тему из списка');
+  assert.equal(H('state').chats[0].remind, '');
 });

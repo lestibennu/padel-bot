@@ -63,16 +63,18 @@
   const ask = (msg) => new Promise((ok) => (tg && tg.isVersionAtLeast('6.2') ? tg.showConfirm(msg, ok) : ok(confirm(msg))));
 
   // Перед любой отправкой в чат: что уйдёт, куда и как это выглядит. pick: чат можно выбрать, иначе он уже задан.
-  // Отвечает выбранным чатом или null, если передумали
+  // places: свой список [значение, подпись] вместо чатов. Отвечает выбранным значением или null, если передумали
   const chatName = (c) => (c ? c.label || c.title : 'чат не привязан');
-  function confirmSend({ what, preview, chat, pick, ok, why }) {
+  function confirmSend({ what, preview, chat, pick, ok, why, places }) {
     return new Promise((resolve) => {
       const el = document.getElementById('sheet'), cur = String(chat || (S.chats.find((c) => c.main) || S.chats[0] || {}).id || '');
+      const opts = places || (pick && S.chats.length > 1 ? S.chats.map((c) => [c.id, chatName(c) + (c.label ? ' (' + c.title + ')' : '')]) : null);
+      const label = places ? (places.find(([v]) => v === cur) || places[0])[1] : chatName(byId(S.chats, cur));
       el.innerHTML = `<div class="panel" role="dialog" aria-label="Отправить в чат"><h3>Отправить в чат?</h3>
         <div class="hint">Что</div><div><b>${esc(what)}</b></div>
         <div class="hint" style="margin-top:10px">Куда</div>
-        ${pick && S.chats.length > 1 ? `<select id="sheet-chat">${S.chats.map((c) => `<option value="${esc(c.id)}"${c.id === cur ? ' selected' : ''}>${esc(chatName(c))}${c.label ? ' (' + esc(c.title) + ')' : ''}</option>`).join('')}</select>`
-          : `<div><b>${esc(chatName(byId(S.chats, cur)))}</b>${why ? `<span class="hint">. ${esc(why)}</span>` : ''}</div>`}
+        ${opts && opts.length > 1 ? `<select id="sheet-chat">${opts.map(([v, l]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`
+          : `<div><b>${esc(label)}</b>${why ? `<span class="hint">. ${esc(why)}</span>` : ''}</div>`}
         <div class="hint" style="margin-top:10px">Как будет выглядеть</div><div class="pv">${preview}</div>
         <div class="btns"><button class="btn" id="sheet-ok">${esc(ok || 'Отправить')}</button><button class="btn ghost" id="sheet-no">Отмена</button></div></div>`;
       el.hidden = false;
@@ -186,11 +188,11 @@
     return `
       <div class="card"><div class="row"><h2 class="grow">Анонсы</h2><button class="btn" data-act="newGame">+ Анонс</button></div>
         ${S.chats.length ? `<label>Чаты</label>${S.chats.map((c) => `<div class="item"><div class="grow"><input data-chat-label="${esc(c.id)}" value="${esc(c.label)}" placeholder="Название, например Тестовый или Прод">
-            <div class="hint" style="margin-top:2px">${esc(c.title)}${c.main ? ', основной' : ''}${c.remind ? ', есть тема для напоминаний' : ''}</div></div>
+            <div class="hint" style="margin-top:2px">${esc(c.title)}${c.main ? ', основной' : ''}${(c.places || []).length > 1 ? '. Темы: ' + esc(c.places.map((t) => t.name).join(', ')) : ''}</div></div>
           <button class="btn danger" data-act="forgetChat" data-id="${esc(c.id)}">Отвязать</button></div>`).join('')}
           <div class="hint" style="margin-top:6px">Название видно только тебе: им подписан выбор, куда отправлять</div>` : ''}
         <div class="hint" style="margin-top:6px">${S.chats.length ? 'Новый анонс по умолчанию идёт в основной. ' : 'Чат не привязан. '}Чтобы добавить чат или тему, добавь туда бота админом и напиши <b>/here@salo_padel_bot</b>: этот чат станет основным.
-          Напоминание перед игрой с отметкой всех, кто идёт: напиши <b>/remind@salo_padel_bot</b> в теме, куда его присылать, и отправляй кнопкой «Напомнить в чат» в анонсе</div></div>
+          Напоминание перед игрой отправляется кнопкой «Напомнить в чат» в анонсе, в любой из этих чатов и тем. Чтобы добавить тему, напиши в ней <b>/remind@salo_padel_bot</b></div></div>
       <div class="card">${list.length ? list.map((ev) => {
         const n = going(ev).length, [need, hi] = C.capacity(ev), [flag] = C.status(n, need, hi);
         return `<div class="item tap" data-act="openGame" data-id="${esc(ev.id)}">
@@ -209,7 +211,7 @@
   function gameView(ev) {
     const ids = going(ev), [need, hi] = C.capacity(ev), n = ids.length;
     const others = S.players.filter((p) => playing(p) && !ids.includes(p.id));
-    const onCard = ev.on_card || [0], locked = !!ev.poll_id, picks = onCard.length > 1 ? pickedOption(ev) : {};
+    const onCard = ev.on_card || [0], locked = !!ev.poll_id, picks = onCard.length > 1 ? pickedOption(ev) : {}, sent = ev.remind_msgs || [];
     return `
       <div class="card"><div class="row"><button class="btn ghost" data-act="tab" data-id="games">‹ Анонсы</button><div class="grow"></div>
         <button class="btn danger" data-act="deleteGame">Удалить</button></div>
@@ -240,7 +242,8 @@
           ${others.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>
           <button class="btn ghost" data-act="vote">Добавить</button></div>
         <div class="btns"><button class="btn ghost" data-act="remind"${n && S.chat ? '' : ' disabled'}>Напомнить в чат</button>
-          ${ev.reminded ? `<span class="hint" style="align-self:center">Отправлено ${esc(new Date(ev.reminded).toLocaleString('ru', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }))}</span>` : ''}</div>
+          ${sent.length ? `<span class="hint" style="align-self:center">Отправлено ${esc(new Date(sent[sent.length - 1].at).toLocaleString('ru', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }))}${sent.length > 1 ? ', всего ' + sent.length : ''}</span>` : ''}</div>
+        ${sent.length ? `<div class="btns"><button class="btn danger" data-act="unpostRemind">Удалить ${sent.length > 1 ? 'напоминания' : 'напоминание'} из чата</button></div>` : ''}
       </div>
       ${linksHtml(ev)}
       <div class="card"><h3>Карточки</h3>
@@ -1496,22 +1499,25 @@
         ACTIONS.tab('games');
       });
     },
-    // Напоминание перед игрой в тему, где написали /remind. В предпоказе отметки как в Telegram: синим те, кому придёт уведомление
+    // Напоминание перед игрой в любой привязанный чат и известную боту тему (/here и /remind). Первой выбрана последняя /remind
+    // в чате анонса. В предпоказе отметки как в Telegram: синим те, кому придёт уведомление
     remind: () => run(async () => {
-      const ev = S.view.ev, ids = going(ev), main = (S.chats.find((c) => c.main) || {}).id, chat = S.chats.find((c) => c.id === String(ev.chat || main));
-      if (!chat || !chat.remind) throw new Error('Сначала напиши /remind@salo_padel_bot в теме, куда присылать напоминания');
+      const ev = S.view.ev, ids = going(ev), main = (S.chats.find((c) => c.main) || {}).id, own = S.chats.find((c) => c.id === String(ev.chat || main));
+      const places = [].concat(...S.chats.map((c) => (c.places || []).map((t) => [c.id + '|' + t.id, chatName(c) + (c.places.length > 1 || t.id !== 'general' ? ', ' + t.name : '')])));
+      if (!places.length) throw new Error('Некуда отправить: привяжи чат командой /here@salo_padel_bot');
+      const def = own && own.places ? own.id + '|' + (own.remind || own.places[0].id) : places[0][0];
       const text = remindText(ev), at = (id) => {
         const p = player(id) || { name: '?' }, nick = String(p.username || '').trim().replace(/^(https?:\/\/)?t\.me\//i, '').replace(/^@/, '').toLowerCase();
         return nick ? `<span class="at">@${esc(nick)}</span>` : p.tg_id ? `<span class="at">${esc(p.name)}</span>` : esc(p.name);
       };
-      const to = await confirmSend({ what: 'Напоминание перед игрой', chat: chat.id, why: 'Тема, где написали /remind',
-        preview: `<pre class="pvtext">${esc(text)}\n\n${ids.map(at).join(', ')}</pre>` });
+      const to = await confirmSend({ what: 'Напоминание перед игрой', chat: def, places, preview: `<pre class="pvtext">${esc(text)}\n\n${ids.map(at).join(', ')}</pre>` });
       if (!to) return false;
-      Object.assign(ev, (await api('sendReminder', { eventId: ev.id, text, going: ids })).event);
+      Object.assign(ev, (await api('sendReminder', { eventId: ev.id, text, going: ids, to })).event);
       render();
     }, 'Напоминание в чате'),
     unpostPoll: () => unpost('poll'),
     unpostCards: () => unpost('cards'),
+    unpostRemind: () => unpost('remind'),
     publishPoll: () => run(async () => {
       const draft = Object.assign({}, S.view.ev, readGame(S.view.ev));
       const to = await confirmSend({ what: 'Опрос анонса', pick: true, chat: draft.chat, ok: 'Опубликовать',
@@ -1863,13 +1869,17 @@
 
   // Убрать из чата опрос или карточки, анонс в «Падел» остаётся. Удаление не отменить, поэтому спрашиваем
   async function unpost(what) {
-    const poll = what === 'poll';
-    if (!(await ask(poll ? 'Удалить опрос из чата? Голоса в «Падел» останутся, новых из этого опроса не будет' : 'Удалить карточки анонса из чата? В «Падел» анонс останется'))) return;
+    const [q, done] = {
+      poll: ['Удалить опрос из чата? Голоса в «Падел» останутся, новых из этого опроса не будет', 'Опрос удалён из чата'],
+      cards: ['Удалить карточки анонса из чата? В «Падел» анонс останется', 'Карточки удалены из чата'],
+      remind: ['Удалить из чата напоминания этого анонса? Все, что отправлены, в какие бы чаты ни ушли', 'Напоминания удалены из чата'],
+    }[what];
+    if (!(await ask(q))) return;
     run(async () => {
       const { event } = await api('deleteFromChat', { eventId: S.view.ev.id, what });
       Object.assign(S.view.ev, event);
       render();
-    }, poll ? 'Опрос удалён из чата' : 'Карточки удалены из чата');
+    }, done);
   }
 
   // Карточки в чате устарели: кто-то записался или передумал после отправки. Только у организатора и только для игр

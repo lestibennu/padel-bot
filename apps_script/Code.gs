@@ -12,8 +12,8 @@ const SCHEMA = {
   // seen: день, когда впервые заметили, что человек открыл «Падел». Голос в опросе не считается
   players: ['id', 'name', 'tg_id', 'tg_name', 'username', 'avatar', 'hidden', 'seen'],
   // on_card: номера вариантов опроса, выбравшие которые идут на карточку. Пусто у старых анонсов: первый вариант
-  // reminded: когда последний раз отправили напоминание перед игрой
-  events: ['id', 'date', 'time', 'length', 'courts', 'third', 'question', 'options', 'caption', 'poll_id', 'poll_msg', 'card_msgs', 'color', 'cards_going', 'chat', 'on_card', 'reminded'],
+  // remind_msgs: отправленные напоминания перед игрой [{ chat, msg, at }], чтобы их можно было удалить из чата
+  events: ['id', 'date', 'time', 'length', 'courts', 'third', 'question', 'options', 'caption', 'poll_id', 'poll_msg', 'card_msgs', 'color', 'cards_going', 'chat', 'on_card', 'remind_msgs'],
   // picked: какие варианты выбраны в опросе, как прислал Telegram. По нему going пересчитывается, когда меняют галочки
   votes: ['event_id', 'seq', 'player_id', 'going', 'source', 'at', 'picked'],
   tournaments: ['id', 'date', 'format', 'data', 'updated'],
@@ -271,7 +271,7 @@ const json = (s, d) => {
   }
 };
 
-const parseEvent = (e) => Object.assign({}, e, { courts: Number(e.courts) || 2, third: e.third === 'true', options: json(e.options, []), card_msgs: json(e.card_msgs, []), on_card: json(e.on_card, [0]) });
+const parseEvent = (e) => Object.assign({}, e, { courts: Number(e.courts) || 2, third: e.third === 'true', options: json(e.options, []), card_msgs: json(e.card_msgs, []), on_card: json(e.on_card, [0]), remind_msgs: json(e.remind_msgs, []) });
 // Идёт, если выбрал хотя бы один вариант с галочкой «на карточку»
 const goes = (picked, onCard) => picked.some((i) => onCard.indexOf(Number(i)) >= 0);
 
@@ -350,7 +350,15 @@ function chats() {
 }
 
 // Для страницы: label это название, которое дал организатор («Тестовый», «Прод»), title как в Telegram
-const chatList = () => chats().map((c) => ({ id: String(c.id), title: c.title || String(c.id), label: c.label || '', main: String(c.id) === prop('CHAT_ID'), remind: !!c.remind }));
+const chatList = () => chats().map((c) => ({ id: String(c.id), title: c.title || String(c.id), label: c.label || '', main: String(c.id) === prop('CHAT_ID'), remind: c.remind || '', places: placesOf(c) }));
+
+// Темы чата, куда можно отправить напоминание: где писали /here и /remind. Список тем Telegram боту не отдаёт,
+// поэтому бот знает только их. id: номер темы или general (General и группа без тем)
+function placesOf(c) {
+  const first = c.thread || 'general', t = Object.assign({ [first]: c.thread ? 'тема опросов' : 'General' }, c.remind ? { [c.remind]: 'тема напоминаний' } : {}, c.topics);
+  // тема опросов первой, дальше по номеру
+  return [first].concat(Object.keys(t).filter((id) => id !== first)).map((id) => ({ id, name: t[id] }));
+}
 
 function findChat(id) {
   const want = String(id || prop('CHAT_ID')), c = chats().find((x) => String(x.id) === want);
@@ -369,6 +377,8 @@ function toChat(payload, chatId) {
 // Тема, где написали команду. General и группа без тем: пусто, туда пишем без номера темы:
 // так бот уже писал туда, а номер 1 у General Telegram может не принять
 const topic = (m) => (m.is_topic_message && m.message_thread_id && String(m.message_thread_id) !== '1' ? String(m.message_thread_id) : '');
+// Название темы: сообщение в теме Telegram присылает ответом на её создание. Ответил на чужое сообщение: названия нет
+const topicName = (m, thread) => (thread ? ((m.reply_to_message || {}).forum_topic_created || {}).name || 'тема ' + thread : 'General');
 
 // Голоса и команды забираем сами (getUpdates), без вебхука: так надёжнее с Apps Script
 function syncUpdates() {
@@ -497,20 +507,27 @@ function onMessage(m) {
       const evs = rows('events'), sent = (e) => !e.chat && (e.poll_id || json(e.card_msgs, []).length);
       if (evs.some(sent)) rewrite('events', evs.map((e) => (sent(e) ? Object.assign(e, { chat: prop('CHAT_ID') }) : e)));
     }
-    const was = chats().find((c) => String(c.id) === id);
-    setProp('CHATS', JSON.stringify(chats().filter((c) => String(c.id) !== id).concat({ id, thread, title, label: was ? was.label || '' : '' })));
+    const was = chats().find((c) => String(c.id) === id) || {};
+    const topics = Object.assign({}, was.topics, { [thread || 'general']: topicName(m, thread) });
+    setProp('CHATS', JSON.stringify(chats().filter((c) => String(c.id) !== id).concat({ id, thread, title, label: was.label || '', remind: was.remind || '', topics })));
     setProp('CHAT_ID', id);
     setProp('CHAT_THREAD', thread);
     setProp('CHAT_TITLE', title);
     tg('sendMessage', toChat({ text: 'Буду публиковать опросы и карточки сюда. Турниры и итоги в «Падел», в личке с ботом. Чтобы бот пускал участников чата, сделай его админом чата' }));
   } else if (/^\/remind/.test(text) && m.chat.type !== 'private' && admin()) {
-    // тема для напоминаний перед игрой у анонсов этого чата. remind: номер темы, где написали /remind, или general
-    const id = String(m.chat.id), thread = topic(m), off = /\boff\b/i.test(text), here = { chat_id: id };
+    // тема попадает в список, куда можно отправить напоминание, и выбрана там первой. remind: её id из placesOf
+    const id = String(m.chat.id), thread = topic(m), key = thread || 'general', off = /\boff\b/i.test(text), here = { chat_id: id };
     if (thread) here.message_thread_id = thread;
     if (!chats().some((c) => String(c.id) === id)) return tg('sendMessage', Object.assign(here, { text: 'Сначала привяжи чат: напиши /here в теме, где опросы и карточки' }));
-    setProp('CHATS', JSON.stringify(chats().map((c) => (String(c.id) === id ? Object.assign(c, { remind: off ? '' : thread || 'general' }) : c))));
-    tg('sendMessage', Object.assign(here, { text: off ? 'Напоминания выключены. Включить: /remind в нужной теме'
-      : 'Напоминания перед игрой буду присылать сюда: отправляются кнопкой в анонсе, в «Падел». Выключить: /remind off' }));
+    setProp('CHATS', JSON.stringify(chats().map((c) => {
+      if (String(c.id) !== id) return c;
+      const topics = Object.assign({}, c.topics);
+      if (off) delete topics[key];
+      else topics[key] = topicName(m, thread);
+      return Object.assign(c, { topics, remind: off ? (c.remind === key ? '' : c.remind || '') : key });
+    })));
+    tg('sendMessage', Object.assign(here, { text: off ? 'Убрал эту тему из списка для напоминаний'
+      : 'Эта тема теперь в списке, куда можно отправить напоминание перед игрой: кнопка «Напомнить в чат» в анонсе, в «Падел». Убрать: /remind off' }));
   }
 }
 
@@ -555,7 +572,7 @@ const ACTIONS = {
     ev.poll_msg = old ? old.poll_msg : '';
     ev.card_msgs = old ? json(old.card_msgs, []) : [];
     ev.cards_going = old ? old.cards_going : '';
-    ev.reminded = old ? old.reminded : '';
+    ev.remind_msgs = old ? json(old.remind_msgs, []) : [];
     // после публикации опроса чат и тексты вариантов не меняются: опрос уже там, а Telegram его не правит
     if (old && old.poll_id) {
       ev.chat = old.chat;
@@ -668,40 +685,44 @@ const ACTIONS = {
 
   // Убрать из чата карточки (what: 'cards') или опрос ('poll'). Анонс и голоса в «Падел» остаются.
   // Удалённые руками пропускаем. Telegram даёт боту удалять только сообщения моложе 48 часов, если бот не админ чата с правом удалять
-  // Напоминание в тему /remind чата анонса. Текст и состав присылает страница, ровно как в предпоказе; отметки ставит сервер
-  sendReminder: ({ eventId, text, going }) => {
-    const ev = findEvent(eventId), c = findChat(ev.chat), players = rows('players');
-    if (!c.remind) throw new Error('Тема для напоминаний не задана: напиши /remind@' + prop('BOT_USERNAME') + ' в теме, куда их присылать');
+  // Напоминание перед игрой в выбранные чат и тему (to: «чат|тема», тема из placesOf). Текст и состав присылает страница,
+  // ровно как в предпоказе; отметки ставит сервер
+  sendReminder: ({ eventId, text, going, to }) => {
+    const ev = findEvent(eventId), [chatId, key] = String(to || '').split('|'), c = findChat(chatId), players = rows('players');
+    if (!placesOf(c).some((t) => t.id === key)) throw new Error('Этой темы нет в списке: напиши /remind@' + prop('BOT_USERNAME') + ' в нужной теме');
     const body = String(text || '').trim().slice(0, 1000), who = (going || []).map((id) => players.find((p) => p.id === String(id))).filter(Boolean);
     if (!body || !who.length) throw new Error('Нечего отправлять: пустой текст или никто не идёт');
     const msg = { chat_id: String(c.id) }, full = (esc, tag) => esc(body) + '\n\n' + who.map(tag).join(', ');
-    if (c.remind !== 'general') msg.message_thread_id = c.remind;
+    if (key !== 'general') msg.message_thread_id = key;
+    let sent;
     try {
-      tg('sendMessage', Object.assign({ text: full(html, mention), parse_mode: 'HTML' }, msg));
+      sent = tg('sendMessage', Object.assign({ text: full(html, mention), parse_mode: 'HTML' }, msg));
     } catch (err) {
       // ссылку на человека без ника Telegram может не принять: тогда те же люди просто именами
       if (!/Bad Request/.test(err.message)) throw err;
       console.error('sendReminder ' + ev.id + ': ' + err);
-      tg('sendMessage', Object.assign({ text: full(String, (p) => (p.username ? '@' + cleanNick(p.username) : p.name)) }, msg));
+      sent = tg('sendMessage', Object.assign({ text: full(String, (p) => (p.username ? '@' + cleanNick(p.username) : p.name)) }, msg));
     }
-    upsert('events', Object.assign(ev, { reminded: new Date().toISOString() }));
+    ev.remind_msgs.push({ chat: String(c.id), msg: sent.message_id, at: new Date().toISOString() });
+    upsert('events', ev);
     return { event: ev };
   },
 
   deleteFromChat: ({ eventId, what }) => {
-    const ev = findEvent(eventId), poll = what === 'poll', chat = String(ev.chat || prop('CHAT_ID'));
-    const ids = poll ? [ev.poll_msg].filter(Boolean) : ev.card_msgs;
-    if (!ids.length) throw new Error(poll ? 'Опроса этого анонса в чате нет' : 'Карточек этого анонса в чате нет');
-    ids.forEach((id) => {
+    const ev = findEvent(eventId), poll = what === 'poll', remind = what === 'remind', chat = String(ev.chat || prop('CHAT_ID'));
+    // напоминания могли уйти в разные чаты, поэтому у каждого свой
+    const msgs = remind ? ev.remind_msgs : (poll ? [ev.poll_msg].filter(Boolean) : ev.card_msgs).map((msg) => ({ chat, msg }));
+    if (!msgs.length) throw new Error(remind ? 'Напоминаний этого анонса в чате нет' : poll ? 'Опроса этого анонса в чате нет' : 'Карточек этого анонса в чате нет');
+    msgs.forEach((m) => {
       try {
-        tg('deleteMessage', { chat_id: chat, message_id: Number(id) });
+        tg('deleteMessage', { chat_id: String(m.chat), message_id: Number(m.msg) });
       } catch (err) {
         if (/not found/.test(err.message)) return;
         throw new Error('Telegram не дал удалить (' + err.message + '). Бот удаляет сообщения моложе 48 часов, а старше, только если он админ чата с правом удалять. Можно удалить руками в чате');
       }
     });
     // опрос удалён: новых голосов из него не будет, а опубликовать заново можно
-    Object.assign(ev, poll ? { poll_id: '', poll_msg: '' } : { card_msgs: [], cards_going: '' });
+    Object.assign(ev, remind ? { remind_msgs: [] } : poll ? { poll_id: '', poll_msg: '' } : { card_msgs: [], cards_going: '' });
     upsert('events', ev);
     return { event: ev };
   },

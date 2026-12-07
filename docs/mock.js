@@ -32,8 +32,8 @@
     // два чата, как у тестовой группы и основного чата: последний /here делает основным «Падел (тест)»
     fake.tg.updates.push({ update_id: 1, message: { text: '/here', chat: { id: -200, type: 'supergroup', title: 'Тестовая группа' }, from: { id: 1 } } });
     fake.tg.updates.push({ update_id: 2, message: { text: '/here', chat: { id: -100, type: 'supergroup', title: 'Падел (тест)' }, from: { id: 1 } } });
-    // напоминания за сутки в отдельной теме того же чата
-    fake.tg.updates.push({ update_id: 3, message: { text: '/remind', chat: { id: -100, type: 'supergroup', title: 'Падел (тест)' }, from: { id: 1 }, is_topic_message: true, message_thread_id: 7 } });
+    // отдельная тема того же чата для напоминаний перед игрой
+    fake.tg.updates.push({ update_id: 3, message: { text: '/remind', chat: { id: -100, type: 'supergroup', title: 'Падел (тест)' }, from: { id: 1 }, is_topic_message: true, message_thread_id: 7, reply_to_message: { forum_topic_created: { name: 'Напоминания' } } } });
     gs.sync();
     const day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
     const ev = H('saveEvent', { event: { date: day(0), time: '09:30', length: '1,5 часа', courts: 2, options: ['Иду', 'Не смогу'] } }).event;
