@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const Fakes = require('./fakes.js');
 const C = require('../docs/cards.js');
-const { run, caller, canvasDraw } = require('../render/render.js');
+const { run, caller, canvasDraw, fetchJson } = require('../render/render.js');
 
 const SRC = fs.readFileSync(path.join(__dirname, '../apps_script/Code.gs'), 'utf8');
 const ADMIN = { id: 777, first_name: 'Костя' };
@@ -46,6 +46,23 @@ function ready() {
   const robot = () => run(caller(post, f.props.RENDER_KEY), draw, (s) => logs.push(s));
   return { f, gs, H, post, announce, drawn, logs, robot };
 }
+
+test('Apps Script молчит или связь упала: ждём недолго и пробуем ещё раз, ответ с ошибкой не повторяем', async () => {
+  const logs = [], opts = (fetchFn) => ({ timeout: 20, pause: 0, fetchFn, log: (m) => logs.push(m) });
+  const ok = (body) => ({ status: 200, text: async () => JSON.stringify(body) });
+  // первый раз сеть упала, второй ответ пришёл
+  let calls = 0;
+  assert.deepEqual(await fetchJson('u', { action: 'cardsTodo' }, opts(async () => (++calls === 1 ? Promise.reject(new TypeError('fetch failed')) : ok({ events: [] })))), { events: [] });
+  assert.equal(calls, 2);
+  assert.match(logs[0], /cardsTodo: fetch failed, пробую ещё раз/);
+  // молчит дольше лимита оба раза: понятная ошибка, а не 5 минут ожидания
+  const silent = (u, o) => new Promise((_, no) => o.signal.addEventListener('abort', () => no(o.signal.reason)));
+  await assert.rejects(fetchJson('u', { action: 'cardsTodo' }, opts(silent)), /Apps Script не ответил за 0.02 с/);
+  // сервер ответил ошибкой: это ответ, повторять нечего, caller превратит его в исключение
+  calls = 0;
+  assert.deepEqual(await fetchJson('u', { action: 'cardsUpdate' }, opts(async () => (++calls, ok({ error: 'Telegram: Bad Request' })))), { error: 'Telegram: Bad Request' });
+  assert.equal(calls, 1);
+});
 
 test('ключ: setup создаёт один раз, без него и с чужим не пускает, действия робота и страницы не смешиваются', () => {
   const { f, gs, H, post } = ready();

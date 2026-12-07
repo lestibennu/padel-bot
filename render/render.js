@@ -56,14 +56,25 @@ const caller = (post, key) => async (action, data) => {
   return out;
 };
 
-// Веб-приложение Apps Script отвечает редиректом на googleusercontent.com, fetch проходит его сам
-async function fetchJson(url, body) {
-  const res = await fetch(url, { method: 'POST', body: JSON.stringify(body) });
-  const text = await res.text();
-  try {
-    return JSON.parse(text);
-  } catch (_) {
-    throw new Error(`Apps Script ответил не JSON (${res.status}): ${text.slice(0, 200)}`);
+// Веб-приложение Apps Script отвечает редиректом на googleusercontent.com, fetch проходит его сам.
+// Google иногда молчит минутами (без лимита fetch ждал 5 минут и падал): ждём минуту и пробуем ещё раз.
+// Ответ сервера с ошибкой сюда не попадает, его не повторяем: caller превращает его в исключение позже
+async function fetchJson(url, body, { timeout = 60000, tries = 2, pause = 5000, fetchFn = fetch, log = console.log } = {}) {
+  for (let i = 1; ; i++) {
+    try {
+      const res = await fetchFn(url, { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(timeout) });
+      const text = await res.text();
+      try {
+        return JSON.parse(text);
+      } catch (_) {
+        throw new Error(`Apps Script ответил не JSON (${res.status}): ${text.slice(0, 200)}`);
+      }
+    } catch (err) {
+      const why = err.name === 'TimeoutError' ? `Apps Script не ответил за ${timeout / 1000} с` : err.message;
+      if (i >= tries) throw new Error(why);
+      log(`${body.action}: ${why}, пробую ещё раз`);
+      await new Promise((r) => setTimeout(r, pause));
+    }
   }
 }
 
@@ -90,4 +101,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { run, canvasDraw, caller };
+module.exports = { run, canvasDraw, caller, fetchJson };
