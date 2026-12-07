@@ -89,6 +89,11 @@
   .match input { text-align: center; padding: 0; height: 44px; font-size: 19px; font-weight: 600; }
   .match input.bad { border-color: var(--danger); color: var(--danger); }
   .match input[readonly] { background: none; border-color: var(--line2); }
+  /* варианты опроса: текст, галочка «на карточку», ✕ */
+  .opt { margin-top: 8px; gap: 8px; }
+  .opt .oc { margin: 0; gap: 6px; flex: none; min-height: 44px; font-size: 13px; color: var(--text); }
+  .opt input[readonly] { background: none; border-color: var(--line2); }
+  .tag.pick { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; background: var(--brand-soft); color: var(--link); }
   .rules-line { font-weight: 600; margin: 4px 0 8px; }
   .colon { text-align: center; color: var(--hint); }
   .side { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -375,8 +380,8 @@
 <div id="toast"></div>
 <div id="sheet" class="sheet" hidden></div>
 <!-- ?v= меняем при каждой выкладке: иначе телефон может взять старые скрипты из кэша -->
-<script src="engine.js?v=49"></script>
-<script src="cards.js?v=49"></script>
-<script src="app.js?v=49"></script>
+<script src="engine.js?v=50"></script>
+<script src="cards.js?v=50"></script>
+<script src="app.js?v=50"></script>
 </body>
 </html>

@@ -201,7 +201,7 @@
   function gameView(ev) {
     const ids = going(ev), [need, hi] = C.capacity(ev), n = ids.length;
     const others = S.players.filter((p) => playing(p) && !ids.includes(p.id));
-    const opts = (ev.options || []).join('\n');
+    const onCard = ev.on_card || [0], locked = !!ev.poll_id, picks = onCard.length > 1 ? pickedOption(ev) : {};
     return `
       <div class="card"><div class="row"><button class="btn ghost" data-act="tab" data-id="games">‹ Анонсы</button><div class="grow"></div>
         <button class="btn danger" data-act="deleteGame">Удалить</button></div>
@@ -215,14 +215,18 @@
         <label class="row"><input type="checkbox" id="f-third"${ev.third ? ' checked' : ''}> <span>Есть опция взять ещё корт, если наберётся полная четвёрка</span></label>
         ${chatPickHtml(ev)}
         <label>Вопрос опроса</label><input id="f-question" data-auto="${esc(C.title(ev))}" value="${esc(ev.question || C.title(ev))}">
-        <label>Варианты ответа, каждый с новой строки. Записанными считаются те, кто выбрал первый</label><textarea id="f-options">${esc(opts)}</textarea>
+        <div class="row" style="margin-top:12px"><label class="grow" style="margin:0">Варианты ответа</label>${info('options')}</div>
+        ${(ev.options || []).map((o, i) => `<div class="row opt"><input class="grow" data-opt value="${esc(o)}" aria-label="Вариант ${i + 1}"${locked ? ' readonly' : ''}>
+          <label class="row oc"><input type="checkbox" data-oncard${onCard.includes(i) ? ' checked' : ''}><span>на карточку</span></label>
+          ${locked ? '' : `<button class="btn danger" data-act="optDel" data-id="${i}" aria-label="Убрать вариант">✕</button>`}</div>`).join('')}
+        ${locked ? '<div class="hint" style="margin-top:6px">Тексты уже в опросе и не меняются, галочки можно</div>' : '<div class="btns"><button class="btn ghost" data-act="optAdd">+ вариант</button></div>'}
         <div class="btns"><button class="btn ghost" data-act="saveGame">Сохранить</button>
           ${ev.poll_id ? '<span class="hint" style="align-self:center">Опрос опубликован</span>' : `<button class="btn" data-act="publishPoll"${S.chat ? '' : ' disabled'}>Опубликовать опрос</button>`}</div>
         ${ev.poll_msg ? '<div class="btns"><button class="btn danger" data-act="unpostPoll">Удалить опрос из чата</button></div>' : ''}
       </div>
       <div class="card"><div class="row"><h3 class="grow">Кто идёт: ${n}</h3>${ev.poll_id ? '<button class="btn ghost" data-act="refresh">Подтянуть из опроса</button>' : ''}</div>
         ${ids.map((id, i) => `<div class="item"><div class="num">${i + 1}</div>${avaHtml(player(id))}
-          <div class="grow">${esc(name(id))}${C.isRes(i, n, need, hi) && i < hi ? ' <span class="tag">запас</span>' : ''}</div>
+          <div class="grow">${esc(name(id))}${picks[id] ? ` <span class="tag pick">${esc(picks[id])}</span>` : ''}${C.isRes(i, n, need, hi) && i < hi ? ' <span class="tag">запас</span>' : ''}</div>
           <button class="btn danger" data-act="unvote" data-id="${esc(id)}">✕</button></div>`).join('') || '<div class="hint">Пока никого. Голоса из опроса появятся здесь сами</div>'}
         <div class="row" style="margin-top:10px"><select id="f-add" class="grow"><option value="">Добавить вручную…</option>
           ${others.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>
@@ -283,8 +287,28 @@
       date: v('f-date').value, time: v('f-time').value, length: v('f-length').value,
       courts: Number(v('f-courts').value), third: v('f-third').checked,
       question: v('f-question').value.trim(), caption: v('f-caption').value.trim(),
-      options: v('f-options').value.split('\n').map((s) => s.trim()).filter(Boolean),
+    }, readOptions(ev));
+  }
+
+  // Варианты и галочки «на карточку» по строкам. Пустые строки выкидываем, пока опрос не опубликован: номера галочек считаем после этого
+  function readOptions(ev) {
+    const list = [...document.querySelectorAll('.opt')].map((r) => [r.querySelector('[data-opt]').value.trim(), r.querySelector('[data-oncard]').checked]);
+    if (!list.length) return {};
+    const kept = ev.poll_id ? list : list.filter(([t]) => t);
+    return { options: kept.map(([t]) => t), on_card: kept.map(([, on], i) => (on ? i : -1)).filter((i) => i >= 0) };
+  }
+
+  // Какой вариант выбрал каждый в опросе: по последнему голосу, первый из выбранных с галочкой «на карточку».
+  // Общие слова в начале отмеченных вариантов не повторяем: «Вторник 2 часа» и «Вторник 1,5 часа» дают «2 часа» и «1,5 часа»
+  function pickedOption(ev) {
+    const out = {}, on = ev.on_card || [0], words = (i) => ((ev.options || [])[i] || '').split(' ');
+    let cut = 0;
+    while (on.every((i) => words(i).length > cut + 1 && words(i)[cut] === words(on[0])[cut])) cut++;
+    S.votes.filter((v) => v.event_id === ev.id && v.picked).sort((a, b) => a.seq - b.seq).forEach((v) => {
+      const i = JSON.parse(v.picked).find((k) => on.includes(k));
+      out[v.player_id] = i == null ? '' : words(i).slice(cut).join(' ');
     });
+    return out;
   }
 
   // Шрифт Inter (850 КБ) нужен только карточкам анонсов: вход его не ждёт, организатору качаем фоном после данных
@@ -310,11 +334,12 @@
   // fresh: перед отправкой карточек сервер заодно отдаёт свежие голоса и голосующих этого анонса
   async function saveGame(ev, fresh) {
     const next = readGame(ev);
-    if (!next.options.length) next.options = ['Иду', 'Не смогу'];
+    if (!next.options.length) Object.assign(next, { options: ['Иду', 'Не смогу'], on_card: [0] });
     const r = await api('saveEvent', { event: next, fresh });
     Object.assign(ev, r.event);
+    // голоса приходят и когда поменяли галочки «на карточку»: сервер их пересчитал
+    if (r.votes) S.votes = r.votes;
     if (fresh) {
-      S.votes = r.votes;
       r.players.forEach((p) => (player(p.id) ? Object.assign(player(p.id), p) : S.players.push(p)));
     }
     return ev;
@@ -324,7 +349,7 @@
   // seq из часов больше любого серверного, поэтому новый голос встаёт в конец очереди, как и на сервере
   let pendingVotes = [];
   function voteNow(pid, on) {
-    const ev = S.view.ev, v = { event_id: ev.id, seq: Date.now(), player_id: pid, going: on, source: 'manual' };
+    const ev = S.view.ev, v = { event_id: ev.id, seq: Date.now(), player_id: pid, going: on, source: 'manual', at: new Date().toISOString() };
     pendingVotes.push(v);
     S.votes = S.votes.concat(v);
     render();
@@ -648,6 +673,7 @@
       '@ник игроку без Telegram: когда человек проголосует или откроет «Падел», бот запишет его в этого игрока, а не создаст нового',
       '«не играет»: человек смотрит бота, но в выборе участников турниров и игр его нет',
       '«Объединить»: один человек записан дважды. Голоса и Telegram перейдут к выбранному'].join('\n'),
+    options: ['На карточку: выбравшие этот вариант идут на карточку и в «Кто идёт»', 'Можно отметить несколько, например «2 часа» и «1,5 часа». Тогда в «Кто идёт» у каждого виден его вариант', 'После публикации опроса тексты вариантов не меняются: Telegram их не правит. Галочки можно менять всегда, голоса пересчитаются после «Сохранить»', 'Сменить вариант в Telegram можно только отменой голоса и новым голосом. Если новый голос пришёл в течение 5 минут после отмены, место в очереди сохраняется'].join('\n'),
     links: ['Часы игры считаются по анонсу: его длительность получает каждый, кто сыграл в привязанном турнире или игре', 'Турнир или игра, созданные с составом «из анонса», привязываются сами', 'Анонс без привязки часов не даёт, даже если опрос был'].join('\n'),
     partners: ['Напарники: проценты по матчам, сыгранным в паре с этим человеком', 'Нажми на человека, откроется его статистика', SORT, ...GLOSS.slice(5)].join('\n'),
     rivalspair: ['Пары соперников: оба человека вместе. Проценты по матчам против этой пары', SORT, ...GLOSS.slice(5)].join('\n'),
@@ -1489,6 +1515,18 @@
     editCards: () => sendCards(true),
     newTour: () => { S.draft = newDraft(); S.view = { type: 'newTour' }; render(); },
     pickColor: (c) => { S.view.ev = Object.assign(S.view.ev, readGame(S.view.ev), { color: c }); render(); },
+    optAdd: () => {
+      S.view.ev = Object.assign(S.view.ev, readGame(S.view.ev));
+      S.view.ev.options.push('');
+      render();
+      const all = document.querySelectorAll('[data-opt]');
+      all[all.length - 1].focus();
+    },
+    optDel: (i) => {
+      document.querySelectorAll('.opt')[Number(i)].remove();
+      S.view.ev = Object.assign(S.view.ev, readGame(S.view.ev));
+      render();
+    },
     newPlay: () => { S.gdraft = newGameDraft(); S.gpick = null; S.view = { type: 'newGame' }; render(); window.scrollTo(0, 0); },
     toursKind: (k) => { S.toursKind = k; render(); },
     gOff: (id) => { const d = S.gdraft; d.players = d.players.filter((x) => x !== id); d.pairs = d.pairs.filter((p) => !p.includes(id)); render(); },

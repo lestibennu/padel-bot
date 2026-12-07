@@ -40,3 +40,14 @@ test('порядок записи из журнала голосов', () => {
   assert.deepEqual(C.going(votes, 'e1'), ['b', 'd', 'a']);
   assert.deepEqual(C.going(votes.slice().reverse(), 'e1'), ['b', 'd', 'a'], 'порядок по seq, а не по строкам таблицы');
 });
+
+test('смена варианта: отмена и новый голос за 5 минут сохраняют место, позже человек встаёт в конец', () => {
+  const t = (min) => new Date(Date.UTC(2026, 11, 8, 9, min)).toISOString();
+  const v = (seq, player_id, going, min) => ({ event_id: 'e1', seq: String(seq), player_id, going: String(going), at: t(min) });
+  const base = [v(1, 'a', 1, 0), v(2, 'b', 1, 0)];
+  assert.deepEqual(C.going(base.concat(v(3, 'a', 0, 10), v(4, 'c', 1, 11), v(5, 'a', 1, 11)), 'e1'), ['a', 'b', 'c'], 'через минуту: место сохранилось, чужой голос между ними не мешает');
+  assert.deepEqual(C.going(base.concat(v(3, 'a', 0, 10), v(4, 'a', 1, 15)), 'e1'), ['a', 'b'], 'ровно 5 минут ещё считаются');
+  assert.deepEqual(C.going(base.concat(v(3, 'a', 0, 10), v(4, 'a', 1, 16)), 'e1'), ['b', 'a'], 'через 6 минут: в конец');
+  assert.deepEqual(C.going(base.concat(v(3, 'a', 0, 10), v(4, 'a', 0, 11), v(5, 'a', 1, 12)), 'e1'), ['a', 'b'], 'выбрал «не иду» и вернулся в пределах 5 минут от отмены');
+  assert.deepEqual(C.going(base.concat(v(3, 'a', 0, 10)), 'e1'), ['b'], 'отменил и не вернулся: его нет');
+});

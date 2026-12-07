@@ -95,7 +95,7 @@ test('опрос, порядок голосов, отмена голоса, фо
   vote(11, 'Anna', [0]);
   push({ poll_answer: { poll_id: 'other', user: { id: 99, first_name: 'X' }, option_ids: [0] } });
   const s = H('state');
-  assert.deepEqual(C.going(s.votes, ev.id), ['tg12', 'tg14', 'tg11']);
+  assert.deepEqual(C.going(s.votes, ev.id), ['tg11', 'tg12', 'tg14'], 'Анна отменила голос и сразу проголосовала снова: место сохраняется');
   const anna = s.players.find((p) => p.id === 'tg11');
   assert.equal(anna.avatar, 'data:image/jpeg;base64,AQID/w==');
   assert.equal(s.players.find((p) => p.id === 'tg12').avatar, '');
@@ -103,7 +103,7 @@ test('опрос, порядок голосов, отмена голоса, фо
 
   const { player } = H('addPlayer', { name: 'Миша' });
   const after = H('vote', { eventId: ev.id, playerId: player.id, going: 1 }).votes;
-  assert.deepEqual(C.going(after, ev.id), ['tg12', 'tg14', 'tg11', player.id]);
+  assert.deepEqual(C.going(after, ev.id), ['tg11', 'tg12', 'tg14', player.id]);
   H('saveEvent', { event: Object.assign({}, ev, { poll_id: 'hack', time: '10:00' }) });
   assert.equal(H('state').events[0].poll_id, ev.poll_id, 'страница не перетирает id опроса');
 });
@@ -737,4 +737,44 @@ test('удалить из чата: карточки и опрос отдель�
   assert.ok(s.events.find((e) => e.id === ev.id), 'анонс в «Падел» остался');
   assert.deepEqual(C.going(s.votes, ev.id), ['tg11'], 'голоса остались');
   assert.ok(H('publishPoll', { eventId: ev.id }).event.poll_id, 'опрос можно опубликовать заново');
+});
+
+test('варианты «на карточку»: идёт выбравший любой отмеченный, галочки меняются и после голосов, тексты после публикации нет', () => {
+  const { f, gs, push } = adminReady();
+  const H = (action, data) => gs.handle(Object.assign({ action }, data), BOSS);
+  const ev = H('saveEvent', { event: { date: '2026-12-09', time: '09:30', length: '2 часа', courts: 2, options: ['2 часа', '1,5 часа', 'Не иду'], on_card: [1, 0, 1, 7] } }).event;
+  assert.deepEqual(ev.on_card, [0, 1], 'без повторов и несуществующих номеров');
+  assert.throws(() => H('saveEvent', { event: Object.assign({}, ev, { on_card: [] }) }), /хотя бы один вариант/);
+  const pollId = H('publishPoll', { eventId: ev.id }).event.poll_id;
+  const vote = (id, opt) => push({ poll_answer: { poll_id: pollId, user: { id, first_name: 'P' + id }, option_ids: opt } });
+  vote(21, [1]);
+  vote(22, [0]);
+  vote(23, [2]);
+  const s = H('state');
+  assert.deepEqual(C.going(s.votes, ev.id), ['tg21', 'tg22'], 'выбравший второй отмеченный вариант тоже идёт');
+  assert.deepEqual(s.votes.filter((v) => v.event_id === ev.id).map((v) => v.picked), ['[1]', '[0]', '[2]'], 'голос помнит выбранный вариант');
+  const png = 'data:image/png;base64,' + Buffer.from('png').toString('base64');
+  H('sendCards', { eventId: ev.id, images: [png, png], going: C.going(s.votes, ev.id) });
+
+  // галочку с «1,5 часа» сняли после голосов: этот голос больше не идёт, переголосовывать не нужно
+  f.props.REDRAW = '';
+  const r = H('saveEvent', { event: Object.assign({}, ev, { on_card: [0], options: ['Другой текст', 'x'] }) });
+  assert.deepEqual(C.going(r.votes, ev.id), ['tg22']);
+  assert.equal(f.props.REDRAW, '1', 'карточки в чате перерисует GitHub, как после голоса');
+  assert.deepEqual(r.event.options, ['2 часа', '1,5 часа', 'Не иду'], 'тексты вариантов после публикации не меняются');
+  H('saveEvent', { event: Object.assign({}, ev, { on_card: [0, 1] }) });
+  assert.deepEqual(C.going(H('state').votes, ev.id), ['tg21', 'tg22'], 'вернули галочку: место по первому голосу');
+  f.props.REDRAW = '';
+  H('saveEvent', { event: Object.assign({}, ev, { on_card: [0, 1], time: '10:00' }) });
+  assert.equal(f.props.REDRAW, '', 'галочки не менялись: голоса не трогаем');
+
+  // старый анонс, колонки on_card ещё нет: на карточку идёт первый вариант, как раньше
+  const legacy = H('saveEvent', { event: { date: '2026-12-10', time: '09:30', length: '2 часа', courts: 2, options: ['Иду', 'Не смогу'] } }).event;
+  assert.deepEqual(legacy.on_card, [0]);
+  const sh = f.sheets.events, col = sh.data[0].indexOf('on_card');
+  sh.data.find((row) => row[0] === legacy.id)[col] = '';
+  const legacyPoll = H('publishPoll', { eventId: legacy.id }).event.poll_id;
+  push({ poll_answer: { poll_id: legacyPoll, user: { id: 31, first_name: 'A' }, option_ids: [1] } });
+  push({ poll_answer: { poll_id: legacyPoll, user: { id: 32, first_name: 'B' }, option_ids: [0] } });
+  assert.deepEqual(C.going(H('state').votes, legacy.id), ['tg32']);
 });

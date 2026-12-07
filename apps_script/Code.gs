@@ -11,8 +11,10 @@ const SCHEMA = {
   // hidden: «не играет», зашёл только посмотреть. Его нет в выборе участников, бота он смотрит как все
   // seen: день, когда впервые заметили, что человек открыл «Падел». Голос в опросе не считается
   players: ['id', 'name', 'tg_id', 'tg_name', 'username', 'avatar', 'hidden', 'seen'],
-  events: ['id', 'date', 'time', 'length', 'courts', 'third', 'question', 'options', 'caption', 'poll_id', 'poll_msg', 'card_msgs', 'color', 'cards_going', 'chat'],
-  votes: ['event_id', 'seq', 'player_id', 'going', 'source', 'at'],
+  // on_card: номера вариантов опроса, выбравшие которые идут на карточку. Пусто у старых анонсов: первый вариант
+  events: ['id', 'date', 'time', 'length', 'courts', 'third', 'question', 'options', 'caption', 'poll_id', 'poll_msg', 'card_msgs', 'color', 'cards_going', 'chat', 'on_card'],
+  // picked: какие варианты выбраны в опросе, как прислал Telegram. По нему going пересчитывается, когда меняют галочки
+  votes: ['event_id', 'seq', 'player_id', 'going', 'source', 'at', 'picked'],
   tournaments: ['id', 'date', 'format', 'data', 'updated'],
   matches: ['tournament_id', 'date', 'format', 'round', 'court', 'a1', 'a2', 'b1', 'b2', 'score_a', 'score_b'],
 };
@@ -268,7 +270,9 @@ const json = (s, d) => {
   }
 };
 
-const parseEvent = (e) => Object.assign({}, e, { courts: Number(e.courts) || 2, third: e.third === 'true', options: json(e.options, []), card_msgs: json(e.card_msgs, []) });
+const parseEvent = (e) => Object.assign({}, e, { courts: Number(e.courts) || 2, third: e.third === 'true', options: json(e.options, []), card_msgs: json(e.card_msgs, []), on_card: json(e.on_card, [0]) });
+// Идёт, если выбрал хотя бы один вариант с галочкой «на карточку»
+const goes = (picked, onCard) => picked.some((i) => onCard.indexOf(Number(i)) >= 0);
 
 function findEvent(id) {
   const e = rows('events').find((r) => r.id === String(id));
@@ -385,12 +389,12 @@ function nextSeq() {
   return n;
 }
 
-// Записанным считается тот, кто выбрал первый вариант. Порядок записи держит счётчик seq
+// Записанным считается тот, кто выбрал вариант с галочкой «на карточку» (у старых анонсов первый). Порядок записи держит счётчик seq
 function onVote(a) {
   const ev = rows('events').find((e) => e.poll_id === String(a.poll_id));
   if (!ev || !a.user) return;
   const p = ensurePlayer(a.user);
-  append('votes', { event_id: ev.id, seq: nextSeq(), player_id: p.id, going: a.option_ids.indexOf(0) >= 0 ? 1 : 0, source: 'poll', at: new Date().toISOString() });
+  append('votes', { event_id: ev.id, seq: nextSeq(), player_id: p.id, going: goes(a.option_ids, parseEvent(ev).on_card) ? 1 : 0, source: 'poll', at: new Date().toISOString(), picked: a.option_ids });
   // карточки этого анонса уже в чате: sync попросит GitHub перерисовать
   if (json(ev.card_msgs, []).length && ev.date >= sinceDay()) setProp('REDRAW', '1');
 }
@@ -533,13 +537,39 @@ const ACTIONS = {
     ev.poll_msg = old ? old.poll_msg : '';
     ev.card_msgs = old ? json(old.card_msgs, []) : [];
     ev.cards_going = old ? old.cards_going : '';
-    // после публикации опроса чат не меняется: опрос и карточки уже там
-    if (old && old.poll_id) ev.chat = old.chat;
-    else if (ev.chat) ev.chat = String(findChat(ev.chat).id);
+    // после публикации опроса чат и тексты вариантов не меняются: опрос уже там, а Telegram его не правит
+    if (old && old.poll_id) {
+      ev.chat = old.chat;
+      ev.options = json(old.options, []);
+    } else if (ev.chat) ev.chat = String(findChat(ev.chat).id);
+    // галочки «на карточку» меняются всегда: номера вариантов без повторов, хотя бы один
+    const n = (ev.options || []).length, want = Array.isArray(ev.on_card) ? ev.on_card.map(Number) : [0];
+    ev.on_card = want.filter((i, k) => Number.isInteger(i) && i >= 0 && i < n && want.indexOf(i) === k).sort((a, b) => a - b);
+    if (!ev.on_card.length) throw new Error('Отметь хотя бы один вариант «на карточку»');
     upsert('events', ev);
-    if (!fresh) return { event: findEvent(ev.id) };
+    // галочки поменяли после голосов: пересчитываем голоса из опроса, переголосовывать никому не нужно
+    let votes = null;
+    if (old && parseEvent(old).on_card.join() !== ev.on_card.join()) {
+      const all = rows('votes');
+      let changed = false;
+      all.forEach((v) => {
+        if (v.event_id !== ev.id || v.source !== 'poll' || !v.picked) return;
+        const g = goes(json(v.picked, []), ev.on_card) ? '1' : '0';
+        if (v.going !== g) {
+          v.going = g;
+          changed = true;
+        }
+      });
+      if (changed) {
+        rewrite('votes', all);
+        if (ev.card_msgs.length && ev.date >= sinceDay()) setProp('REDRAW', '1');
+      }
+      votes = all.filter((v) => v.event_id);
+    }
+    if (!fresh) return votes ? { event: findEvent(ev.id), votes } : { event: findEvent(ev.id) };
     syncUpdates();
-    const votes = rows('votes'), voters = votes.filter((v) => v.event_id === ev.id).map((v) => v.player_id);
+    votes = rows('votes');
+    const voters = votes.filter((v) => v.event_id === ev.id).map((v) => v.player_id);
     return { event: findEvent(ev.id), votes, players: rows('players').filter((p) => voters.indexOf(p.id) >= 0) };
   },
 

@@ -71,18 +71,23 @@
     return `${DAYS[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}, ${shortTime(e.time)}-${endTime(e)}`;
   }
 
-  // Порядок записи из журнала голосов: место держится с первого «иду», отмена голоса отправляет в конец
+  // Порядок записи из журнала голосов: место держится с первого «иду», отмена голоса отправляет в конец.
+  // Сменить вариант в Telegram можно только отменой и новым голосом: если следующий голос того же человека снова «иду»
+  // и сервер забрал его не позже KEEP после отмены, место сохраняется. Время голоса (at) это время, когда сервер его забрал
+  const KEEP = 5 * 60 * 1000;
   function going(votes, eventId) {
-    const order = new Map();
+    const order = new Map(); // кто записан → 0, пока идёт, или время отмены
     votes
       .filter((v) => String(v.event_id) === String(eventId))
       .sort((a, b) => Number(a.seq) - Number(b.seq))
       .forEach((v) => {
+        const p = v.player_id, off = order.get(p), at = Date.parse(v.at);
         if (String(v.going) === '1') {
-          if (!order.has(v.player_id)) order.set(v.player_id, true);
-        } else order.delete(v.player_id);
+          if (off && !(at - off <= KEEP)) order.delete(p);
+          order.set(p, 0);
+        } else if (off === 0) order.set(p, at || -1);
       });
-    return [...order.keys()];
+    return [...order.keys()].filter((p) => order.get(p) === 0);
   }
 
   /* ---------- отрисовка ---------- */
