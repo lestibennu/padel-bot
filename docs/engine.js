@@ -764,7 +764,42 @@
     return out;
   }
 
-  const Engine = { FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, rankOf, rankText, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, whist, roman, participation, evenIn, partnerRepeats };
+  /* ---------- деньги ---------- */
+
+  // Корт в час: 150 бат за 30 минут на каждого из четверых. Пока у организатора есть депозит в клубе, вдвое дешевле
+  const MONEY = { full: 1200, rate: 600 };
+  const hoursIn = (len) => Number((String(len || '').replace(',', '.').match(/\d+(\.\d+)?/) || [1.5])[0]);
+
+  // Игры считаются с первого пополнения депозита в клубе и до сегодня: раньше платили по-другому.
+  // Кто сыграл: все из турниров и игр, привязанных к анонсу, плюс добавленные руками (add), минус убранные (drop).
+  // Стоимость: корты × часы × цена корта в час, или своя сумма (total). Своя доля (own) у кого задана,
+  // остаток поровну на остальных, вверх до бата, чтобы организатор не доплачивал из своих.
+  // Баланс: все деньги игрока организатору минус его доли; минус значит долг. Доля организатора идёт из его депозита
+  function ledger({ events, tournaments, money, org, today }) {
+    const club = money.filter((m) => m.kind === 'club'), pays = money.filter((m) => m.kind === 'pay');
+    const start = club.map((m) => m.date).sort()[0] || '';
+    const games = (start ? events.filter((e) => e.date >= start && e.date <= today) : []).map((ev) => {
+      const set = ev.money || {}, drop = set.drop || [], players = [];
+      tournaments.forEach((t) => t.event === ev.id && (t.players || []).forEach((p) => players.push(p)));
+      (set.add || []).forEach((p) => players.push(p));
+      const list = players.filter((p, i) => players.indexOf(p) === i && drop.indexOf(p) < 0);
+      const courts = Number(set.courts) || Number(ev.courts) || 1, hours = Number(set.hours) || hoursIn(ev.length), rate = set.rate != null ? Number(set.rate) : MONEY.rate;
+      const cost = list.length ? (set.total != null ? Number(set.total) : Math.round(courts * hours * rate)) : 0;
+      const own = set.own || {}, free = list.filter((p) => own[p] == null);
+      const each = free.length ? Math.ceil(Math.max(0, cost - list.reduce((s, p) => s + (own[p] != null ? Number(own[p]) : 0), 0)) / free.length) : 0;
+      const shares = {};
+      list.forEach((p) => (shares[p] = own[p] != null ? Number(own[p]) : each));
+      return { ev, players: list, courts, hours, rate, cost, full: Math.round(courts * hours * MONEY.full), total: set.total != null, own, each, shares };
+    }).sort((a, b) => (a.ev.date + a.ev.time < b.ev.date + b.ev.time ? -1 : 1));
+    const bal = {};
+    games.forEach((g) => g.players.forEach((p) => (bal[p] = (bal[p] || 0) - g.shares[p])));
+    pays.forEach((m) => (bal[m.player_id] = (bal[m.player_id] || 0) + Number(m.amount)));
+    if (org) delete bal[org];
+    const clubIn = club.reduce((s, m) => s + Number(m.amount), 0);
+    return { start, games, bal, clubIn, clubLeft: clubIn - games.reduce((s, g) => s + g.cost, 0) };
+  }
+
+  const Engine = { MONEY, ledger, hoursIn, FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, rankOf, rankText, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, whist, roman, participation, evenIn, partnerRepeats };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else root.Engine = Engine;
 })(this);

@@ -13,11 +13,15 @@ const SCHEMA = {
   players: ['id', 'name', 'tg_id', 'tg_name', 'username', 'avatar', 'hidden', 'seen'],
   // on_card: номера вариантов опроса, выбравшие которые идут на карточку. Пусто у старых анонсов: первый вариант
   // remind_msgs: отправленные напоминания перед игрой [{ chat, msg, at }], чтобы их можно было удалить из чата
-  events: ['id', 'date', 'time', 'length', 'courts', 'third', 'question', 'options', 'caption', 'poll_id', 'poll_msg', 'card_msgs', 'color', 'cards_going', 'chat', 'on_card', 'remind_msgs'],
+  // money: как считать деньги за эту игру { courts, hours, rate, total, own, add, drop }, правит только организатор (eventMoney)
+  events: ['id', 'date', 'time', 'length', 'courts', 'third', 'question', 'options', 'caption', 'poll_id', 'poll_msg', 'card_msgs', 'color', 'cards_going', 'chat', 'on_card', 'remind_msgs', 'money'],
   // picked: какие варианты выбраны в опросе, как прислал Telegram. По нему going пересчитывается, когда меняют галочки
   votes: ['event_id', 'seq', 'player_id', 'going', 'source', 'at', 'picked'],
   tournaments: ['id', 'date', 'format', 'data', 'updated'],
   matches: ['tournament_id', 'date', 'format', 'round', 'court', 'a1', 'a2', 'b1', 'b2', 'score_a', 'score_b'],
+  // Деньги, пишет только организатор. club: пополнение его депозита в клубе. pay: деньги игрока организатору,
+  // минус значит организатор вернул. event_id: отдали на корте за эту игру, у человека одна такая запись на игру
+  money: ['id', 'kind', 'player_id', 'date', 'amount', 'event_id', 'note', 'at'],
 };
 const CELL_MAX = 49000; // в ячейку Google Sheets помещается 50 тысяч символов
 
@@ -271,7 +275,7 @@ const json = (s, d) => {
   }
 };
 
-const parseEvent = (e) => Object.assign({}, e, { courts: Number(e.courts) || 2, third: e.third === 'true', options: json(e.options, []), card_msgs: json(e.card_msgs, []), on_card: json(e.on_card, [0]), remind_msgs: json(e.remind_msgs, []) });
+const parseEvent = (e) => Object.assign({}, e, { courts: Number(e.courts) || 2, third: e.third === 'true', options: json(e.options, []), card_msgs: json(e.card_msgs, []), on_card: json(e.on_card, [0]), remind_msgs: json(e.remind_msgs, []), money: json(e.money, {}) });
 // Идёт, если выбрал хотя бы один вариант с галочкой «на карточку»
 const goes = (picked, onCard) => picked.some((i) => onCard.indexOf(Number(i)) >= 0);
 
@@ -552,6 +556,9 @@ const ACTIONS = {
       events: rows('events').filter((e) => e.id).map(parseEvent),
       votes: rows('votes').filter((v) => v.event_id),
       tournaments,
+      // деньги видят все: кто сколько должен, у кого сколько на балансе. org: игрок-организатор, его доля из депозита
+      money: rows('money').filter((m) => m.id),
+      org: (players.find((p) => p.tg_id === prop('ADMIN_ID')) || {}).id || '',
       chat: prop('CHAT_TITLE') || (prop('CHAT_ID') ? 'привязан' : ''),
       chats: who.admin ? chatList() : [],
       sheet: who.admin ? sheetUrl() : '',
@@ -573,6 +580,7 @@ const ACTIONS = {
     ev.card_msgs = old ? json(old.card_msgs, []) : [];
     ev.cards_going = old ? old.cards_going : '';
     ev.remind_msgs = old ? json(old.remind_msgs, []) : [];
+    ev.money = old ? json(old.money, {}) : {};
     // после публикации опроса чат и тексты вариантов не меняются: опрос уже там, а Telegram его не правит
     if (old && old.poll_id) {
       ev.chat = old.chat;
@@ -778,6 +786,9 @@ const ACTIONS = {
   deletePlayer: ({ id }) => {
     const p = findPlayer(id), n = rows('tournaments').filter((x) => x.data.indexOf('"' + p.id + '"') >= 0).length;
     if (n) throw new Error('«' + p.name + '» есть в играх и турнирах (' + n + '). Удали их или объедини игрока с другим: «Это тот же, что…»');
+    if (rows('money').some((m) => m.player_id === p.id) || rows('events').some((e) => (e.money || '').indexOf('"' + p.id + '"') >= 0)) {
+      throw new Error('У «' + p.name + '» есть записи в «Деньгах». Объедини игрока с другим: «Это тот же, что…»');
+    }
     const votes = rows('votes'), left = votes.filter((v) => v.player_id !== p.id);
     rewrite('players', rows('players').filter((x) => x.id !== p.id));
     if (left.length < votes.length) {
@@ -795,6 +806,11 @@ const ACTIONS = {
     rewrite('players', rows('players').filter((p) => p.id !== f.id).map((p) => (p.id === t.id ? t : p)));
     rewrite('votes', rows('votes').map((v) => (v.player_id === f.id ? Object.assign(v, { player_id: t.id }) : v)));
     rewrite('tournaments', rows('tournaments').map((x) => Object.assign(x, { data: x.data.split('"' + f.id + '"').join('"' + t.id + '"') })));
+    // деньги идут за человеком: его платежи и своя цена, добавлен или убран в игре
+    const money = rows('money');
+    if (money.some((m) => m.player_id === f.id)) rewrite('money', money.map((m) => (m.player_id === f.id ? Object.assign(m, { player_id: t.id }) : m)));
+    const evs = rows('events');
+    if (evs.some((e) => (e.money || '').indexOf('"' + f.id + '"') >= 0)) rewrite('events', evs.map((e) => Object.assign(e, { money: (e.money || '').split('"' + f.id + '"').join('"' + t.id + '"') })));
     return { players: rows('players'), votes: rows('votes') };
   },
 
@@ -843,6 +859,59 @@ const ACTIONS = {
     t.event = event ? String(findEvent(event).id) : '';
     writeTour(t);
     return { tournament: t };
+  },
+
+  // Деньги: все три действия только у организатора (нет в MEMBER_ACTIONS). Считает страница (engine.js, ledger),
+  // здесь только проверка и хранение. Сумма целым числом бат, у игрока минус значит организатор вернул деньги
+  savePay: ({ pay }) => {
+    const p = pay || {}, kind = p.kind === 'club' ? 'club' : 'pay', amount = Math.round(Number(p.amount));
+    if (!isFinite(amount) || !amount || Math.abs(amount) > 1e7) throw new Error('Сумма: целое число бат, не ноль');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date || '')) throw new Error('Проверь дату');
+    const all = rows('money').filter((m) => m.id);
+    const m = { id: '', kind, player_id: '', date: p.date, amount: String(amount), event_id: '', note: String(p.note || '').trim().slice(0, 200), at: new Date().toISOString() };
+    if (kind === 'pay') {
+      m.player_id = findPlayer(p.player_id).id;
+      if (p.event_id) m.event_id = findEvent(p.event_id).id;
+    }
+    // на корте за игру у человека одна запись: вторая галочка или новая сумма правят её, а не добавляют
+    const same = m.event_id && all.find((x) => x.kind === 'pay' && x.event_id === m.event_id && x.player_id === m.player_id);
+    if (p.id && !all.some((x) => x.id === String(p.id))) throw new Error('Запись не найдена, обнови страницу');
+    m.id = p.id ? String(p.id) : same ? same.id : newId('m');
+    upsert('money', m);
+    return { money: rows('money').filter((x) => x.id) };
+  },
+
+  deletePay: ({ id }) => {
+    const all = rows('money').filter((m) => m.id), left = all.filter((m) => m.id !== String(id));
+    if (left.length === all.length) throw new Error('Запись не найдена, обнови страницу');
+    rewrite('money', left);
+    return { money: left };
+  },
+
+  // Как считать деньги за игру. Пустое поле значит «как по анонсу»: корты и часы из анонса, корт 600 бат в час
+  eventMoney: ({ id, money }) => {
+    const ev = findEvent(id), s = money || {}, out = {}, ids = rows('players').map((p) => p.id);
+    const num = (x, lo, hi, step) => {
+      const n = Number(x);
+      return x === null || x === undefined || x === '' || !isFinite(n) || n < lo || n > hi || Math.round(n / step) * step !== n ? null : n;
+    };
+    [['courts', 1, 8, 1], ['hours', 0.5, 6, 0.5], ['rate', 0, 1e5, 1], ['total', 0, 1e6, 1]].forEach(([k, lo, hi, step]) => {
+      const n = num(s[k], lo, hi, step);
+      if (n != null) out[k] = n;
+    });
+    const own = {};
+    Object.keys(s.own || {}).forEach((p) => {
+      const n = num(s.own[p], 0, 1e5, 1);
+      if (n != null && ids.indexOf(p) >= 0) own[p] = n;
+    });
+    if (Object.keys(own).length) out.own = own;
+    ['add', 'drop'].forEach((k) => {
+      const list = (Array.isArray(s[k]) ? s[k] : []).map(String).filter((p, i, a) => ids.indexOf(p) >= 0 && a.indexOf(p) === i);
+      if (list.length) out[k] = list;
+    });
+    ev.money = out;
+    upsert('events', ev);
+    return { event: ev };
   },
 
   // Счёт одного матча: двое на разных кортах вносят одновременно и не затирают друг друга.

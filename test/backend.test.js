@@ -45,7 +45,7 @@ function adminReady() {
 
 test('setup: листы, триггер раз в минуту, кнопка меню с адресом бэкенда', () => {
   const { f } = boot();
-  assert.deepEqual(Object.keys(f.sheets).sort(), ['events', 'matches', 'players', 'tournaments', 'votes']);
+  assert.deepEqual(Object.keys(f.sheets).sort(), ['events', 'matches', 'money', 'players', 'tournaments', 'votes']);
   assert.deepEqual(f.triggers, [{ fn: 'sync', n: 1 }]);
   const menu = f.tg.calls.find((c) => c.method === 'setChatMenuButton').payload.menu_button;
   assert.equal(menu.web_app.url, 'https://example.github.io/padel?api=' + encodeURIComponent('https://script.google.com/macros/s/x/exec'));
@@ -844,4 +844,51 @@ test('напоминание перед игрой: вручную в любой
   gs.sync();
   assert.deepEqual(H('state').chats[0].places.map((t) => t.id), ['general', '7'], '/remind off убирает тему из списка');
   assert.equal(H('state').chats[0].remind, '');
+});
+
+test('деньги: пишет только организатор, видят все, на корте одна запись на игру', () => {
+  const { gs, as } = chatReady();
+  const H = (action, data) => gs.handle(Object.assign({ action }, data), BOSS);
+  const { event } = H('saveEvent', { event: { date: '2026-12-08', time: '09:30', length: '1,5 часа', courts: 2, options: ['Иду', 'Нет'] } });
+  const [seva, zoya] = H('addPlayers', { names: ['Сева', 'Зоя'] }).players;
+
+  H('savePay', { pay: { kind: 'club', date: '2026-12-08', amount: 50000, note: 'депозит' } });
+  let money = H('savePay', { pay: { kind: 'pay', player_id: seva.id, event_id: event.id, date: '2026-12-08', amount: 200 } }).money;
+  money = H('savePay', { pay: { kind: 'pay', player_id: seva.id, event_id: event.id, date: '2026-12-08', amount: '300' } }).money;
+  const court = money.filter((m) => m.event_id === event.id);
+  assert.equal(court.length, 1, 'вторая галочка правит, а не добавляет');
+  assert.equal(court[0].amount, '300');
+  money = H('savePay', { pay: { kind: 'pay', player_id: zoya.id, date: '2026-12-08', amount: -500, note: 'вернул' } }).money;
+  assert.deepEqual(money.map((m) => [m.kind, m.player_id, m.amount]), [['club', '', '50000'], ['pay', seva.id, '300'], ['pay', zoya.id, '-500']]);
+  assert.throws(() => H('savePay', { pay: { kind: 'pay', player_id: seva.id, date: '2026-12-08', amount: 0 } }), /не ноль/);
+  assert.throws(() => H('savePay', { pay: { kind: 'pay', player_id: seva.id, date: '8 дек', amount: 10 } }), /дату/);
+  assert.throws(() => H('savePay', { pay: { kind: 'pay', player_id: 'nobody', date: '2026-12-08', amount: 10 } }), /Игрок не найден/);
+  assert.throws(() => H('savePay', { pay: { id: 'm-old', kind: 'pay', player_id: seva.id, date: '2026-12-08', amount: 10 } }), /не найдена/);
+
+  // как считать игру: мусор отбрасывается, правка анонса деньги не стирает
+  const ev = H('eventMoney', { id: event.id, money: { courts: 1, hours: 1.25, rate: '500', total: -1, own: { [seva.id]: 100, nobody: 5 }, add: [zoya.id, zoya.id, 'nobody'], drop: [] } }).event;
+  assert.deepEqual(ev.money, { courts: 1, rate: 500, own: { [seva.id]: 100 }, add: [zoya.id] });
+  H('saveEvent', { event: Object.assign({}, event, { courts: 3, money: {} }) });
+  const st = H('state');
+  assert.deepEqual(st.events.find((e) => e.id === event.id).money, ev.money, 'saveEvent со страницы деньги не трогает');
+  assert.equal(st.money.length, 3);
+
+  // участник видит, но ничего не пишет
+  const mine = as(MISHA, 'state');
+  assert.equal(mine.money.length, 3, 'кто сколько должен, видят все');
+  assert.equal(mine.org, st.org);
+  assert.match(as(MISHA, 'savePay', { pay: { kind: 'pay', player_id: 'tg5', date: '2026-12-08', amount: 5000 } }).error, /только организатор/);
+  assert.match(as(MISHA, 'deletePay', { id: money[0].id }).error, /только организатор/);
+  assert.match(as(MISHA, 'eventMoney', { id: event.id, money: { total: 0 } }).error, /только организатор/);
+  assert.match(as(STRANGER, 'state').error, /.+/, 'чужой не видит ничего');
+
+  // удаление записи, удаление и слияние игрока с деньгами
+  assert.equal(H('deletePay', { id: money[2].id }).money.length, 2);
+  assert.throws(() => H('deletePay', { id: money[2].id }), /не найдена/);
+  assert.throws(() => H('deletePlayer', { id: seva.id }), /Деньгах/);
+  const seva2 = H('addPlayers', { names: ['Сева Т'] }).players[0];
+  H('mergePlayer', { from: seva.id, into: seva2.id });
+  const after = H('state');
+  assert.equal(after.money.find((m) => m.event_id === event.id).player_id, seva2.id, 'платёж ушёл к объединённому');
+  assert.deepEqual(after.events.find((e) => e.id === event.id).money.own, { [seva2.id]: 100 }, 'своя цена тоже');
 });

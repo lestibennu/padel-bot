@@ -533,3 +533,50 @@ test('римские цифры, в том числе 4000 и больше', () 
     4000: 'I̅V̅', 5001: 'V̅I', 1000000: 'M̅', 4000000: 'I̅̅V̅̅' };
   for (const [n, r] of Object.entries(cases)) assert.equal(E.roman(Number(n)), r, n);
 });
+
+test('деньги: игра 8 дек, 2 корта на 1,5 часа, записались 10, сыграли 9, пятеро отдали на корте', () => {
+  const nine = ['k', 'seva', 'misha', 'stas', 'ruslan', 'valya', 'a', 'b', 'c'];
+  const events = [
+    { id: 'e0', date: '2026-12-01', time: '09:30', length: '2 часа', courts: 2 }, // до депозита: не считается
+    { id: 'e1', date: '2026-12-08', time: '09:30', length: '1,5 часа', courts: 2 },
+    { id: 'e2', date: '2026-12-10', time: '09:30', length: '1,5 часа', courts: 1 }, // ещё не наступила
+  ];
+  const tournaments = [{ id: 't0', event: 'e0', players: nine }, { id: 't1', event: 'e1', players: nine }, { id: 't2', event: 'e2', players: ['seva'] }];
+  const money = [{ kind: 'club', date: '2026-12-08', amount: '50000' }]
+    .concat(['seva', 'misha', 'stas', 'ruslan', 'valya'].map((p) => ({ kind: 'pay', player_id: p, date: '2026-12-08', amount: '200', event_id: 'e1' })));
+  const L = E.ledger({ events, tournaments, money, org: 'k', today: '2026-12-08' });
+  assert.deepEqual(L.games.map((g) => g.ev.id), ['e1']);
+  const g = L.games[0];
+  assert.equal(g.cost, 1800);
+  assert.equal(g.full, 3600);
+  assert.equal(g.each, 200);
+  assert.equal(L.clubLeft, 48200);
+  assert.deepEqual(L.bal, { seva: 0, misha: 0, stas: 0, ruslan: 0, valya: 0, a: -200, b: -200, c: -200 }, 'у организатора баланса нет');
+
+  // депозит игрока 5 000 и своя цена: c играл час из полутора, остальные делят остаток, вверх до бата
+  money.push({ kind: 'pay', player_id: 'a', date: '2026-12-08', amount: '5000' }, { kind: 'pay', player_id: 'seva', date: '2026-12-09', amount: '-100' });
+  events[1].money = { own: { c: 100 } };
+  const M = E.ledger({ events, tournaments, money, org: 'k', today: '2026-12-08' });
+  assert.equal(M.games[0].each, 213); // (1 800 - 100) / 8 = 212,5
+  assert.equal(M.bal.a, 5000 - 213);
+  assert.equal(M.bal.c, -100);
+  assert.equal(M.bal.seva, 200 - 213 - 100, 'возврат денег уменьшает баланс');
+
+  // руками: убрать, добавить, свои корты, часы, цена и своя сумма
+  events[1].money = { drop: ['c'], add: ['zoya'], courts: 1, hours: 2, rate: 500 };
+  const N = E.ledger({ events, tournaments, money, org: 'k', today: '2026-12-08' });
+  assert.equal(N.games[0].players.length, 9);
+  assert.ok(!N.games[0].players.includes('c') && N.games[0].players.includes('zoya'));
+  assert.equal(N.games[0].cost, 1000);
+  assert.ok(!N.bal.c, 'убранный из игры ничего не должен');
+  events[1].money = { total: 900 };
+  assert.equal(E.ledger({ events, tournaments, money, org: 'k', today: '2026-12-08' }).games[0].each, 100);
+
+  // анонс без привязанной игры: в списке, но ничего не стоит, пока не отметили, кто играл
+  tournaments[1].event = '';
+  events[1].money = {};
+  const P = E.ledger({ events, tournaments, money, org: 'k', today: '2026-12-08' });
+  assert.equal(P.games[0].cost, 0);
+  assert.equal(P.clubLeft, 50000);
+  assert.deepEqual(E.ledger({ events, tournaments, money: [], org: 'k', today: '2026-12-08' }).games, [], 'без депозита в клубе игры не считаются');
+});

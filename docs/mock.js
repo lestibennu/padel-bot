@@ -62,6 +62,10 @@
     for (let i = 0; i < 5; i++) E.nextRound(g);
     g.rounds.forEach((r) => score(r, 6));
     H('saveTournament', { tournament: g });
+    // «Деньги»: депозит в клубе с сегодня, один закинул заранее, один отдал на корте
+    H('savePay', { pay: { kind: 'club', date: day(0), amount: 50000, note: 'Депозит в клуб' } });
+    H('savePay', { pay: { kind: 'pay', player_id: ids[1], date: day(0), amount: 5000, note: 'перевод на карту' } });
+    H('savePay', { pay: { kind: 'pay', player_id: ids[2], date: day(0), amount: 300, event_id: ev.id } });
   }
 
   // После публикации опроса «голосуют» десять выдуманных людей: один передумывает, один выбирает два варианта

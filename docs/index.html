@@ -368,6 +368,25 @@
   .st .tt .h .wr { display: block; text-align: right; }
   /* пара на пару: напарник с фото в подписи */
   .st .tn small.with .ava { display: inline-grid; vertical-align: -3px; margin: 0 3px 0 2px; font-size: 9px; }
+  /* Деньги: депозит в клубе, балансы, игры. Классы с m, чтобы не задеть .big и .tile статистики */
+  .mhead { margin-bottom: 8px; }
+  .mhead h3 { margin: 0; }
+  .mbig { font-size: 23px; line-height: 28px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mamt { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .mplus { color: var(--ok); }
+  .mminus { color: var(--danger); }
+  .mnm { font-weight: 600; }
+  .mbar { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; margin-top: 10px; }
+  .mbar i { display: block; height: 100%; background: var(--btn); border-radius: 4px; }
+  .mtiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 4px; }
+  .mtile { display: grid; align-content: space-between; gap: 2px; padding: 12px; border-radius: 12px; background: var(--bg2); }
+  .mtile span { font-size: 13px; line-height: 18px; color: var(--hint); }
+  .mtile b { font-size: 23px; line-height: 28px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mright { display: grid; justify-items: end; flex: none; text-align: right; }
+  .mpaid { width: 44px; flex: none; display: flex; justify-content: center; }
+  .mcols { text-align: right; font-size: 13px; line-height: 18px; color: var(--hint); margin-top: 8px; }
+  .mhist .item { min-height: 0; padding: 10px 0; align-items: flex-start; }
+  .mhist .mdel { min-width: 36px; min-height: 32px; font-size: 16px; }
 </style>
 </head>
 <body>
@@ -376,13 +395,14 @@
   <button data-tab="games">Анонсы</button>
   <button data-tab="tours">Игры</button>
   <button data-tab="players">Игроки</button>
+  <button data-tab="money">Деньги</button>
 </header>
 <main id="app"><div class="boot" role="status"><svg class="ball" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#ffaa18"/><path d="M5.5 5.2c3 2.6 3 11 0 13.6M18.5 5.2c-3 2.6-3 11 0 13.6" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg><i class="shadow"></i><span>Загружаю</span></div></main>
 <div id="toast"></div>
 <div id="sheet" class="sheet" hidden></div>
 <!-- ?v= меняем при каждой выкладке: иначе телефон может взять старые скрипты из кэша -->
-<script src="engine.js?v=57"></script>
-<script src="cards.js?v=57"></script>
-<script src="app.js?v=57"></script>
+<script src="engine.js?v=58"></script>
+<script src="cards.js?v=58"></script>
+<script src="app.js?v=58"></script>
 </body>
 </html>
