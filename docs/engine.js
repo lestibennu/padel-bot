@@ -546,7 +546,8 @@
     : SCORING[t.scoring.type].unit === 'games' ? 'по геймам' : 'по очкам');
 
   // Таблица. Личный зачёт по очкам: сумма, а если матчей сыграно поровну не у всех, то среднее за матч. По победам так же:
-  // число побед или доля побед. Круговой и король, таблица по парам: всегда сумма. При равенстве разница очков
+  // число побед или доля побед. Круговой и король, таблица по парам: всегда сумма.
+  // При равных очках выше доля выигранных матчей (так в правилах американо), дальше разница очков
   function standings(t) {
     const pairs = !!FORMATS[t.format].teamTable;
     const rows = {};
@@ -580,11 +581,12 @@
     const by = rankOf(t), avg = !pairs && !list.every((x) => x.played === list[0].played);
     list.forEach((x) => {
       x.w = x.wins + x.draws / 2;
-      x.main = by === 'wins' ? (avg ? (x.played ? x.w / x.played : 0) : x.w) : avg ? x.avg : x.pf;
+      x.rate = x.played ? x.w / x.played : 0;
+      x.main = by === 'wins' ? (avg ? x.rate : x.w) : avg ? x.avg : x.pf;
     });
-    // ключ места: у кого он одинаковый, те делят место в статистике
-    const key = (x) => [x.main, x.diff].concat(pairs ? [x.pf] : []);
-    list.sort((x, y) => { const a = key(x), b = key(y); return b[0] - a[0] || b[1] - a[1] || (b[2] || 0) - (a[2] || 0); });
+    // ключ места: у кого он одинаковый, те делят место в статистике. По победам доля побед уже в main
+    const key = (x) => [x.main].concat(by === 'wins' ? [] : [x.rate], [x.diff], pairs ? [x.pf] : []);
+    list.sort((x, y) => { const a = key(x), b = key(y), i = a.findIndex((v, j) => v !== b[j]); return i < 0 ? 0 : b[i] - a[i]; });
     list.byAverage = avg;
     list.by = by;
     list.key = (x) => key(x).join('|');

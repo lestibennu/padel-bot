@@ -580,3 +580,18 @@ test('деньги: игра 8 дек, 2 корта на 1,5 часа, запи�
   assert.equal(P.clubLeft, 50000);
   assert.deepEqual(E.ledger({ events, tournaments, money: [], org: 'k', today: '2026-12-08' }).games, [], 'без депозита в клубе игры не считаются');
 });
+
+test('по очкам: при равных очках выше доля выигранных матчей, а не общее место', () => {
+  // 14 очков на матч: разница очков повторяет очки, поэтому раньше A и E делили 1-е место, а B был третьим
+  const m = (a, b, sa, rest) => ({ matches: [{ court: 1, a, b, sa, sb: 14 - sa }], rest });
+  const t = tour('americano', 5, 1, { players: ['A', 'B', 'C', 'D', 'E'], scoring: { type: 'total', target: 14 }, rounds: [
+    m(['A', 'B'], ['C', 'D'], 14, ['E']), m(['A', 'C'], ['B', 'E'], 6, ['D']), m(['A', 'E'], ['C', 'D'], 14, ['B']),
+    m(['B', 'D'], ['C', 'E'], 4, ['A']), m(['A', 'D'], ['B', 'E'], 6, ['C']),
+  ] });
+  const s = E.standings(t);
+  assert.deepEqual(s.map((x) => [x.id, x.pf, x.w]), [['E', 40, 4], ['A', 40, 2], ['B', 34, 3], ['C', 16, 1], ['D', 10, 0]]);
+  assert.deepEqual(E.statTour(t).places, { A: 2, B: 3, C: 4, D: 5, E: 1 }, 'места без повторов');
+  // всё равно: очки, доля побед и разница, место общее
+  const tie = tour('americano', 4, 1, { scoring: { type: 'total', target: 14 }, rounds: [m(['p1', 'p2'], ['p3', 'p4'], 7, [])] });
+  assert.deepEqual(Object.values(E.statTour(tie).places), [1, 1, 1, 1]);
+});
