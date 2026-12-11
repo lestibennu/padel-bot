@@ -7,7 +7,7 @@
   const API = new URLSearchParams(location.search).get('api') || '';
   const S = {
     me: { id: '', admin: false }, players: [], events: [], votes: [], tournaments: [], money: null, org: '', chat: '', sheet: '', tab: 'stats', view: null, draft: null, swap: null, editId: null,
-    chats: [], st: { who: '', period: '2w', from: '', to: '', kind: 'tour', sub: 'places', format: '', score: '', open: '', all: {}, rmode: 'one', psort: { partners: { k: 'win', dir: -1 }, rivalsone: { k: 'win', dir: 1 }, boardtour: { k: 'win', dir: -1 }, boardgame: { k: 'win', dir: -1 } } },
+    chats: [], st: { who: '', period: '2w', from: '', to: '', kind: 'tour', sub: 'places', format: '', score: '', open: '', all: {}, rmode: 'one', pmode: 'one', psort: { partners: { k: 'win', dir: -1 }, rivalsone: { k: 'win', dir: 1 }, boardtour: { k: 'win', dir: -1 }, boardgame: { k: 'win', dir: -1 } } },
   };
   const $app = document.getElementById('app');
 
@@ -690,7 +690,8 @@
       '«Объединить»: один человек записан дважды. Голоса и Telegram перейдут к выбранному'].join('\n'),
     options: ['На карточку: выбравшие этот вариант идут на карточку и в «Кто идёт»', 'Можно отметить несколько, например «2 часа» и «1,5 часа». Тогда в «Кто идёт» у каждого видно, что он выбрал', 'В опросе можно выбрать несколько вариантов. Игрок идёт на карточку, если среди них есть вариант с галочкой', 'После публикации опроса тексты вариантов не меняются: Telegram их не правит. Галочки можно менять всегда, голоса пересчитаются после «Сохранить»', 'Сменить ответ в Telegram можно только отменой голоса и новым голосом. Если новый голос пришёл в течение 5 минут после отмены, место в очереди сохраняется'].join('\n'),
     links: ['Часы игры считаются по анонсу: его длительность получает каждый, кто сыграл в привязанном турнире или игре', 'Турнир или игра, созданные с составом «из анонса», привязываются сами', 'Анонс без привязки часов не даёт, даже если опрос был'].join('\n'),
-    partners: ['Напарники: проценты по матчам, сыгранным в паре с этим человеком', 'Нажми на человека, откроется его статистика', SORT, ...GLOSS.slice(5)].join('\n'),
+    partners: ['Напарники по одному: проценты по матчам, сыгранным в паре с этим человеком', 'Нажми на человека, откроется его статистика', SORT, ...GLOSS.slice(5)].join('\n'),
+    partnersduo: ['Пара на пару: с кем ты был в паре и против какой пары. Проценты по матчам этой встречи, сверху самые удачные', 'Те же встречи, что в «Соперники», «Пара на пару», только крупно напарник', SORT, ...GLOSS.slice(5)].join('\n'),
     rivalspair: ['Пары соперников: оба человека вместе. Проценты по матчам против этой пары', SORT, ...GLOSS.slice(5)].join('\n'),
     rivalsduo: ['Пара на пару: с кем ты был в паре и против какой пары. Проценты по матчам этой встречи', SORT, ...GLOSS.slice(5)].join('\n'),
     rivalsone: ['Соперники по одному: проценты по матчам против этого человека, сколько ты у него выиграл', 'Нажми на человека, откроется его статистика', SORT, ...GLOSS.slice(5)].join('\n'),
@@ -707,9 +708,10 @@
   // Депозит организатора в клубе, кто кому должен и игры. Считает E.ledger, здесь вёрстка и правка.
   // Видят все, менять может только организатор: остальных не пустит сервер (savePay, deletePay, eventMoney)
   const baht = (x) => Math.round(Number(x)).toLocaleString('ru-RU');
-  const ledgerNow = () => E.ledger({ events: S.events, tournaments: S.tournaments, money: S.money || [], org: S.org, today: todayIso() });
+  const ledgerNow = () => E.ledger({ events: S.events, tournaments: S.tournaments, money: moneyAll(), org: S.org, today: todayIso() });
   const mGameOf = (L, id) => L.games.find((g) => g.ev.id === id);
-  const courtPay = (evId, p) => (S.money || []).find((m) => m.kind === 'pay' && m.event_id === evId && m.player_id === p);
+  // list: S.money, чтобы смотреть только то, что уже на сервере (внутри очереди)
+  const courtPay = (evId, p, list) => (list || moneyAll()).find((m) => m.kind === 'pay' && m.event_id === evId && m.player_id === p);
   const hrsTxt = (h) => String(h).replace('.', ',') + ' ' + (h % 1 ? 'часа' : E.plural(h, 'час', 'часа', 'часов'));
   const gameLine = (g) => `${cnt(g.courts, 'корт', 'корта', 'кортов')}, ${hrsTxt(g.hours)}, ${cnt(g.players.length, 'игрок', 'игрока', 'игроков')}`;
   const balWord = (b) => (b < 0 ? `<span class="mminus">долг ${baht(-b)}</span>` : b > 0 ? `<span class="mplus">на балансе ${baht(b)}</span>` : 'в расчёте');
@@ -728,14 +730,14 @@
   function moneyHistory(L, id) {
     const rows = [];
     L.games.forEach((g) => g.shares[id] != null && rows.push({ date: g.ev.date, k: 0, text: 'Игра', sub: `${dateLabel(g.ev.date)}. ${gameLine(g)}${g.own[id] != null ? ', своя цена' : ''}`, amount: -g.shares[id] }));
-    (S.money || []).filter((m) => m.kind === 'pay' && m.player_id === id).forEach((m) => {
+    moneyAll().filter((m) => m.kind === 'pay' && m.player_id === id).forEach((m) => {
       const a = Number(m.amount);
-      rows.push({ date: m.date, k: 1, text: m.event_id ? 'Оплата на корте' : a < 0 ? 'Возврат' : 'Пополнение', sub: dateLabel(m.date) + (m.note ? ', ' + m.note : ''), amount: a, del: m.id });
+      rows.push({ date: m.date, k: 1, text: m.event_id ? 'Оплата на корте' : a < 0 ? 'Возврат' : 'Пополнение', sub: dateLabel(m.date) + (m.note ? ', ' + m.note : ''), amount: a, del: m.tmp ? '' : m.id, wait: m.tmp ? m.id : '' });
     });
     rows.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.k - a.k));
     return moneyRows(rows);
   }
-  const moneyRows = (rows) => (rows.length ? `<div class="mhist">${rows.map((r) => `<div class="item"><div class="grow"><div>${esc(r.text)}</div><div class="hint">${esc(r.sub)}</div></div>
+  const moneyRows = (rows) => (rows.length ? `<div class="mhist">${rows.map((r) => `<div class="item"><div class="grow"><div>${esc(r.text)}</div><div class="hint">${esc(r.sub)}${r.wait ? `<span data-wait="${esc(r.wait)}">, сохраняется</span>` : ''}</div></div>
     <span class="mamt${r.amount > 0 ? ' mplus' : ''}">${r.amount > 0 ? '+' : '−'}${baht(Math.abs(r.amount))}</span>${S.me.admin && r.del ? `<button class="icon mdel" data-act="mPayDel" data-id="${esc(r.del)}" aria-label="Удалить запись">✕</button>` : ''}</div>`).join('')}</div>` : '<div class="hint">Пока ничего</div>');
 
   // Свой баланс сверху у каждого, кто уже играл или платил
@@ -756,7 +758,7 @@
     people.sort((a, b) => key(L.bal[a.id]) - key(L.bal[b.id]) || a.name.localeCompare(b.name, 'ru'));
     const owed = people.reduce((s, p) => s + Math.max(0, -L.bal[p.id]), 0), held = people.reduce((s, p) => s + Math.max(0, L.bal[p.id]), 0);
     const btns = (admin ? '<button class="btn" data-act="mClubAdd">Пополнить</button>' : '') + (L.clubIn ? '<button class="btn ghost" data-act="mClub">История</button>' : '');
-    let h = admin ? '' : moneyMe(L);
+    let h = moneyFailHtml() + (admin ? '' : moneyMe(L));
     h += `<div class="card"><div class="row mhead"><h3 class="grow">Депозит в клубе</h3>${info('mClub')}</div>
       ${L.clubIn ? `<div class="row"><div class="mbig grow${L.clubLeft < 0 ? ' mminus' : ''}">${baht(L.clubLeft)} бат</div><span class="hint">из ${baht(L.clubIn)}</span></div>
         <div class="mbar"><i style="width:${Math.max(0, Math.min(100, (L.clubLeft / L.clubIn) * 100))}%"></i></div>`
@@ -795,7 +797,7 @@
     if (!g) return `<div class="card">${back}<div class="hint" style="margin-top:12px">Эта игра в деньгах не считается</div></div>`;
     const ev = g.ev, going = C.going(S.votes, ev.id), out = going.filter((p) => !g.players.includes(p)), ownN = g.players.filter((p) => g.own[p] != null).length;
     const tours = S.tournaments.filter((t) => t.event === ev.id).map((t) => numbered(t, tourTitle(t)));
-    let h = `<div class="card">${back}<h2 style="margin:12px 0 4px">${esc(dateLabel(ev.date))}, ${esc(ev.time)}</h2>
+    let h = moneyFailHtml() + `<div class="card">${back}<h2 style="margin:12px 0 4px">${esc(dateLabel(ev.date))}, ${esc(ev.time)}</h2>
       <div class="hint">${tours.length ? esc(tours.join(', ')) + '. ' : ''}Записались ${going.length}, сыграли ${g.players.length}</div></div>`;
     h += `<div class="card"><div class="row mhead"><h3 class="grow">Стоимость</h3>${admin && !S.view.edit ? '<button class="icon" data-act="mCostEdit" aria-label="Изменить стоимость">✎</button>' : ''}</div>
       ${S.view.edit ? moneyCostForm(g) : `<div class="mbig">${baht(g.cost)} бат</div><div class="hint">${!g.players.length ? 'Пока никто не отмечен' : g.total ? 'Своя сумма вместо расчёта' : `${cnt(g.courts, 'корт', 'корта', 'кортов')} × ${hrsTxt(g.hours)} × ${baht(g.rate)} бат за корт в час${g.rate < E.MONEY.full ? '. Без депозита было бы ' + baht(g.full) : ''}`}</div>`}</div>`;
@@ -852,7 +854,7 @@
 
   function mClubSheet(add) {
     const L = ledgerNow();
-    const rows = (S.money || []).filter((m) => m.kind === 'club').map((m) => ({ date: m.date, text: m.note || 'Пополнение', sub: dateLabel(m.date), amount: Number(m.amount), del: m.id }))
+    const rows = moneyAll().filter((m) => m.kind === 'club').map((m) => ({ date: m.date, text: m.note || 'Пополнение', sub: dateLabel(m.date), amount: Number(m.amount), del: m.tmp ? '' : m.id, wait: m.tmp ? m.id : '' }))
       .concat(L.games.filter((g) => g.cost).map((g) => ({ date: g.ev.date, text: 'Игра', sub: `${dateLabel(g.ev.date)}. ${gameLine(g)}`, amount: -g.cost })))
       .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.amount - b.amount));
     mSheet(`<h3>Депозит в клубе: ${baht(L.clubLeft)} бат</h3>
@@ -873,12 +875,19 @@
       <div class="btns"><button class="btn ghost" data-act="mClose">Готово</button></div>`);
   }
 
-  async function mSaveEvMoney(id, m) {
-    const { event } = await api('eventMoney', { id, money: m });
-    S.events = S.events.map((e) => (e.id === id ? event : e));
+  // Как считать игру: на странице сразу, на сервер очередью. Ответ сервера кладём, только когда за этой игрой больше ничего не ждёт
+  const evWait = {};
+  function mSaveEvMoney(id, m, what) {
+    const put = (ev) => (S.events = S.events.map((e) => (e.id === id ? ev : e)));
+    put(Object.assign({}, byId(S.events, id), { money: m }));
+    evWait[id] = (evWait[id] || 0) + 1;
+    moneyLater(what, async () => {
+      const { event } = await api('eventMoney', { id, money: m });
+      if (evWait[id] === 1) put(event);
+    }, { done: () => evWait[id]-- });
   }
   // Отметить, что сыграл или не сыграл: убранного из турнира кладём в drop, добавленного не из турнира в add
-  function mSetPlayed(g, ids, on) {
+  function mSetPlayed(g, ids, on, what) {
     const m = Object.assign({}, g.ev.money);
     let add = (m.add || []).filter((p) => !ids.includes(p)), drop = (m.drop || []).filter((p) => !ids.includes(p));
     ids.forEach((id) => {
@@ -892,23 +901,54 @@
       m.own = Object.assign({}, m.own);
       ids.forEach((id) => delete m.own[id]);
     }
-    return mSaveEvMoney(g.ev.id, m);
+    mSaveEvMoney(g.ev.id, m, what);
   }
 
-  // Галочки «отдали на корте» ставят быстро, по одной на человека: запросы идут строго друг за другом,
-  // каждый ответ несёт все записи. Перерисовка после последнего, чтобы не мигали ещё не отправленные галочки
-  let cashQueue = Promise.resolve(), cashPending = 0;
+  // Записи денег уходят на сервер в фоне, строго друг за другом: окно закрывается сразу, следующее можно вносить, не дожидаясь Google.
+  // Пока запись в пути, она уже в балансах и в истории с пометкой «сохраняется», а Telegram переспросит перед закрытием.
+  // add: запись, которую показать сразу; hide: id записи или cashKey, которые скрыть сразу. Не сохранилось: карточка во вкладке, а не только всплывашка
+  let moneyQueue = Promise.resolve(), moneyBusy = 0, moneySeq = 0;
+  const moneyLocal = [], moneyHide = [], moneyFailed = [];
+  const cashKey = (ev, p) => 'cash:' + ev + '|' + p;
+  // скрытие действует на записи, внесённые раньше него: «снял галочку» прячет и ещё не дошедшее «поставил»
+  const hidden = (m) => moneyHide.some((h) => (m.seq || 0) < h.seq && (h.key === m.id || (m.event_id && h.key === cashKey(m.event_id, m.player_id))));
+  const moneyAll = () => (S.money || []).concat(moneyLocal).filter((m) => !hidden(m));
+  function moneyLater(what, job, o) {
+    const { add, hide, done } = o || {}, seq = ++moneySeq;
+    const rec = add && Object.assign({ id: 'tmp' + seq, seq, tmp: true, event_id: '', note: '' }, add), h = hide && { key: hide, seq };
+    if (rec) moneyLocal.push(rec);
+    if (h) moneyHide.push(h);
+    if (moneyBusy++ === 0) guardClose(true);
+    moneyQueue = moneyQueue.then(job).catch(async (e) => {
+      moneyFailed.push({ what, why: e.message || String(e) });
+      toast('Не сохранилось: ' + what, true);
+      // ответ мог потеряться, а запись пройти: берём с сервера как есть
+      try { const st = await api('state'); S.money = st.money; S.events = st.events; } catch (_) { /* карточка уже просит проверить */ }
+    }).finally(() => {
+      if (rec) moneyLocal.splice(moneyLocal.indexOf(rec), 1);
+      if (h) moneyHide.splice(moneyHide.indexOf(h), 1);
+      if (done) done();
+      if (rec) document.querySelectorAll(`[data-wait="${rec.id}"]`).forEach((el) => el.remove());
+      if (--moneyBusy) return;
+      if (!timers.size && !sending.size) guardClose(false);
+      // перерисовка, только когда всё ушло: не мигают ещё не отправленные галочки и не стирается поле, в котором пишут
+      const a = document.activeElement, typing = a && $app.contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName) && a.type !== 'checkbox';
+      if (!typing && ((S.tab === 'money' && !S.view) || (S.view && S.view.type === 'mgame'))) render();
+    });
+  }
+  const moneyFailHtml = () => (moneyFailed.length ? `<div class="card"><h3 class="mminus">Не сохранилось</h3>${moneyFailed.map((f) => `<div class="hint">${esc(f.what)}. ${esc(f.why)}</div>`).join('')}
+    <div class="hint" style="margin-top:8px">Проверь историю: если записи нет, внеси заново</div><div class="btns"><button class="btn ghost" data-act="mFailOk">Понятно</button></div></div>` : '');
+
+  // Галочка «отдали на корте»: сервер приводят к последней галочке, поэтому быстрое «поставил, снял» тоже сходится
   function mCash(el) {
     const g = mGameOf(ledgerNow(), S.view.id), id = el.dataset.cash, on = el.checked;
     if (!g) return;
-    cashPending++;
-    cashQueue = cashQueue.then(async () => {
-      const pay = courtPay(g.ev.id, id);
+    const what = `${name(id)}, на корте ${baht(g.shares[id])}`, job = async () => {
+      const pay = courtPay(g.ev.id, id, S.money || []);
       if (on && !pay) S.money = (await api('savePay', { pay: { kind: 'pay', player_id: id, event_id: g.ev.id, date: g.ev.date, amount: g.shares[id] } })).money;
       if (!on && pay) S.money = (await api('deletePay', { id: pay.id })).money;
-    }).catch((e) => toast(e.message || String(e), true)).finally(() => {
-      if (--cashPending === 0 && S.view && S.view.type === 'mgame') render();
-    });
+    };
+    moneyLater(on ? what : what + ', снять', job, on ? { add: { kind: 'pay', player_id: id, event_id: g.ev.id, date: g.ev.date, amount: String(g.shares[id]) } } : { hide: cashKey(g.ev.id, id) });
   }
 
   const MONTH = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
@@ -1049,20 +1089,22 @@
   }
 
   // Напарники или соперники таблицей: В-Н-П и проценты по каждой сущности столбцами, сортировка по заголовку.
-  // Соперники трёх видов: по одному, пары соперников (оба вместе) и пара на пару (мой напарник и их пара)
-  const RMODES = [['one', 'По одному'], ['pair', 'Пары'], ['duo', 'Пара на пару']];
+  // Соперники трёх видов: по одному, пары соперников (оба вместе) и пара на пару (мой напарник и их пара).
+  // Напарники двух: по одному и пара на пару. «Пары» у напарника нет: напарник всегда один
+  const RMODES = [['one', 'По одному'], ['pair', 'Пары'], ['duo', 'Пара на пару']], PMODES = [['one', 'По одному'], ['duo', 'Пара на пару']];
   function stPeople(who, ms, rivals) {
-    const mode = rivals ? S.st.rmode : 'one', them = (m) => m.them.slice().sort(), mate = (m) => m.mine.filter((id) => id !== who);
+    const mode = rivals ? S.st.rmode : S.st.pmode, them = (m) => m.them.slice().sort(), mate = (m) => m.mine.filter((id) => id !== who);
     // группы: ключ и матчи; у «по одному» каждый человек своя группа, у пар вся пара одна группа
     const by = {}, put = (k, m) => (by[k] = (by[k] || []).concat(m));
     ms.forEach((m) => {
-      if (!rivals) mate(m).forEach((id) => put(id, m));
+      if (!rivals && mode === 'one') mate(m).forEach((id) => put(id, m));
+      else if (!rivals) { if (mate(m).length) put(mate(m).join('|') + '>' + them(m).join('|'), m); }
       else if (mode === 'one') m.them.forEach((id) => put(id, m));
       else if (mode === 'pair') put(them(m).join('|'), m);
       else put(mate(m).join('|') + '>' + them(m).join('|'), m);
     });
-    const keys = Object.keys(by), scope = rivals ? 'rivals' + mode : 'partners';
-    const seg = rivals ? `<div class="seg small">${RMODES.map(([k, t]) => `<button class="${mode === k ? 'on' : ''}" data-act="stRmode" data-id="${k}">${t}</button>`).join('')}</div>` : '';
+    const keys = Object.keys(by), scope = rivals ? 'rivals' + mode : mode === 'one' ? 'partners' : 'partners' + mode;
+    const seg = `<div class="seg small">${(rivals ? RMODES : PMODES).map(([k, t]) => `<button class="${mode === k ? 'on' : ''}" data-act="${rivals ? 'stRmode' : 'stPmode'}" data-id="${k}">${t}</button>`).join('')}</div>`;
     if (!keys.length) return seg + '<div class="hint">С такими фильтрами никого. Выбери период подлиннее или другой счёт</div>';
     const win = winUnit(ms), shares = unitsOf(ms).filter(isShare), cur = S.st.psort[scope] || (S.st.psort[scope] = { k: 'win', dir: rivals ? 1 : -1 });
     const rows = sortRows(keys.map((key) => {
@@ -1071,14 +1113,15 @@
       return row;
     }), cur);
     const avas = (ids) => ids.map((id) => avaHtml(player(id), 22)).join('');
-    const many = `<div class="hint" style="margin-top:8px">${rivals ? (mode === 'one' ? 'Разных соперников' : mode === 'pair' ? 'Разных пар' : 'Разных встреч') : 'Разных напарников'}: <b style="color:var(--text)">${keys.length}</b></div>`;
+    const many = `<div class="hint" style="margin-top:8px">${rivals ? (mode === 'one' ? 'Разных соперников' : mode === 'pair' ? 'Разных пар' : 'Разных встреч') : mode === 'one' ? 'Разных напарников' : 'Разных встреч'}: <b style="color:var(--text)">${keys.length}</b></div>`;
     const nameCell = (key) => {
       if (mode === 'one') return `<span class="tn row" style="gap:6px">${avaHtml(player(key), 24)}<b>${esc(name(key))}</b></span>`;
       if (mode === 'pair') { const ids = key.split('|'); return `<span class="tn"><span class="avas">${avas(ids)}</span><b>${esc(ids.map(name).join(' и '))}</b></span>`; }
       const [mine, their] = key.split('>').map((x) => x.split('|').filter(Boolean));
+      if (!rivals) return `<span class="tn"><span class="avas">${avas(mine)}</span><b>${esc(mine.map(name).join(', '))}</b><small class="with">против ${their.map((id) => avaHtml(player(id), 16) + esc(name(id))).join(', ')}</small></span>`;
       return `<span class="tn"><span class="avas">${avas(their)}</span><b>${esc(their.map(name).join(' и '))}</b><small class="with">${mine.length ? `в паре с ${mine.map((id) => avaHtml(player(id), 16) + esc(name(id))).join(', ')}` : 'один'}</small></span>`;
     };
-    const head = rivals ? (mode === 'one' ? 'Соперник' : mode === 'pair' ? 'Пара соперников' : 'Против пары') : 'Напарник';
+    const head = rivals ? (mode === 'one' ? 'Соперник' : mode === 'pair' ? 'Пара соперников' : 'Против пары') : mode === 'one' ? 'Напарник' : 'Напарник и соперники';
     const shown = S.st.all[scope + S.st.kind] ? rows : rows.slice(0, 8);
     return `${seg}${many}<div class="tt people" style="grid-template-columns:minmax(56px,1fr) auto auto${' auto'.repeat(shares.length)}"><span class="h l">${head}</span>${sortHead(scope, 'n', 'В-Н-П', cur)}${sortHead(scope, 'win', wrHead(win), cur)}${shares.map((k) => sortHead(scope, k, wrHead(k), cur)).join('')}
       ${shown.map((x) => `<${mode === 'one' ? `button class="trow${x.few ? ' few' : ''}" data-act="stWho" data-id="${esc(x.key)}"` : `div class="trow${x.few ? ' few' : ''}"`}>${nameCell(x.key)}
@@ -1112,7 +1155,7 @@
     const st = S.st, list = all.filter(inSection), mine = list.filter((t) => t.places[who] != null), tour = st.kind === 'tour';
     const subs = tour ? [['places', 'Места'], ['partners', 'Напарники'], ['rivals', 'Соперники']] : [['results', 'Результаты'], ['partners', 'Напарники'], ['rivals', 'Соперники']];
     const body = st.sub === 'places' ? stPlaces(who, mine) : st.sub === 'results' ? stResults(who, mine) : stPeople(who, mine.flatMap((t) => E.sideMatches(t, who)), st.sub === 'rivals');
-    const tip = st.sub === 'places' || st.sub === 'results' ? INFO.units : st.sub === 'partners' ? 'partners' : 'rivals' + st.rmode;
+    const tip = st.sub === 'places' || st.sub === 'results' ? INFO.units : st.sub === 'partners' ? (st.pmode === 'one' ? 'partners' : 'partners' + st.pmode) : 'rivals' + st.rmode;
     return `<div class="card"><div class="bar2"><div class="seg">${subs.map(([k, t]) => `<button class="${st.sub === k ? 'on' : ''}" data-act="stSub" data-id="${k}">${t}</button>`).join('')}</div>${info(tip)}</div>
       ${body}</div>${stBoard(who, list)}`;
   }
@@ -1525,7 +1568,7 @@
         if (!timers.size && !sending.size && !saveErr) {
           lastSaved = hhmm();
           setSaved('ok', 'Сохранено в ' + lastSaved);
-          guardClose(false);
+          if (!moneyBusy) guardClose(false);
         }
       });
     sending.set(k, p);
@@ -1688,7 +1731,7 @@
     mGame: (id) => { S.view = { type: 'mgame', id, edit: false }; render(); scrollTo(0, 0); },
     mCostEdit: () => { S.view.edit = true; render(); },
     mCostCancel: () => { S.view.edit = false; render(); },
-    mCostSave: () => run(async () => {
+    mCostSave: () => run(() => {
       const g = mGameOf(ledgerNow(), S.view.id), rate = numIn('mc-rate'), total = numIn('mc-total');
       if (rate === null || rate === false || total === false) throw new Error('Цена и сумма: целое число бат');
       const courts = Number(inVal('mc-courts')), hours = Number(inVal('mc-hours')), m = Object.assign({}, g.ev.money);
@@ -1698,13 +1741,13 @@
       if (hours !== E.hoursIn(g.ev.length)) m.hours = hours;
       if (rate !== E.MONEY.rate) m.rate = rate;
       if (total !== null) m.total = total;
-      await mSaveEvMoney(g.ev.id, m);
+      mSaveEvMoney(g.ev.id, m, 'Стоимость игры ' + dateLabel(g.ev.date));
       S.view.edit = false;
       render();
-    }, 'Сохранено'),
+    }),
     mPerson: (id) => mPersonSheet(id),
     mPart: (id) => mPartSheet(id),
-    mPartSave: (id) => run(async () => {
+    mPartSave: (id) => run(() => {
       const g = mGameOf(ledgerNow(), S.view.id), own = numIn('mx-own'), cash = numIn('mx-cash'), pay = courtPay(g.ev.id, id);
       if (own === false || cash === false) throw new Error('Нужно целое число бат');
       if ((g.own[id] != null ? g.own[id] : null) !== own) {
@@ -1712,53 +1755,72 @@
         if (own === null) delete o[id];
         else o[id] = own;
         m.own = o;
-        await mSaveEvMoney(g.ev.id, m);
+        mSaveEvMoney(g.ev.id, m, `${name(id)}, своя доля`);
       }
-      if (cash && (!pay || Number(pay.amount) !== cash)) S.money = (await api('savePay', { pay: { kind: 'pay', player_id: id, event_id: g.ev.id, date: g.ev.date, amount: cash } })).money;
-      else if (!cash && pay) S.money = (await api('deletePay', { id: pay.id })).money;
+      // одна запись «на корте» на человека и игру: сервер сам правит старую, а не добавляет вторую
+      if (cash && (!pay || Number(pay.amount) !== cash)) {
+        moneyLater(`${name(id)}, на корте ${baht(cash)}`, async () => {
+          S.money = (await api('savePay', { pay: { kind: 'pay', player_id: id, event_id: g.ev.id, date: g.ev.date, amount: cash } })).money;
+        }, { add: { kind: 'pay', player_id: id, event_id: g.ev.id, date: g.ev.date, amount: String(cash) }, hide: cashKey(g.ev.id, id) });
+      } else if (!cash && pay) {
+        moneyLater(`${name(id)}, убрать оплату на корте`, async () => {
+          const p = courtPay(g.ev.id, id, S.money || []);
+          if (p) S.money = (await api('deletePay', { id: p.id })).money;
+        }, { hide: cashKey(g.ev.id, id) });
+      }
       mClose();
       render();
-    }, 'Сохранено'),
-    mPartDrop: (id) => run(async () => {
-      await mSetPlayed(mGameOf(ledgerNow(), S.view.id), [id], false);
+    }),
+    mPartDrop: (id) => run(() => {
+      mSetPlayed(mGameOf(ledgerNow(), S.view.id), [id], false, `${name(id)}, убрать из игры`);
       mClose();
       render();
     }),
     mAddPart: () => mAddSheet(),
-    mAddPlayed: (id) => run(async () => {
-      await mSetPlayed(mGameOf(ledgerNow(), S.view.id), [id], true);
+    mAddPlayed: (id) => run(() => {
+      mSetPlayed(mGameOf(ledgerNow(), S.view.id), [id], true, `${name(id)}, в игру`);
       render();
       if (!document.getElementById('sheet').hidden) mAddSheet();
     }),
-    mTakeGoing: () => run(async () => {
-      await mSetPlayed(mGameOf(ledgerNow(), S.view.id), C.going(S.votes, S.view.id), true);
+    mTakeGoing: () => run(() => {
+      mSetPlayed(mGameOf(ledgerNow(), S.view.id), C.going(S.votes, S.view.id), true, 'Все записавшиеся сыграли');
       render();
     }),
     mPay: () => mSheet(`<h3>Внести деньги</h3>${moneyPayForm('', ledgerNow())}`),
-    mPaySave: (fixed) => run(async () => {
+    mPaySave: (fixed) => run(() => {
       const id = fixed || inVal('mp-who'), a = numIn('mp-amount');
+      if (!id) throw new Error('Кто отдал деньги?');
       if (!a) throw new Error('Сколько бат? Целое число');
-      S.money = (await api('savePay', { pay: { kind: 'pay', player_id: id, date: inVal('mp-date') || todayIso(), amount: inVal('mp-kind') === 'out' ? -a : a, note: inVal('mp-note') } })).money;
+      const pay = { kind: 'pay', player_id: id, date: inVal('mp-date') || todayIso(), amount: inVal('mp-kind') === 'out' ? -a : a, note: inVal('mp-note') };
+      moneyLater(`${name(id)}, ${pay.amount > 0 ? '+' : '−'}${baht(a)}`, async () => {
+        S.money = (await api('savePay', { pay })).money;
+      }, { add: Object.assign({}, pay, { amount: String(pay.amount) }) });
       if (fixed) mPersonSheet(id);
       else mClose();
       render();
-    }, 'Сохранено'),
+    }),
     mPayDel: (id) => run(async () => {
       if (!(await ask('Удалить запись?'))) return false;
-      const again = mReopen;
-      S.money = (await api('deletePay', { id })).money;
+      const again = mReopen, m = byId(S.money || [], id);
+      moneyLater(`Удалить ${m && m.player_id ? name(m.player_id) + ', ' : ''}${m ? baht(m.amount) : 'запись'}`, async () => {
+        S.money = (await api('deletePay', { id })).money;
+      }, { hide: id });
       render();
       if (again) again();
-    }, 'Удалено'),
+    }),
     mClub: () => mClubSheet(false),
     mClubAdd: () => mClubSheet(true),
-    mClubSave: () => run(async () => {
+    mClubSave: () => run(() => {
       const a = numIn('mk-amount');
       if (!a) throw new Error('Сколько бат? Целое число');
-      S.money = (await api('savePay', { pay: { kind: 'club', date: inVal('mk-date') || todayIso(), amount: a, note: 'Пополнение' } })).money;
+      const pay = { kind: 'club', date: inVal('mk-date') || todayIso(), amount: a, note: 'Пополнение' };
+      moneyLater(`Депозит +${baht(a)}`, async () => {
+        S.money = (await api('savePay', { pay })).money;
+      }, { add: Object.assign({}, pay, { amount: String(a) }) });
       mClose();
       render();
-    }, 'Депозит пополнен'),
+    }),
+    mFailOk: () => { moneyFailed.length = 0; render(); },
     mClose: () => mClose(),
     openGame: (id) => {
       S.view = { type: 'game', id, ev: byId(S.events, id) };
@@ -2059,6 +2121,7 @@
     },
     info: (k) => showInfo(INFO[k] || k),
     stRmode: (k) => { S.st.rmode = k; render(); },
+    stPmode: (k) => { S.st.pmode = k; render(); },
     addEditor: () => run(async () => {
       const id = document.getElementById('t-editor').value, t = S.view.t;
       if (!id) throw new Error('Выбери, кому дать право');
