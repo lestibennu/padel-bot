@@ -14,7 +14,7 @@
     },
     roundrobin: {
       title: 'Круговой парами', pairs: true, teamTable: true, dynamic: false, about: 'пары постоянные, каждая играет с каждой',
-      rules: 'Пары постоянные на весь турнир, каждая пара играет с каждой. Места по победам, ничья считается за половину победы, при равенстве смотрим разницу очков. Если игроков нечётное число, трое играют одной командой и выходят по очереди',
+      rules: 'Пары постоянные на весь турнир, каждая пара играет с каждой. Места по победам, ничья считается за половину победы, при равенстве выше доля набранных очков, дальше личные встречи, а если и они равны, пары делят место. Если игроков нечётное число, трое играют одной командой и выходят по очереди',
     },
     fixed: {
       title: 'Фиксированные пары', pairs: true, dynamic: false, about: 'пары и соперники не меняются, на каждом корте весь вечер одна и та же четвёрка',
@@ -596,10 +596,10 @@
 
   // Таблица. Личный зачёт по очкам: сумма, а если матчей сыграно поровну не у всех, то среднее за матч. По победам так же:
   // число побед или доля побед. Круговой и король, таблица по парам: всегда сумма.
-  // При равных очках выше доля выигранных матчей (так в правилах американо), дальше разница очков
+  // При равных очках выше доля выигранных матчей (так в правилах американо), при равных победах доля очков, дальше личные встречи, дальше общее место
   function standings(t) {
     const pairs = !!FORMATS[t.format].teamTable;
-    const rows = {};
+    const rows = {}, done = [];
     (pairs ? t.teams.map((_, i) => i) : t.players).forEach((id) => (rows[id] = { id, played: 0, wins: 0, draws: 0, losses: 0, pf: 0, pa: 0 }));
     for (const r of t.rounds) {
       for (const m of r.matches) {
@@ -609,6 +609,7 @@
         if (bad && bad.level === 'error') continue;
         const [sa, sb] = sc;
         const sides = pairs ? [[[m.ta], sa, sb], [[m.tb], sb, sa]] : [[m.a, sa, sb], [m.b, sb, sa]];
+        done.push([sides[0][0], sides[1][0], Math.sign(sa - sb)]);
         for (const [who, f, a] of sides) {
           for (const id of who) {
             const x = rows[id];
@@ -631,10 +632,19 @@
     list.forEach((x) => {
       x.w = x.wins + x.draws / 2;
       x.rate = x.played ? x.w / x.played : 0;
+      x.share = x.pf + x.pa ? x.pf / (x.pf + x.pa) : 0;
       x.main = by === 'wins' ? (avg ? x.rate : x.w) : avg ? x.avg : x.pf;
     });
-    // ключ места: у кого он одинаковый, те делят место в статистике. По победам доля побед уже в main
-    const key = (x) => [x.main].concat(by === 'wins' ? [] : [x.rate], [x.diff], pairs ? [x.pf] : []);
+    // Второе после главного: по очкам доля побед (WR матчи), по победам доля набранных очков (WR очки).
+    // Равны и они: решают личные встречи, матчи друг против друга, +1 за победу, −1 за поражение.
+    // Равных трое и больше: считаем только матчи внутри этой группы. Ни разу не встречались или поровну: делят место
+    const second = (x) => (by === 'wins' ? x.share : x.rate), tie = (x) => x.main + '|' + second(x);
+    list.forEach((x) => (x.h2h = 0));
+    for (const [a, b, r] of done) {
+      if (r) for (const i of a) for (const j of b) if (rows[i] && rows[j] && tie(rows[i]) === tie(rows[j])) { rows[i].h2h += r; rows[j].h2h -= r; }
+    }
+    // ключ места: у кого он одинаковый, те делят место в статистике
+    const key = (x) => [x.main, second(x), x.h2h];
     list.sort((x, y) => { const a = key(x), b = key(y), i = a.findIndex((v, j) => v !== b[j]); return i < 0 ? 0 : b[i] - a[i]; });
     list.byAverage = avg;
     list.by = by;

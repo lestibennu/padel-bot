@@ -170,12 +170,23 @@ test('таблица: личный зачёт и пары', () => {
   const t = tour('americano', 4, 1, { rounds: [{ matches: [{ court: 1, a: ['p1', 'p2'], b: ['p3', 'p4'], sa: 10, sb: 6 }], rest: [] }] });
   const s = E.standings(t);
   assert.deepEqual(s.map((x) => [x.id, x.pf]), [['p1', 10], ['p2', 10], ['p3', 6], ['p4', 6]]);
+  assert.equal(s.key(s[0]), s.key(s[1]), 'напарники друг против друга не играли: место общее');
   const p = tour('roundrobin', 6, 2, { teams: [['p1', 'p2'], ['p3', 'p4'], ['p5', 'p6']] });
   p.rounds = [
     { matches: [{ court: 1, ta: 0, tb: 1, a: ['p1', 'p2'], b: ['p3', 'p4'], sa: 8, sb: 8 }], rest: ['p5', 'p6'] },
     { matches: [{ court: 1, ta: 2, tb: 0, a: ['p5', 'p6'], b: ['p1', 'p2'], sa: 10, sb: 6 }], rest: ['p3', 'p4'] },
   ];
-  assert.deepEqual(E.standings(p).map((x) => x.id), [2, 1, 0]);
+  assert.deepEqual(E.standings(p).map((x) => x.id), [2, 1, 0], 'победы поровну, у пары 1 больше WR очки');
+});
+
+test('равны победы и WR очки: решают личные встречи', () => {
+  const p = tour('roundrobin', 8, 1, { teams: [['p1', 'p2'], ['p3', 'p4'], ['p5', 'p6'], ['p7', 'p8']] });
+  const m = (ta, tb, sa, sb) => ({ matches: [{ court: 1, ta, tb, a: p.teams[ta], b: p.teams[tb], sa, sb }], rest: [] });
+  // 0 и 1 по 2 победы и по 25 очков из 48, 0 выиграла у 1. 2 и 3 по победе и по 23 очка, 3 выиграла у 2
+  p.rounds = [m(0, 1, 9, 7), m(0, 2, 5, 11), m(0, 3, 11, 5), m(1, 2, 9, 7), m(1, 3, 9, 7), m(2, 3, 5, 11)];
+  assert.deepEqual(E.standings(p).map((x) => x.id), [0, 1, 3, 2]);
+  const st = E.standings(p);
+  assert.equal(new Set(st.map(st.key)).size, 4, 'общих мест нет');
 });
 
 test('тексты в чат: без длинного тире и точки-разделителя', () => {
