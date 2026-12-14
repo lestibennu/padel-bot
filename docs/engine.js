@@ -139,15 +139,8 @@
   }
   // Матч вместе с переходом, в секундах
   const matchSec = (sc) => Math.round(ralliesOf(sc) * PACE.point + PACE.gap);
-  // Варианты счёта для калькулятора: обычные для режима и текущий. rounds: сколько матчей влезает в minutes
-  const PACE_TARGETS = { total: [8, 10, 12, 14, 16, 18, 20, 24], first: [6, 8, 10, 12, 14, 16], games: [2, 3, 4, 5, 6, 8], bestof: [3, 4, 5, 6] };
-  function timePlan(minutes, sc) {
-    const list = PACE_TARGETS[sc.type].concat(PACE_TARGETS[sc.type].includes(sc.target) ? [] : [sc.target]).sort((a, b) => a - b);
-    return list.map((target) => {
-      const sec = matchSec({ type: sc.type, target, deuce: sc.deuce });
-      return { target, sec, rounds: Math.floor((minutes * 60) / sec) };
-    });
-  }
+  // Сколько матчей влезает в minutes
+  const roundsIn = (minutes, sc) => Math.floor((minutes * 60) / matchSec(sc));
 
   // Матчей по умолчанию: целое число кругов отдыха и не меньше 10, а если круг длинный, то один круг
   function defaultRounds(N, C) {
@@ -835,10 +828,12 @@
   // Кто сыграл: все из турниров и игр, привязанных к анонсу, плюс добавленные руками (add), минус убранные (drop).
   // Стоимость: корты × часы × цена корта в час, или своя сумма (total). Своя доля (own) у кого задана,
   // остаток поровну на остальных, вверх до бата, чтобы организатор не доплачивал из своих.
-  // Баланс: все деньги игрока организатору минус его доли; минус значит долг. Доля организатора идёт из его депозита
+  // Баланс: все деньги игрока организатору минус его доли; минус значит долг. Доля организатора идёт из его депозита.
+  // Депозит: club с плюсом пополняет, с минусом списывает мимо анонсов (организатор сыграл сам), долгов не трогает
   function ledger({ events, tournaments, money, org, today }) {
     const club = money.filter((m) => m.kind === 'club'), pays = money.filter((m) => m.kind === 'pay');
-    const start = club.map((m) => m.date).sort()[0] || '';
+    const ins = club.filter((m) => Number(m.amount) > 0), spends = club.filter((m) => Number(m.amount) < 0);
+    const start = ins.map((m) => m.date).sort()[0] || '';
     const games = (start ? events.filter((e) => e.date >= start && e.date <= today) : []).map((ev) => {
       const set = ev.money || {}, drop = set.drop || [], players = [];
       tournaments.forEach((t) => t.event === ev.id && (t.players || []).forEach((p) => players.push(p)));
@@ -856,11 +851,11 @@
     games.forEach((g) => g.players.forEach((p) => (bal[p] = (bal[p] || 0) - g.shares[p])));
     pays.forEach((m) => (bal[m.player_id] = (bal[m.player_id] || 0) + Number(m.amount)));
     if (org) delete bal[org];
-    const clubIn = club.reduce((s, m) => s + Number(m.amount), 0);
-    return { start, games, bal, clubIn, clubLeft: clubIn - games.reduce((s, g) => s + g.cost, 0) };
+    const clubIn = ins.reduce((s, m) => s + Number(m.amount), 0), clubAll = club.reduce((s, m) => s + Number(m.amount), 0);
+    return { start, games, bal, clubIn, spends, clubLeft: clubAll - games.reduce((s, g) => s + g.cost, 0) };
   }
 
-  const Engine = { MONEY, ledger, hoursIn, PACE, raceLen, matchSec, timePlan, FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, rankOf, rankText, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, whist, roman, participation, evenIn, partnerRepeats };
+  const Engine = { MONEY, ledger, hoursIn, PACE, raceLen, matchSec, roundsIn, FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, rankOf, rankText, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, whist, roman, participation, evenIn, partnerRepeats };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else root.Engine = Engine;
 })(this);

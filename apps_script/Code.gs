@@ -695,8 +695,9 @@ const ACTIONS = {
   // Убрать из чата карточки (what: 'cards') или опрос ('poll'). Анонс и голоса в «Падел» остаются.
   // Удалённые руками пропускаем. Telegram даёт боту удалять только сообщения моложе 48 часов, если бот не админ чата с правом удалять
   // Напоминание перед игрой в выбранные чат и тему (to: «чат|тема», тема из placesOf). Текст и состав присылает страница,
-  // ровно как в предпоказе; отметки ставит сервер
-  sendReminder: ({ eventId, text, going, to }) => {
+  // ровно как в предпоказе; отметки ставит сервер. forward: ['poll', 'cards'] пересылает их следом за текстом.
+  // Пересланный опрос тот же самый, голоса в нём идут в общий. Пересланные помечены fwd: удаляются вместе с напоминанием
+  sendReminder: ({ eventId, text, going, to, forward }) => {
     const ev = findEvent(eventId), [chatId, key] = String(to || '').split('|'), c = findChat(chatId), players = rows('players');
     if (!placesOf(c).some((t) => t.id === key)) throw new Error('Этой темы нет в списке: напиши /remind@' + prop('BOT_USERNAME') + ' в нужной теме');
     const body = String(text || '').trim().slice(0, 1000), who = (going || []).map((id) => players.find((p) => p.id === String(id))).filter(Boolean);
@@ -712,9 +713,23 @@ const ACTIONS = {
       console.error('sendReminder ' + ev.id + ': ' + err);
       sent = tg('sendMessage', Object.assign({ text: full(String, (p) => (p.username ? '@' + cleanNick(p.username) : p.name)) }, msg));
     }
-    ev.remind_msgs.push({ chat: String(c.id), msg: sent.message_id, at: new Date().toISOString() });
+    const at = new Date().toISOString(), fw = forward || [];
+    ev.remind_msgs.push({ chat: String(c.id), msg: sent.message_id, at });
+    // номера по возрастанию: так Telegram сохраняет альбом карточек альбомом
+    const ids = [].concat(fw.includes('poll') && ev.poll_msg ? [Number(ev.poll_msg)] : [], fw.includes('cards') ? ev.card_msgs.map(Number) : []).sort((a, b) => a - b);
+    let warn = '';
+    if (ids.length) {
+      try {
+        tg('forwardMessages', Object.assign({ from_chat_id: String(ev.chat || prop('CHAT_ID')), message_ids: ids }, msg))
+          .forEach((m) => ev.remind_msgs.push({ chat: String(c.id), msg: m.message_id, at, fwd: 1 }));
+      } catch (err) {
+        // текст уже ушёл: напоминание не теряем, только говорим, что переслать не вышло
+        console.error('sendReminder forward ' + ev.id + ': ' + err);
+        warn = 'Текст ушёл, а переслать опрос и карточки не вышло: ' + err.message + '. Может, их удалили из чата';
+      }
+    }
     upsert('events', ev);
-    return { event: ev };
+    return { event: ev, warn };
   },
 
   deleteFromChat: ({ eventId, what }) => {

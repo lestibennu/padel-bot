@@ -590,6 +590,15 @@ test('деньги: игра 8 дек, 2 корта на 1,5 часа, запи�
   assert.equal(P.games[0].cost, 0);
   assert.equal(P.clubLeft, 50000);
   assert.deepEqual(E.ledger({ events, tournaments, money: [], org: 'k', today: '2026-12-08' }).games, [], 'без депозита в клубе игры не считаются');
+
+  // организатор сыграл сам, без анонса: 150 с депозита, долги и «из 50 000» не меняются
+  money.push({ kind: 'club', date: '2026-12-07', amount: '-150', note: 'Играл сам' });
+  const Q = E.ledger({ events, tournaments, money, org: 'k', today: '2026-12-08' });
+  assert.equal(Q.clubLeft, 50000 - 150);
+  assert.equal(Q.clubIn, 50000);
+  assert.equal(Q.start, '2026-12-08', 'списание раньше депозита не сдвигает начало');
+  assert.deepEqual(Q.spends.map((m) => m.amount), ['-150']);
+  assert.deepEqual(Q.bal, P.bal);
 });
 
 test('по очкам: при равных очках выше доля выигранных матчей, а не общее место', () => {
@@ -610,12 +619,9 @@ test('по очкам: при равных очках выше доля выиг
 test('сколько матчей успеть: темп по опыту 14.12, 9 матчей по 16 очков за 1,5 часа', () => {
   assert.equal(E.raceLen(4, false), 5.8125, 'гейм с золотым мячом: первый до 4');
   assert.equal(E.raceLen(4, true), 6.75, 'больше-меньше: с перевесом в 2');
-  const rounds = (min, sc) => E.timePlan(min, sc).find((r) => r.target === sc.target).rounds;
-  assert.equal(rounds(90, { type: 'total', target: 16 }), 9);
-  assert.equal(rounds(75, { type: 'total', target: 8 }), 14, 'вдвое короче матч, но переход тот же: не 16, а 14');
-  const plan = E.timePlan(90, { type: 'total', target: 21 });
-  assert.ok(plan.some((r) => r.target === 21), 'свой счёт тоже в таблице');
-  plan.slice(1).forEach((r, i) => assert.ok(r.target > plan[i].target && r.rounds <= plan[i].rounds, 'больше очков, меньше матчей'));
+  assert.equal(E.roundsIn(90, { type: 'total', target: 16 }), 9);
+  assert.equal(E.roundsIn(75, { type: 'total', target: 8 }), 14, 'вдвое короче матч, но переход тот же: не 16, а 14');
+  for (let n = 2; n <= 30; n++) assert.ok(E.roundsIn(90, { type: 'total', target: n }) <= E.roundsIn(90, { type: 'total', target: n - 1 }), 'больше очков, не больше матчей');
   assert.ok(E.matchSec({ type: 'first', target: 16 }) > E.matchSec({ type: 'total', target: 16 }), '«до 16» дольше «16 на матч»');
   assert.ok(E.matchSec({ type: 'bestof', target: 6, deuce: 'adv' }) > E.matchSec({ type: 'bestof', target: 6, deuce: 'golden' }));
 });

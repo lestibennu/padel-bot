@@ -833,10 +833,25 @@ test('напоминание перед игрой: вручную в любой
   assert.throws(() => gs.handle({ action: 'sendReminder', eventId: ev.id, text, going, to: '-100|7' }, { id: '51', admin: false }), /только организатор/);
   assert.throws(() => gs.handle({ action: 'deleteFromChat', eventId: ev.id, what: 'remind' }, { id: '51', admin: false }), /только организатор/);
 
-  const before = f.tg.calls.length;
+  // свой текст и следом пересланные опрос и карточки, в ту же тему; удаляются вместе с напоминанием
+  H('sendCards', { eventId: ev.id, images: ['data:image/png;base64,AA==', 'data:image/png;base64,AA=='], going });
+  const withFwd = H('sendReminder', { eventId: ev.id, text: 'Свой текст', going, to: '-100|7', forward: ['poll', 'cards'] });
+  const fwd = f.tg.calls.filter((c) => c.method === 'forwardMessages').pop().payload, evNow = withFwd.event;
+  assert.equal(withFwd.warn, '');
+  assert.match(last().text, /^Свой текст\n\n@anna_k/);
+  assert.deepEqual([fwd.chat_id, fwd.message_thread_id, fwd.from_chat_id], ['-100', '7', '-100']);
+  assert.deepEqual(fwd.message_ids, [Number(evNow.poll_msg)].concat(evNow.card_msgs.map(Number)), 'опрос раньше карточек, по возрастанию');
+  assert.equal(evNow.remind_msgs.filter((r) => r.fwd).length, 3);
+  f.tg.fail.forwardMessages = 'Bad Request: message to forward not found';
+  const lost = H('sendReminder', { eventId: ev.id, text: 'Ещё', going, to: '-100|7', forward: ['poll'] });
+  assert.match(lost.warn, /Текст ушёл, а переслать опрос и карточки не вышло/);
+  assert.equal(lost.event.remind_msgs.length, 8, 'текст записан, пересланных нет');
+  delete f.tg.fail.forwardMessages;
+
+  const before = f.tg.calls.length, all = H('state').events[0].remind_msgs;
   assert.deepEqual(H('deleteFromChat', { eventId: ev.id, what: 'remind' }).event.remind_msgs, []);
   assert.deepEqual(f.tg.calls.slice(before).filter((c) => c.method === 'deleteMessage').map((c) => [c.payload.chat_id, c.payload.message_id]),
-    sent.map((r) => [r.chat, r.msg]), 'каждое из своего чата');
+    all.map((r) => [r.chat, r.msg]), 'каждое из своего чата, пересланные тоже');
   assert.ok(H('state').events[0].poll_id, 'опрос и анонс на месте');
   assert.throws(() => H('deleteFromChat', { eventId: ev.id, what: 'remind' }), /Напоминаний этого анонса в чате нет/);
 

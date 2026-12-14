@@ -133,8 +133,6 @@
   .seg button.on { background: var(--seg-on); color: var(--text); box-shadow: 0 1px 4px rgba(0, 0, 0, .06); }
   .saved { font-size: 13px; line-height: 18px; margin-top: 12px; color: var(--hint); }
   .saved.err { color: var(--danger); }
-  .pickline { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line2); min-height: 56px; }
-  .pickrow { flex: 1; display: flex; align-items: center; gap: 12px; margin: 0; padding: 10px 0; color: var(--text); font-size: 17px; line-height: 22px; min-width: 0; }
   /* «Игроки»: человек в три узких ряда. Поля 16px: на меньших iPhone приближает страницу */
   .pi { display: flex; align-items: flex-start; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line2); }
   .pi:last-child { border-bottom: 0; }
@@ -167,10 +165,10 @@
   td.r { white-space: nowrap; }
   th { color: var(--hint); font-weight: 600; font-size: 13px; line-height: 18px; }
   td.r, th.r { text-align: right; }
-  .calc tr[data-act] { cursor: pointer; }
-  .calc td:first-child { white-space: nowrap; }
   .uneq { color: var(--warn); }
-  .calc tr.cur td { color: var(--link); font-weight: 600; }
+  .calcn { gap: 8px; margin-top: 4px; }
+  .calcn .btn { width: 52px; padding: 0; font-size: 22px; }
+  .calcn input { width: 76px; text-align: center; }
   .pick { padding: 6px 12px; border-radius: 12px; background: var(--bg2); }
   .pick.sel { outline: 2px solid var(--btn); }
   /* Экран загрузки: мяч прыгает, пока сервер узнаёт, кто открыл, и отдаёт данные. Вкладки появляются уже под роль */
@@ -302,6 +300,10 @@
   .sendbox { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line2); }
   .sendbox label { margin-top: 0; }
   .chip .x { margin-left: 2px; color: var(--hint); font-weight: 400; }
+  /* состав турнира: мелко, по три в ряд */
+  .chips.sm { gap: 6px; }
+  .chips.sm .chip { min-height: 36px; gap: 4px; padding: 2px 8px 2px 3px; font-size: 15px; font-weight: 500; }
+  .chips.sm .chip .x { margin-left: 0; }
   .plan { display: grid; grid-template-columns: auto minmax(0, 1.3fr) minmax(0, 1fr); column-gap: 10px; margin-top: 10px; font-size: 13px; line-height: 18px; }
   .plan.norest { grid-template-columns: auto minmax(0, 1fr); }
   .plan > .h { padding-bottom: 6px; color: var(--hint); font-weight: 600; }
@@ -405,8 +407,8 @@
 <div id="toast"></div>
 <div id="sheet" class="sheet" hidden></div>
 <!-- ?v= меняем при каждой выкладке: иначе телефон может взять старые скрипты из кэша -->
-<script src="engine.js?v=63"></script>
-<script src="cards.js?v=63"></script>
-<script src="app.js?v=63"></script>
+<script src="engine.js?v=64"></script>
+<script src="cards.js?v=64"></script>
+<script src="app.js?v=64"></script>
 </body>
 </html>

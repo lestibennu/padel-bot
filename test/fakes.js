@@ -71,6 +71,8 @@
           return { message_id: tgState.nextMsg++, poll: { id: 'poll' + tgState.nextPoll++ } };
         case 'sendMediaGroup':
           return JSON.parse(p.media).map(() => ({ message_id: tgState.nextMsg++ }));
+        case 'forwardMessages':
+          return p.message_ids.map(() => ({ message_id: tgState.nextMsg++ }));
         case 'getUserProfilePhotos':
           return { photos: tgState.photos[p.user_id] ? [[{ file_id: 'f' + p.user_id + 's', width: 160 }, { file_id: 'f' + p.user_id + 'm', width: 320 }]] : [] };
         case 'getFile':
