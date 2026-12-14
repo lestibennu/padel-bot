@@ -386,11 +386,13 @@
 
   const cnt = (n, one, few, many) => `${n} ${E.plural(n, one, few, many)}`;
 
+  const evMinutes = (ev) => Math.round(E.hoursIn(ev.length) * 60);
+
   function newDraft() {
     const ev = S.events.filter((e) => e.date >= todayIso()).sort((a, b) => (a.date < b.date ? -1 : 1))[0] || S.events[0];
     return {
       name: '', format: 'americano', courts: ev ? ev.courts : 2, scoring: { type: 'total', target: 16, deuce: 'golden' }, double: false, roundsPlanned: null,
-      players: ev ? going(ev) : [], date: ev ? ev.date : todayIso(), fromEvent: ev ? ev.id : '',
+      players: ev ? going(ev) : [], date: ev ? ev.date : todayIso(), fromEvent: ev ? ev.id : '', minutes: ev ? evMinutes(ev) : 90,
     };
   }
 
@@ -544,6 +546,31 @@
     <h3 style="margin-top:12px">Гейм, сет и тай-брейк по правилам FIP</h3>
     ${E.GAME_RULES.map(([title, text]) => `<p${E.SCORING[sc.type].unit === 'games' && E.DEUCE[sc.deuce || 'golden'].title === title ? ' class="cur"' : ''}><b>${title}.</b> ${esc(text)}</p>`).join('')}</details>`;
 
+  // Сколько матчей влезет в отведённое время при разном счёте. Нажатие на строку переносит счёт и число матчей в турнир
+  function calcHtml(d, t) {
+    const f = E.FORMATS[d.format], N = t.players.length, C = E.courtsUsed(t), fixedRounds = d.format === 'americano' || d.format === 'fixed';
+    const mins = Array.from({ length: 46 }, (_, i) => 15 + i * 5).concat(d.minutes).filter((m, i, a) => a.indexOf(m) === i).sort((a, b) => a - b);
+    const hm = (m) => (m >= 60 ? Math.floor(m / 60) + ' ч' : '') + (m % 60 ? ' ' + (m % 60) + ' мин' : '');
+    const rows = E.timePlan(d.minutes, d.scoring).filter((r) => r.rounds).map((r) => {
+      let each = '';
+      if (!f.pairs && N >= 4) {
+        const p = E.restPlan(N, C, r.rounds), most = r.rounds - p.low;
+        each = p.extra ? `${most - 1}-${most}` : most;
+      }
+      return `<tr data-act="calcPick" data-id="${r.target}:${r.rounds}"${r.target === d.scoring.target ? ' class="cur"' : ''}>
+        <td>${esc(E.SCORING[d.scoring.type].text(r.target))}</td><td class="r">${Math.round(r.sec / 60)} мин</td><td class="r">${r.rounds}</td>${f.pairs ? '' : `<td class="r">${each}</td>`}</tr>`;
+    }).join('');
+    let need = '';
+    if (d.format === 'roundrobin' && N >= 4) {
+      const P = t.teams.length, R = Math.ceil(((P * (P - 1)) / 2) * (d.double ? 2 : 1) / Math.max(1, C));
+      need = `<div class="hint" style="margin-top:6px">Круг ${cnt(P, 'пары', 'пар', 'пар')} это около ${cnt(R, 'матча', 'матчей', 'матчей')}: выбирай счёт, где успеваете столько</div>`;
+    }
+    return `<div class="card"><div class="row mhead"><h3 class="grow">Сколько успеем</h3>${info('calc')}</div>
+      <label>Время на ${d.format === 'fixed' ? 'игру' : 'турнир'}</label><select id="d-minutes">${mins.map((m) => `<option value="${m}"${m === d.minutes ? ' selected' : ''}>${hm(m).trim()}</option>`).join('')}</select>
+      ${rows ? `<table class="calc"><tr><th>Счёт</th><th class="r">Матч</th><th class="r">Матчей</th>${f.pairs ? '' : '<th class="r">Каждый</th>'}</tr>${rows}</table>` : '<div class="hint">Даже один матч не успеть</div>'}
+      ${need}<div class="hint" style="margin-top:6px">Нажми на строку: ${fixedRounds ? 'счёт и число матчей перейдут в турнир' : 'счёт перейдёт в турнир' + (f.dynamic ? '. Матчи здесь составляются по ходу, их число для ориентира' : '')}</div></div>`;
+  }
+
   function newTourView() {
     const d = S.draft, f = E.FORMATS[d.format], t = draftTour(d), N = d.players.length, pool = S.players.filter((p) => playing(p) || d.players.includes(p.id));
     const upcoming = S.events.slice().sort((a, b) => (a.date < b.date ? 1 : -1));
@@ -569,6 +596,7 @@
         ${scoringHelpHtml(d.scoring)}
         ${d.format === 'roundrobin' ? `<label class="row"><input type="checkbox" id="d-double"${d.double ? ' checked' : ''}> <span>Двойной круг: каждая пара с каждой дважды</span></label>` : ''}
       </div>
+      ${calcHtml(d, t)}
       <div class="card"><h3>Игроки: ${N} из ${pool.length}</h3>
         ${pool.map((p) => `<div class="pickline">${S.editId === p.id
           ? `<input data-rename="${esc(p.id)}" value="${esc(p.name)}" class="grow" enterkeyhint="done">`
@@ -595,6 +623,7 @@
     const target = type === d.scoring.type ? Number(v('d-target').value) || E.SCORING[type].target : E.SCORING[type].target;
     d.scoring = { type, target, deuce: v('d-deuce') ? v('d-deuce').value : d.scoring.deuce || 'golden' };
     if (v('d-rounds')) d.roundsPlanned = Number(v('d-rounds').value) || null;
+    if (v('d-minutes')) d.minutes = Number(v('d-minutes').value);
     d.double = v('d-double') ? v('d-double').checked : d.double;
     return d;
   }
@@ -691,6 +720,7 @@
     options: ['На карточку: выбравшие этот вариант идут на карточку и в «Кто идёт»', 'Можно отметить несколько, например «2 часа» и «1,5 часа». Тогда в «Кто идёт» у каждого видно, что он выбрал', 'В опросе можно выбрать несколько вариантов. Игрок идёт на карточку, если среди них есть вариант с галочкой', 'После публикации опроса тексты вариантов не меняются: Telegram их не правит. Галочки можно менять всегда, голоса пересчитаются после «Сохранить»', 'Сменить ответ в Telegram можно только отменой голоса и новым голосом. Если новый голос пришёл в течение 5 минут после отмены, место в очереди сохраняется'].join('\n'),
     links: ['Часы игры считаются по анонсу: его длительность получает каждый, кто сыграл в привязанном турнире или игре', 'Турнир или игра, созданные с составом «из анонса», привязываются сами', 'Анонс без привязки часов не даёт, даже если опрос был'].join('\n'),
     partners: ['Напарники по одному: проценты по матчам, сыгранным в паре с этим человеком', 'Нажми на человека, откроется его статистика', SORT, ...GLOSS.slice(5)].join('\n'),
+    calc: ['Сколько матчей влезет в выбранное время при разном счёте. «Каждый»: сколько матчей сыграет каждый, если игроков больше, чем мест на кортах', 'Время подтягивается из анонса, его можно поменять: например, корт снят на 2 часа, а турнир на 1,5', 'Темп по нашему опыту: 9 матчей по 16 очков за 1,5 часа. Это 34 секунды на розыгрыш и 45 секунд на переход между матчами', 'Поэтому вдвое меньше очков не даёт вдвое больше матчей: переход остаётся. За 1 ч 15 мин по 8 очков выходит 14 матчей, а не 16', 'Корты играют одновременно, поэтому длина матча от числа игроков не зависит', 'Матчи «до N» и в геймах посчитаны для равных пар: разгромный матч короче'].join('\n'),
     partnersduo: ['Пара на пару: с кем ты был в паре и против какой пары. Проценты по матчам этой встречи, сверху самые удачные', 'Те же встречи, что в «Соперники», «Пара на пару», только крупно напарник', SORT, ...GLOSS.slice(5)].join('\n'),
     rivalspair: ['Пары соперников: оба человека вместе. Проценты по матчам против этой пары', SORT, ...GLOSS.slice(5)].join('\n'),
     rivalsduo: ['Пара на пару: с кем ты был в паре и против какой пары. Проценты по матчам этой встречи', SORT, ...GLOSS.slice(5)].join('\n'),
@@ -1960,6 +1990,12 @@
     },
     shufflePairs: () => { readDraft(); S.draft.players.sort(() => Math.random() - 0.5); render(); },
     setRounds: (n) => { readDraft(); S.draft.roundsPlanned = Number(n); render(); },
+    calcPick: (v) => {
+      const d = readDraft(), [n, r] = v.split(':').map(Number);
+      d.scoring.target = n;
+      if (d.format === 'americano' || d.format === 'fixed') d.roundsPlanned = r;
+      render();
+    },
     editName: (id) => {
       readDraft();
       S.editId = id;
@@ -2353,7 +2389,7 @@
     } else if (el.id === 'd-event') {
       const ev = byId(S.events, el.value);
       readDraft();
-      Object.assign(S.draft, ev ? { players: going(ev), fromEvent: ev.id, courts: ev.courts, date: ev.date } : { fromEvent: '' });
+      Object.assign(S.draft, ev ? { players: going(ev), fromEvent: ev.id, courts: ev.courts, date: ev.date, minutes: evMinutes(ev) } : { fromEvent: '' });
       render();
     } else if (el.id === 't-date' && el.value) {
       const t = S.view.t;

@@ -595,3 +595,16 @@ test('по очкам: при равных очках выше доля выиг
   const tie = tour('americano', 4, 1, { scoring: { type: 'total', target: 14 }, rounds: [m(['p1', 'p2'], ['p3', 'p4'], 7, [])] });
   assert.deepEqual(Object.values(E.statTour(tie).places), [1, 1, 1, 1]);
 });
+
+test('сколько матчей успеть: темп по опыту 14.12, 9 матчей по 16 очков за 1,5 часа', () => {
+  assert.equal(E.raceLen(4, false), 5.8125, 'гейм с золотым мячом: первый до 4');
+  assert.equal(E.raceLen(4, true), 6.75, 'больше-меньше: с перевесом в 2');
+  const rounds = (min, sc) => E.timePlan(min, sc).find((r) => r.target === sc.target).rounds;
+  assert.equal(rounds(90, { type: 'total', target: 16 }), 9);
+  assert.equal(rounds(75, { type: 'total', target: 8 }), 14, 'вдвое короче матч, но переход тот же: не 16, а 14');
+  const plan = E.timePlan(90, { type: 'total', target: 21 });
+  assert.ok(plan.some((r) => r.target === 21), 'свой счёт тоже в таблице');
+  plan.slice(1).forEach((r, i) => assert.ok(r.target > plan[i].target && r.rounds <= plan[i].rounds, 'больше очков, меньше матчей'));
+  assert.ok(E.matchSec({ type: 'first', target: 16 }) > E.matchSec({ type: 'total', target: 16 }), '«до 16» дольше «16 на матч»');
+  assert.ok(E.matchSec({ type: 'bestof', target: 6, deuce: 'adv' }) > E.matchSec({ type: 'bestof', target: 6, deuce: 'golden' }));
+});

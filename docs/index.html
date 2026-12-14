@@ -167,6 +167,9 @@
   td.r { white-space: nowrap; }
   th { color: var(--hint); font-weight: 600; font-size: 13px; line-height: 18px; }
   td.r, th.r { text-align: right; }
+  .calc tr[data-act] { cursor: pointer; }
+  .calc td:first-child { white-space: nowrap; }
+  .calc tr.cur td { color: var(--link); font-weight: 600; }
   .pick { padding: 6px 12px; border-radius: 12px; background: var(--bg2); }
   .pick.sel { outline: 2px solid var(--btn); }
   /* Экран загрузки: мяч прыгает, пока сервер узнаёт, кто открыл, и отдаёт данные. Вкладки появляются уже под роль */
@@ -401,8 +404,8 @@
 <div id="toast"></div>
 <div id="sheet" class="sheet" hidden></div>
 <!-- ?v= меняем при каждой выкладке: иначе телефон может взять старые скрипты из кэша -->
-<script src="engine.js?v=60"></script>
-<script src="cards.js?v=60"></script>
-<script src="app.js?v=60"></script>
+<script src="engine.js?v=61"></script>
+<script src="cards.js?v=61"></script>
+<script src="app.js?v=61"></script>
 </body>
 </html>

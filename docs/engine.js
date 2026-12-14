@@ -100,6 +100,55 @@
     return { k, cycle, low, extra: total % N, fair: total % N === 0 };
   }
 
+  // Сколько матчей успеть за время. Темп по опыту Кости (14.12): «за 1,5 часа спокойно 9 матчей по 16 очков».
+  // Розыгрыш очка с подачей и сбором мячей 34 с, переход между матчами 45 с: 16 очков = 9 мин 49 с, 9 матчей = 88 мин.
+  // Корты играют одновременно, поэтому время матча от числа игроков не зависит
+  const PACE = { point: 34, gap: 45 };
+
+  // Сколько розыгрышей в среднем до победы, первый до n, каждый розыгрыш 50 на 50. lead2: с перевесом в 2
+  function raceLen(n, lead2) {
+    const memo = {};
+    const f = (a, b) => {
+      if (lead2 ? Math.max(a, b) >= n && Math.abs(a - b) >= 2 : Math.max(a, b) >= n) return 0;
+      if (lead2 && a === b && a >= n - 1) return 4; // ровно с перевесом в 2: 2 + 0,5 × снова ровно
+      const k = a + '|' + b;
+      return k in memo ? memo[k] : (memo[k] = 1 + (f(a + 1, b) + f(a, b + 1)) / 2);
+    };
+    return f(0, 0);
+  }
+  // Гейм: золотой мяч это первый до 4. Больше-меньше: с перевесом в 2. Star Point: после двух «ровно» решающий мяч,
+  // от 40:40 в среднем 3,25 розыгрыша вместо 4, а до 40:40 доходит 20 геймов из 64
+  const gameLen = (deuce) => (deuce === 'adv' ? raceLen(4, true) : deuce === 'star' ? raceLen(4, true) - (20 / 64) * 0.75 : raceLen(4, false));
+  // Сет до N геймов по FIP: с перевесом в 2, при N:N тай-брейк до 7 с перевесом в 2. Короткий сет (до 2, до 3)
+  // играют без перевеса: кто первый выиграл N геймов
+  function setLen(n, deuce) {
+    const g = gameLen(deuce), tb = raceLen(7, true), memo = {};
+    if (n < 4) return raceLen(n, false) * g;
+    const f = (a, b) => {
+      if (Math.max(a, b) >= n && Math.abs(a - b) >= 2) return 0;
+      if (a === n && b === n) return tb;
+      const k = a + '|' + b;
+      return k in memo ? memo[k] : (memo[k] = g + (f(a + 1, b) + f(a, b + 1)) / 2);
+    };
+    return f(0, 0);
+  }
+  // Розыгрышей в матче: «N на матч» ровно N очков, остальное в среднем при равных парах (неравные матчи короче)
+  function ralliesOf(sc) {
+    const n = Number(sc.target) || 1;
+    return sc.type === 'total' ? n : sc.type === 'first' ? raceLen(n, false) : sc.type === 'games' ? n * gameLen(sc.deuce) : setLen(n, sc.deuce);
+  }
+  // Матч вместе с переходом, в секундах
+  const matchSec = (sc) => Math.round(ralliesOf(sc) * PACE.point + PACE.gap);
+  // Варианты счёта для калькулятора: обычные для режима и текущий. rounds: сколько матчей влезает в minutes
+  const PACE_TARGETS = { total: [8, 10, 12, 14, 16, 18, 20, 24], first: [6, 8, 10, 12, 14, 16], games: [2, 3, 4, 5, 6, 8], bestof: [3, 4, 5, 6] };
+  function timePlan(minutes, sc) {
+    const list = PACE_TARGETS[sc.type].concat(PACE_TARGETS[sc.type].includes(sc.target) ? [] : [sc.target]).sort((a, b) => a - b);
+    return list.map((target) => {
+      const sec = matchSec({ type: sc.type, target, deuce: sc.deuce });
+      return { target, sec, rounds: Math.floor((minutes * 60) / sec) };
+    });
+  }
+
   // Матчей по умолчанию: целое число кругов отдыха и не меньше 10, а если круг длинный, то один круг
   function defaultRounds(N, C) {
     const { cycle } = restPlan(N, C, 1);
@@ -801,7 +850,7 @@
     return { start, games, bal, clubIn, clubLeft: clubIn - games.reduce((s, g) => s + g.cost, 0) };
   }
 
-  const Engine = { MONEY, ledger, hoursIn, FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, rankOf, rankText, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, whist, roman, participation, evenIn, partnerRepeats };
+  const Engine = { MONEY, ledger, hoursIn, PACE, raceLen, matchSec, timePlan, FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, rankOf, rankText, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, whist, roman, participation, evenIn, partnerRepeats };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else root.Engine = Engine;
 })(this);
