@@ -746,7 +746,9 @@ test('удалить из чата: карточки и опрос отдель�
 test('варианты «на карточку»: идёт выбравший любой отмеченный, галочки меняются и после голосов, тексты после публикации нет', () => {
   const { f, gs, push } = adminReady();
   const H = (action, data) => gs.handle(Object.assign({ action }, data), BOSS);
-  const ev = H('saveEvent', { event: { date: '2026-12-09', time: '09:30', length: '2 часа', courts: 2, options: ['2 часа', '1,5 часа', 'Не иду'], on_card: [1, 0, 1, 7] } }).event;
+  // дата через 3 дня от сегодня: перерисовка карточек только у анонсов не старше вчера, фиксированная дата устаревает
+  const soon = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
+  const ev = H('saveEvent', { event: { date: soon, time: '09:30', length: '2 часа', courts: 2, options: ['2 часа', '1,5 часа', 'Не иду'], on_card: [1, 0, 1, 7] } }).event;
   assert.deepEqual(ev.on_card, [0, 1], 'без повторов и несуществующих номеров');
   assert.throws(() => H('saveEvent', { event: Object.assign({}, ev, { on_card: [] }) }), /хотя бы один вариант/);
   const pollId = H('publishPoll', { eventId: ev.id }).event.poll_id;
