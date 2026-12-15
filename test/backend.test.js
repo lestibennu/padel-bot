@@ -676,6 +676,7 @@ test('завершённый турнир: завершают автор и ор
   const t = as(MISHA, 'saveTournament', { tournament: Object.assign(tour4('tf', ids), { editors: ['6'], rankBy: 'wins' }) }).tournament;
   assert.equal(t.rankBy, 'wins');
   assert.equal(as(MISHA, 'saveTournament', { tournament: Object.assign(tour4('tx', ids), { rankBy: 'любое' }) }).tournament.rankBy, '', 'неизвестное правило не сохраняем');
+  assert.equal(as(MISHA, 'saveTournament', { tournament: Object.assign(tour4('tl', ids), { rankBy: 'level' }) }).tournament.rankBy, 'level', 'по силе игры');
 
   // Глеб с правом вносить счёт не меняет ни правило мест, ни правила счёта
   const g = as(GLEB, 'getTournament', { id: 'tf' }).tournament;

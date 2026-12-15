@@ -599,8 +599,10 @@
 
   // По чему место в таблице, выбирают при создании турнира. points: очки или геймы, wins: выигранные матчи, ничья за половину.
   // Сет у нас и есть матч («сет до N»), поэтому «по сетам» это wins. Не выбрали: личный зачёт по очкам, пары по победам
-  const rankOf = (t) => t.rankBy || (FORMATS[t.format].teamTable ? 'wins' : 'points');
-  const rankText = (t) => (rankOf(t) === 'wins' ? (t.scoring.type === 'bestof' ? 'по выигранным сетам' : 'по выигранным матчам')
+  // level: по силе игры, «сыграл на» (ВК турнира). Только где каждый сам за себя: в постоянной паре силу не разделить
+  const LEVEL_FORMATS = { americano: true, mexicano: true };
+  const rankOf = (t) => (t.rankBy === 'level' && !LEVEL_FORMATS[t.format] ? '' : t.rankBy) || (FORMATS[t.format].teamTable ? 'wins' : 'points');
+  const rankText = (t) => (rankOf(t) === 'level' ? 'по силе игры' : rankOf(t) === 'wins' ? (t.scoring.type === 'bestof' ? 'по выигранным сетам' : 'по выигранным матчам')
     : SCORING[t.scoring.type].unit === 'games' ? 'по геймам' : 'по очкам');
 
   // Таблица. Личный зачёт по очкам: сумма, а если матчей сыграно поровну не у всех, то среднее за матч. По победам так же:
@@ -608,7 +610,7 @@
   // При равных очках выше доля выигранных матчей (так в правилах американо), при равных победах доля очков, дальше личные встречи, дальше общее место
   function standings(t) {
     const pairs = !!FORMATS[t.format].teamTable;
-    const rows = {}, done = [];
+    const rows = {}, done = [], scores = [];
     (pairs ? t.teams.map((_, i) => i) : t.players).forEach((id) => (rows[id] = { id, played: 0, wins: 0, draws: 0, losses: 0, pf: 0, pa: 0 }));
     for (const r of t.rounds) {
       for (const m of r.matches) {
@@ -617,6 +619,7 @@
         const bad = scoreIssue(t.scoring, sc[0], sc[1]);
         if (bad && bad.level === 'error') continue;
         const [sa, sb] = sc;
+        if (!pairs) scores.push([m.a, m.b, sa, sb]);
         const sides = pairs ? [[[m.ta], sa, sb], [[m.tb], sb, sa]] : [[m.a, sa, sb], [m.b, sb, sa]];
         done.push([sides[0][0], sides[1][0], Math.sign(sa - sb)]);
         for (const [who, f, a] of sides) {
@@ -653,7 +656,14 @@
       if (r) for (const i of a) for (const j of b) if (rows[i] && rows[j] && tie(rows[i]) === tie(rows[j])) { rows[i].h2h += r; rows[j].h2h -= r; }
     }
     // ключ места: у кого он одинаковый, те делят место в статистике
-    const key = (x) => [x.main, second(x), x.h2h];
+    // По силе игры: выше ВК турнира. Место только у сыгравших хотя бы половину медианы матчей, остальные ниже их:
+    // иначе можно уйти посреди вечера, пока первый. Личные встречи и второе правило тут не нужны, ВК почти не бывает равной
+    if (by === 'level') {
+      const vk = tourStrength(scores).vk, played = list.map((x) => x.played).filter(Boolean).sort((a, b) => a - b);
+      const med = played.length ? played[Math.floor((played.length - 1) / 2)] : 0;
+      list.forEach((x) => { x.vk = x.id in vk ? vk[x.id] : 0; x.few = !x.played || x.played < RATING.quota * med; x.main = x.vk; });
+    }
+    const key = by === 'level' ? (x) => [x.few ? 0 : 1, Math.round(x.vk * 1e6) / 1e6] : (x) => [x.main, second(x), x.h2h];
     list.sort((x, y) => { const a = key(x), b = key(y), i = a.findIndex((v, j) => v !== b[j]); return i < 0 ? 0 : b[i] - a[i]; });
     list.byAverage = avg;
     list.by = by;
@@ -779,6 +789,81 @@
   // Матчи игрока с его стороны: своя пара, соперники, очки за (f) и против (g)
   const sideMatches = (st, who) => st.matches.map(([a, b, sa, sb]) => (a.includes(who) ? { mine: a, them: b, f: sa, g: sb, t: st } : b.includes(who) ? { mine: b, them: a, f: sb, g: sa, t: st } : null)).filter(Boolean);
 
+  /* ---------- сила игры и рейтинг ---------- */
+
+  // Сила за турнир по методу наименьших квадратов (Massey): у каждого сила = среднее по его матчам
+  // (разница в счёте + сила соперников − сила напарника), сумма сил турнира 0. Разница пересчитана на матч до 16 очков.
+  // ВК = 0,8 × сила по очкам + 0,2 × 6,5 × сила по победам (победа +1, поражение −1): победы весят пятую часть,
+  // 6,5 уравнивает разброс сил по очкам и по победам. Шкала для людей: 1,79 + 0,2 × сила, подобрана по нашим турнирам
+  // до 15.12.2026 так, чтобы сильнейшие были около 2,25, как в Playtomic. Рейтинг: после турнира сдвигается к «сыграл на»
+  // на вес турнира = его матчи / (они же + прошлые матчи, не больше 40). Проверено моделью в research/
+  const RATING = { win: 6.5, w: 0.2, cap: 40, base: 1.787, scale: 0.2032, quota: 0.5 };
+  const levelOf = (s) => RATING.base + RATING.scale * s;
+
+  // ms: [[своя пара, соперники, разница для своей пары]]
+  function massey(ms) {
+    const r = {}, my = {};
+    ms.forEach(([a, b, d]) => [[a, b, d], [b, a, -d]].forEach(([x, y, v]) => x.forEach((p, i) => {
+      r[p] = 0;
+      (my[p] = my[p] || []).push([v, x[1 - i], y]);
+    })));
+    const ids = Object.keys(my), at = (p) => (p != null && p in r ? r[p] : 0);
+    for (let it = 0; it < 3000; it++) {
+      let moved = 0;
+      for (const p of ids) {
+        const next = my[p].reduce((s, [v, mate, them]) => s + v + at(them[0]) + at(them[1]) - at(mate), 0) / my[p].length;
+        moved = Math.max(moved, Math.abs(next - r[p]));
+        r[p] = next;
+      }
+      const mu = ids.reduce((s, p) => s + r[p], 0) / ids.length;
+      ids.forEach((p) => (r[p] -= mu));
+      if (moved < 1e-9) break;
+    }
+    return r;
+  }
+
+  // matches: [[a, b, sa, sb]] → vo по очкам, vp по победам, vk = ВК
+  function tourStrength(matches) {
+    const ms = matches.map(([a, b, sa, sb]) => [a, b, Number(sa), Number(sb)]).filter(([, , sa, sb]) => sa + sb > 0);
+    const vo = massey(ms.map(([a, b, sa, sb]) => [a, b, ((sa - sb) * 16) / (sa + sb)]));
+    const vp = massey(ms.map(([a, b, sa, sb]) => [a, b, Math.sign(sa - sb)]));
+    const vk = {};
+    Object.keys(vo).forEach((p) => (vk[p] = (1 - RATING.w) * vo[p] + RATING.w * RATING.win * vp[p]));
+    return { vo, vp, vk, ms };
+  }
+
+  // tours: турниры из statTour по порядку. Шаг турнира на игрока: before и after (сила до и после), res (сыграл на, в силе),
+  // share (вес турнира), n (матчей), exp (прошлых матчей в весе), vo и vp. Новичок начинает со среднего рейтинга
+  function rating(tours) {
+    const R = {}, N = {}, steps = [];
+    for (const t of tours) {
+      const s = tourStrength(t.matches), ids = Object.keys(s.vk), known = Object.keys(R);
+      if (!ids.length) continue;
+      const avg = known.length ? known.reduce((x, p) => x + R[p], 0) / known.length : 0;
+      const start = (p) => (p in R ? R[p] : avg), field = ids.reduce((x, p) => x + start(p), 0) / ids.length, rows = {};
+      ids.forEach((p) => {
+        const n = s.ms.filter(([a, b]) => a.includes(p) || b.includes(p)).length, exp = Math.min(N[p] || 0, RATING.cap);
+        const before = start(p), res = s.vk[p] + field, share = n / (n + exp);
+        R[p] = before + share * (res - before);
+        N[p] = (N[p] || 0) + n;
+        rows[p] = { isNew: !known.includes(p), before, res, share, n, exp, vo: s.vo[p], vp: s.vp[p], after: R[p] };
+      });
+      steps.push({ id: t.id, date: t.date, field, rows, s });
+    }
+    return { R, N, steps };
+  }
+
+  // Матчи игрока в шаге: разница на 16 (got) и что набрал бы средний игрок с тем же напарником против тех же (exp)
+  function ratingMatches(step, p) {
+    const vo = step.s.vo, at = (q) => (q != null && q in vo ? vo[q] : 0);
+    return step.s.ms.map(([a, b, sa, sb]) => {
+      const side = a.includes(p) ? [a, b, sa, sb] : b.includes(p) ? [b, a, sb, sa] : null;
+      if (!side) return null;
+      const [mine, them, f, g] = side, mate = mine.find((q) => q !== p);
+      return { f, g, mate, them, got: ((f - g) * 16) / (f + g), exp: at(mate) - at(them[0]) - at(them[1]) };
+    }).filter(Boolean);
+  }
+
   // Доля побед: ничья за половину победы
   const rateOf = (list) => (list.length ? list.reduce((s, m) => s + (m.f > m.g ? 1 : m.f === m.g ? 0.5 : 0), 0) / list.length : 0);
 
@@ -871,7 +956,7 @@
     return { start, games, bal, clubIn, spends, clubLeft: clubAll - games.reduce((s, g) => s + g.cost, 0) };
   }
 
-  const Engine = { MONEY, ledger, hoursIn, PACE, raceLen, matchSec, roundsIn, paceOf, FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, rankOf, rankText, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, whist, roman, participation, evenIn, partnerRepeats };
+  const Engine = { RATING, LEVEL_FORMATS, levelOf, tourStrength, rating, ratingMatches, MONEY, ledger, hoursIn, PACE, raceLen, matchSec, roundsIn, paceOf, FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, rankOf, rankText, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, whist, roman, participation, evenIn, partnerRepeats };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else root.Engine = Engine;
 })(this);

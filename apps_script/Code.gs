@@ -857,7 +857,7 @@ const ACTIONS = {
     } else t.owner = who.id;
     // анонс задаётся при создании, дальше его меняет только организатор через linkTour: страница с устаревшим турниром не затрёт
     t.event = old ? old.event || '' : String(t.event || '');
-    if (!old) t.rankBy = ['points', 'wins'].indexOf(t.rankBy) >= 0 ? t.rankBy : '';
+    if (!old) t.rankBy = ['points', 'wins', 'level'].indexOf(t.rankBy) >= 0 ? t.rankBy : '';
     t.finished = false; // завершают только через finishTour
     // начало ставит страница при создании турнира, дальше время меняет только setTimes
     t.started = old ? old.started || '' : Date.parse(t.started) > 0 ? new Date(Date.parse(t.started)).toISOString() : '';

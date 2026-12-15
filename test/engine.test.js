@@ -637,3 +637,33 @@ test('темп по сыгранным турнирам: заведённый т
   assert.equal(E.paceOf([tour(2, 10), tour(10, 60 * 24), { scoring: sc, rounds: done(10), started: at(0) }]).n, 0, 'меньше 3 раундов, создан накануне, без конца: не считаем');
   assert.ok(E.roundsIn(95, sc, 0.8) > E.roundsIn(95, sc), 'быстрее темп, больше матчей');
 });
+
+test('сила игры: ВК по очкам и победам, места по силе и зачёт от половины матчей, рейтинг шагами', () => {
+  // четверо по кругу: p1 всегда выигрывает 12:4, p5 сыграл один матч и ушёл
+  const t = { format: 'americano', players: ['p1', 'p2', 'p3', 'p4', 'p5'], courts: 1, rankBy: 'level', scoring: { type: 'total', target: 16 },
+    rounds: [
+      { matches: [{ a: ['p1', 'p2'], b: ['p3', 'p4'], sa: 12, sb: 4 }] },
+      { matches: [{ a: ['p1', 'p3'], b: ['p2', 'p4'], sa: 12, sb: 4 }] },
+      { matches: [{ a: ['p1', 'p4'], b: ['p2', 'p3'], sa: 12, sb: 4 }] },
+      { matches: [{ a: ['p5', 'p2'], b: ['p3', 'p4'], sa: 16, sb: 0 }] },
+    ] };
+  const table = E.standings(t);
+  assert.equal(table.by, 'level');
+  assert.equal(table[0].id, 'p1', 'сильнейший первый');
+  assert.equal(table[table.length - 1].id, 'p5', 'один матч из медианы 3: меньше половины, ниже всех, хоть и выиграл 16:0');
+  assert.ok(table[table.length - 1].few && !table[0].few);
+  const s = E.tourStrength(t.rounds.map((r) => { const m = r.matches[0]; return [m.a, m.b, m.sa, m.sb]; }));
+  const sum = Object.values(s.vk).reduce((x, v) => x + v, 0);
+  assert.ok(Math.abs(sum) < 1e-6, 'сумма сил турнира ноль');
+  for (const p of Object.keys(s.vk)) assert.ok(Math.abs(s.vk[p] - (0.8 * s.vo[p] + 1.3 * s.vp[p])) < 1e-9, 'ВК = 0,8 ВО + 1,3 ВП');
+  // ВО = среднее по матчам (разница − что набрал бы средний игрок на этом месте)
+  const st = E.rating([{ id: 'x', date: '2026-12-01', matches: s.ms }]), ms = E.ratingMatches(st.steps[0], 'p1');
+  assert.ok(Math.abs(ms.reduce((x, m) => x + m.got - m.exp, 0) / ms.length - s.vo.p1) < 1e-6);
+  // второй турнир: вес = матчи / (матчи + прошлые), рейтинг идёт к «сыграл на»
+  const two = E.rating([{ id: 'x', date: '2026-12-01', matches: s.ms }, { id: 'y', date: '2026-12-02', matches: s.ms }]), r = two.steps[1].rows.p1;
+  assert.equal(r.share, 3 / 6);
+  assert.ok(Math.abs(r.after - (r.before + 0.5 * (r.res - r.before))) < 1e-12);
+  assert.ok(two.steps[0].rows.p1.isNew && !r.isNew);
+  // у пар силу не разделить: «по силе игры» там не действует
+  assert.equal(E.rankOf({ format: 'roundrobin', rankBy: 'level' }), 'wins');
+});
