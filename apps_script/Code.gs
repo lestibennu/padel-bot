@@ -859,6 +859,9 @@ const ACTIONS = {
     t.event = old ? old.event || '' : String(t.event || '');
     if (!old) t.rankBy = ['points', 'wins'].indexOf(t.rankBy) >= 0 ? t.rankBy : '';
     t.finished = false; // завершают только через finishTour
+    // начало ставит страница при создании турнира, дальше время меняет только setTimes
+    t.started = old ? old.started || '' : Date.parse(t.started) > 0 ? new Date(Date.parse(t.started)).toISOString() : '';
+    t.ended = old ? old.ended || '' : '';
     t.editors = (t.editors || []).map(String).filter((x, i, a) => x !== t.owner && a.indexOf(x) === i);
     t.rev = Number(old ? old.rev || 0 : 0) + 1;
     writeTour(t);
@@ -952,9 +955,25 @@ const ACTIONS = {
     if (!t) throw new Error('Турнир не найден, его могли удалить');
     if (!canManage(t, who)) throw new Error('Завершить или вернуть турнир могут только автор и организатор');
     t.finished = !!finished;
+    // конец турнира для темпа в «Сколько успеем»; поправленное вручную время не затираем
+    if (t.finished && !t.ended) t.ended = new Date().toISOString();
     t.rev = Number(t.rev || 0) + 1;
     writeTour(t);
     notifyOwner(t, who, t.finished ? 'завершает турнир' : 'возвращает турнир, счёт снова можно менять');
+    return { tournament: t };
+  },
+
+  // Начало и конец турнира: по ним считается темп в «Сколько успеем». Правят автор и организатор, и у завершённого тоже
+  setTimes: ({ id, started, ended }, who) => {
+    const t = findTour(id);
+    if (!t) throw new Error('Турнир не найден, его могли удалить');
+    if (!canManage(t, who)) throw new Error('Время турнира правят только автор и организатор');
+    const s = Date.parse(started), e = Date.parse(ended);
+    if (!(s > 0) || !(e > s) || e - s > 12 * 36e5) throw new Error('Конец должен быть позже начала и не дальше 12 часов от него');
+    t.started = new Date(s).toISOString();
+    t.ended = new Date(e).toISOString();
+    t.rev = Number(t.rev || 0) + 1;
+    writeTour(t);
     return { tournament: t };
   },
 
@@ -1064,7 +1083,7 @@ function botName() {
 
 // Участнику чата можно только это, остальное только организатору
 // Писать в чаты (расписания, итоги, опросы, карточки) может только организатор
-const MEMBER_ACTIONS = ['state', 'getTournament', 'addPlayers', 'saveTournament', 'setScore', 'finishTour', 'renameTour', 'deleteTournament'];
+const MEMBER_ACTIONS = ['state', 'getTournament', 'addPlayers', 'saveTournament', 'setScore', 'finishTour', 'setTimes', 'renameTour', 'deleteTournament'];
 const READ_ACTIONS = ['state', 'getTournament'];
 
 // Сыграл хотя бы в одном турнире или игре: только такие участники создают турниры и вносят счёт

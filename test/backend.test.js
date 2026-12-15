@@ -356,6 +356,25 @@ test('турнир участника: менять могут автор, вы�
   assert.ok(as(MISHA, 'deleteTournament', { id: 'tm' }).ok);
 });
 
+test('время турнира: начало от страницы при создании, конец при завершении, правят автор и организатор', () => {
+  const { as } = chatReady();
+  const ids = as(MISHA, 'addPlayers', { names: ['А', 'Б', 'В', 'Г'] }).players.map((p) => p.id);
+  const t = as(MISHA, 'saveTournament', { tournament: Object.assign(tour4('tt', ids), { started: '2026-12-16T12:00:00.000Z', ended: '2026-12-16T09:00:00.000Z', editors: ['6'] }) }).tournament;
+  assert.equal(t.started, '2026-12-16T12:00:00.000Z');
+  assert.equal(t.ended, '', 'конец со страницы не берём');
+  const again = as(MISHA, 'saveTournament', { tournament: Object.assign({}, t, { started: '2026-12-01T00:00:00.000Z' }) }).tournament;
+  assert.equal(again.started, '2026-12-16T12:00:00.000Z', 'начало меняет только setTimes');
+  as(MISHA, 'setScore', { id: 'tt', ri: 0, mi: 0, a: [ids[0], ids[1]], b: [ids[2], ids[3]], sa: 9, sb: 7 });
+  const fin = as(MISHA, 'finishTour', { id: 'tt', finished: true }).tournament;
+  assert.ok(Date.parse(fin.ended) > 0, 'конец ставит завершение');
+  assert.match(as(GLEB, 'setTimes', { id: 'tt', started: '2026-12-16T12:00:00Z', ended: '2026-12-16T13:35:00Z' }).error, /только автор и организатор/);
+  assert.match(as(MISHA, 'setTimes', { id: 'tt', started: '2026-12-16T13:00:00Z', ended: '2026-12-16T12:00:00Z' }).error, /позже начала/);
+  const set = as(MISHA, 'setTimes', { id: 'tt', started: '2026-12-16T12:00:00Z', ended: '2026-12-16T13:35:00Z' }).tournament;
+  assert.equal(set.ended, '2026-12-16T13:35:00.000Z', 'у завершённого турнира время править можно');
+  as(MISHA, 'finishTour', { id: 'tt', finished: false });
+  assert.equal(as(MISHA, 'finishTour', { id: 'tt', finished: true }).tournament.ended, '2026-12-16T13:35:00.000Z', 'поправленный конец повторное завершение не затирает');
+});
+
 test('счёт по матчам: два корта одновременно не затирают друг друга, старая версия не пишется поверх', () => {
   const { as } = chatReady();
   const ids = as(ADMIN, 'addPlayers', { names: ['1', '2', '3', '4', '5', '6', '7', '8'] }).players.map((p) => p.id);

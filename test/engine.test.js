@@ -625,3 +625,15 @@ test('сколько матчей успеть: темп по опыту 14.12, 
   assert.ok(E.matchSec({ type: 'first', target: 16 }) > E.matchSec({ type: 'total', target: 16 }), '«до 16» дольше «16 на матч»');
   assert.ok(E.matchSec({ type: 'bestof', target: 6, deuce: 'adv' }) > E.matchSec({ type: 'bestof', target: 6, deuce: 'golden' }));
 });
+
+test('темп по сыгранным турнирам: заведённый темп как ещё один турнир', () => {
+  const sc = { type: 'total', target: 16 }, sec = E.matchSec(sc), done = (n) => Array.from({ length: n }, () => ({ matches: [{ sa: 9, sb: 7 }] }));
+  const at = (min) => new Date(Date.parse('2026-12-16T19:00:00Z') + min * 6e4).toISOString();
+  const tour = (rounds, min) => ({ scoring: sc, rounds: done(rounds), started: at(0), ended: at(min) });
+  assert.deepEqual(E.paceOf([]), { k: 1, n: 0 }, 'без записанного времени темп как заведён');
+  const fast = tour(12, (12 * sec * 0.8) / 60);
+  assert.equal(Math.round(E.paceOf([fast]).k * 100), 90, 'раунд на 20% быстрее: после одного турнира середина, 0,9');
+  assert.equal(E.paceOf([fast, fast, fast, fast, fast, fast, fast]).k.toFixed(3), ((1 + 5 * 0.8) / 6).toFixed(3), 'берём последние 5');
+  assert.equal(E.paceOf([tour(2, 10), tour(10, 60 * 24), { scoring: sc, rounds: done(10), started: at(0) }]).n, 0, 'меньше 3 раундов, создан накануне, без конца: не считаем');
+  assert.ok(E.roundsIn(95, sc, 0.8) > E.roundsIn(95, sc), 'быстрее темп, больше матчей');
+});

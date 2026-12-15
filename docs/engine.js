@@ -138,9 +138,25 @@
     return sc.type === 'total' ? n : sc.type === 'first' ? raceLen(n, false) : sc.type === 'games' ? n * gameLen(sc.deuce) : setLen(n, sc.deuce);
   }
   // Матч вместе с переходом, в секундах
-  const matchSec = (sc) => Math.round(ralliesOf(sc) * PACE.point + PACE.gap);
+  // k: ваш темп из paceOf, 1 значит как в PACE
+  const matchSec = (sc, k = 1) => Math.round((ralliesOf(sc) * PACE.point + PACE.gap) * k);
   // Сколько матчей влезает в minutes
-  const roundsIn = (minutes, sc) => Math.floor((minutes * 60) / matchSec(sc));
+  const roundsIn = (minutes, sc, k = 1) => Math.floor((minutes * 60) / matchSec(sc, k));
+
+  // Темп по турнирам с записанным временем: во сколько раз раунд дольше (больше 1) или короче, чем по PACE.
+  // Заведённый темп считается ещё одним турниром: после первого вечера выходит середина между ним и сыгранным.
+  // Берём последние 5. Меньше 3 раундов или темп вдвое-втрое мимо (турнир создали накануне) не считаем
+  function paceOf(tours) {
+    const fs = tours.filter((t) => t.started && t.ended && t.scoring && SCORING[t.scoring.type])
+      .sort((a, b) => (a.started < b.started ? -1 : 1))
+      .map((t) => {
+        const n = (t.rounds || []).filter(roundDone).length, sec = (Date.parse(t.ended) - Date.parse(t.started)) / 1000;
+        return n >= 3 ? sec / n / matchSec(t.scoring) : NaN;
+      })
+      .filter((f) => f > 0.4 && f < 2.5)
+      .slice(-5);
+    return { k: (1 + fs.reduce((s, f) => s + f, 0)) / (1 + fs.length), n: fs.length };
+  }
 
   // Матчей по умолчанию: целое число кругов отдыха и не меньше 10, а если круг длинный, то один круг
   function defaultRounds(N, C) {
@@ -855,7 +871,7 @@
     return { start, games, bal, clubIn, spends, clubLeft: clubAll - games.reduce((s, g) => s + g.cost, 0) };
   }
 
-  const Engine = { MONEY, ledger, hoursIn, PACE, raceLen, matchSec, roundsIn, FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, rankOf, rankText, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, whist, roman, participation, evenIn, partnerRepeats };
+  const Engine = { MONEY, ledger, hoursIn, PACE, raceLen, matchSec, roundsIn, paceOf, FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, rankOf, rankText, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, whist, roman, participation, evenIn, partnerRepeats };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else root.Engine = Engine;
 })(this);

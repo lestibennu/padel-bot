@@ -553,9 +553,7 @@
   // Сколько матчей влезет в отведённое время при счёте N. N подбирается здесь же (d.calcN), «Взять» переносит счёт и число матчей в турнир
   function calcHtml(d, t) {
     const f = E.FORMATS[d.format], N = t.players.length, C = E.courtsUsed(t), fixedRounds = d.format === 'americano' || d.format === 'fixed';
-    const mins = Array.from({ length: 46 }, (_, i) => 15 + i * 5).concat(d.minutes).filter((m, i, a) => a.indexOf(m) === i).sort((a, b) => a - b);
-    const hm = (m) => (m >= 60 ? Math.floor(m / 60) + ' ч' : '') + (m % 60 ? ' ' + (m % 60) + ' мин' : '');
-    const n = d.calcN || d.scoring.target, sc = Object.assign({}, d.scoring, { target: n }), sec = E.matchSec(sc), R = E.roundsIn(d.minutes, sc);
+    const pace = E.paceOf(S.tournaments), n = d.calcN || d.scoring.target, sc = Object.assign({}, d.scoring, { target: n }), sec = E.matchSec(sc, pace.k), R = E.roundsIn(d.minutes, sc, pace.k);
     let out = `<b>Матч около ${Math.round(sec / 60)} мин</b>`;
     if (!R) out += '. Даже один матч не успеть';
     else {
@@ -573,10 +571,12 @@
     }
     const take = R && (n !== d.scoring.target || (fixedRounds && R !== t.roundsPlanned));
     return `<div class="card"><div class="row mhead"><h3 class="grow">Сколько успеем</h3>${info('calc')}</div>
-      <label>Время на ${d.format === 'fixed' ? 'игру' : 'турнир'}</label><select id="d-minutes">${mins.map((m) => `<option value="${m}"${m === d.minutes ? ' selected' : ''}>${hm(m).trim()}</option>`).join('')}</select>
+      <label for="d-minutes">Время на ${d.format === 'fixed' ? 'игру' : 'турнир'}: ${hm(d.minutes)}</label>
+      <div class="row calcn"><button class="btn ghost" data-act="minStep" data-id="-5" aria-label="На 5 минут меньше">−</button><input id="d-minutes" type="number" inputmode="numeric" min="5" max="600" value="${d.minutes}" aria-label="Минут"><button class="btn ghost" data-act="minStep" data-id="5" aria-label="На 5 минут больше">+</button></div>
       <label>Счёт: ${esc(E.SCORING[d.scoring.type].text(n))}</label>
       <div class="row calcn"><button class="btn ghost" data-act="calcStep" data-id="-1" aria-label="Меньше">−</button><input id="d-calcn" type="number" inputmode="numeric" min="1" max="99" value="${n}" aria-label="N"><button class="btn ghost" data-act="calcStep" data-id="1" aria-label="Больше">+</button></div>
       <div class="plan-line" style="margin-top:10px">${out}</div>
+      ${pace.n ? `<div class="hint" style="margin-top:4px">Темп учитывает ${cnt(pace.n, 'ваш турнир', 'ваших турнира', 'ваших турниров')} с записанным временем</div>` : ''}
       ${take ? `<div class="btns"><button class="btn ghost" data-act="calcTake" data-id="${n}:${R}">Взять в ${d.format === 'fixed' ? 'игру' : 'турнир'}</button></div>` : ''}</div>`;
   }
 
@@ -632,7 +632,7 @@
     d.scoring = { type, target, deuce: v('d-deuce') ? v('d-deuce').value : d.scoring.deuce || 'golden' };
     d.calcN = !same ? null : v('d-calcn') ? Math.min(99, Math.max(1, parseInt(v('d-calcn').value, 10) || target)) : d.calcN;
     if (v('d-rounds')) d.roundsPlanned = Number(v('d-rounds').value) || null;
-    if (v('d-minutes')) d.minutes = Number(v('d-minutes').value);
+    if (v('d-minutes')) d.minutes = Math.min(600, Math.max(5, parseInt(v('d-minutes').value, 10) || d.minutes));
     d.double = v('d-double') ? v('d-double').checked : d.double;
     return d;
   }
@@ -668,6 +668,7 @@
 
   const pct = (x) => Math.round(x * 100) + '%';
   const hrs = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
+  const hm = (m) => ((m >= 60 ? Math.floor(m / 60) + '\u00a0ч' : '') + (m % 60 ? ' ' + (m % 60) + '\u00a0мин' : '')).trim();
   // Часы: длительность анонса получает каждый, кто сыграл в привязанном к нему турнире или игре. Анонс один раз, сколько бы игр к нему ни было
   function hoursOf(who, items) {
     const evs = new Set(items.filter((x) => x.places[who] != null).map((x) => (byId(S.tournaments, x.id) || {}).event).filter(Boolean));
@@ -729,7 +730,7 @@
     options: ['На карточку: выбравшие этот вариант идут на карточку и в «Кто идёт»', 'Можно отметить несколько, например «2 часа» и «1,5 часа». Тогда в «Кто идёт» у каждого видно, что он выбрал', 'В опросе можно выбрать несколько вариантов. Игрок идёт на карточку, если среди них есть вариант с галочкой', 'После публикации опроса тексты вариантов не меняются: Telegram их не правит. Галочки можно менять всегда, голоса пересчитаются после «Сохранить»', 'Сменить ответ в Telegram можно только отменой голоса и новым голосом. Если новый голос пришёл в течение 5 минут после отмены, место в очереди сохраняется'].join('\n'),
     links: ['Часы игры считаются по анонсу: его длительность получает каждый, кто сыграл в привязанном турнире или игре', 'Турнир или игра, созданные с составом «из анонса», привязываются сами', 'Анонс без привязки часов не даёт, даже если опрос был'].join('\n'),
     partners: ['Напарники по одному: проценты по матчам, сыгранным в паре с этим человеком', 'Нажми на человека, откроется его статистика', SORT, ...GLOSS.slice(5)].join('\n'),
-    calc: ['Сколько матчей влезет в выбранное время при счёте N. Меняй N кнопками − и + или впиши своё. «Взять» перенесёт счёт и число матчей в турнир', 'Если игроков больше, чем мест на кортах, видно, сколько сыграет каждый. «Поровну не выйдет»: часть сыграет на матч меньше. Так играть можно, места тогда считаются по среднему за матч (или по доле побед). Совсем честно, когда поровну: тогда и напарники распределены ровнее', 'Время подтягивается из анонса, его можно поменять: например, корт снят на 2 часа, а турнир на 1,5', 'Темп по нашему опыту: 9 матчей по 16 очков за 1,5 часа. Это 34 секунды на розыгрыш и 45 секунд на переход между матчами', 'Поэтому вдвое меньше очков не даёт вдвое больше матчей: переход остаётся. За 1 ч 15 мин по 8 очков выходит 14 матчей, а не 16', 'Гейм у равных пар в среднем 5,8 розыгрыша с золотым мячом и 6,75 с больше-меньше, это около 3,3 и 3,8 минуты. Сет: геймы до N с перевесом в 2 и тай-брейком при N:N', 'Корты играют одновременно, поэтому длина матча от числа игроков не зависит', 'Матчи «до N» и в геймах посчитаны для равных пар: разгромный матч короче'].join('\n'),
+    calc: ['Сколько матчей влезет в выбранное время при счёте N. Меняй N кнопками − и + или впиши своё. «Взять» перенесёт счёт и число матчей в турнир', 'Если игроков больше, чем мест на кортах, видно, сколько сыграет каждый. «Поровну не выйдет»: часть сыграет на матч меньше. Так играть можно, места тогда считаются по среднему за матч (или по доле побед). Совсем честно, когда поровну: тогда и напарники распределены ровнее', 'Время подтягивается из анонса, его можно поменять кнопками − и + по 5 минут или вписать своё: например, корт снят на 2 часа, а турнир на 1 ч 35 мин', 'Темп по нашему опыту: 9 матчей по 16 очков за 1,5 часа. Это 34 секунды на розыгрыш и 45 секунд на переход между матчами', 'Темп подстраивается под вас. Начало турнира записывается при «Составить расписание», конец при «Завершить турнир», поправить можно в самом турнире кнопкой «Изменить время». Заведённый темп считается одним турниром, к нему добавляются последние 5 сыгранных: после одного турнира выходит середина между заведённым и вашим', 'Поэтому вдвое меньше очков не даёт вдвое больше матчей: переход остаётся. За 1 ч 15 мин по 8 очков выходит 14 матчей, а не 16', 'Гейм у равных пар в среднем 5,8 розыгрыша с золотым мячом и 6,75 с больше-меньше, это около 3,3 и 3,8 минуты. Сет: геймы до N с перевесом в 2 и тай-брейком при N:N', 'Корты играют одновременно, поэтому длина матча от числа игроков не зависит', 'Матчи «до N» и в геймах посчитаны для равных пар: разгромный матч короче'].join('\n'),
     partnersduo: ['Пара на пару: с кем ты был в паре и против какой пары. Проценты по матчам этой встречи, сверху самые удачные', 'Те же встречи, что в «Соперники», «Пара на пару», только крупно напарник', SORT, ...GLOSS.slice(5)].join('\n'),
     rivalspair: ['Пары соперников: оба человека вместе. Проценты по матчам против этой пары', SORT, ...GLOSS.slice(5)].join('\n'),
     rivalsduo: ['Пара на пару: с кем ты был в паре и против какой пары. Проценты по матчам этой встречи', SORT, ...GLOSS.slice(5)].join('\n'),
@@ -1009,8 +1010,28 @@
   const W = { match: ['матч', 'матча', 'матчей'] };
   const wdl3 = (x) => `${x.w}-${x.d}-${x.l}`;
 
+  // Месяц «m:2026-12» и квартал «q:2026-4»: точные границы, сравнение с прошлым месяцем или кварталом
+  const QN = ['I', 'II', 'III', 'IV'], MONTH_IN = ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'];
+  function periodOf(k) {
+    const [p, ym] = k.split(':'), [y, n] = ym.split('-').map(Number), q = p === 'q', len = q ? 3 : 1;
+    const from = `${y}-${String(q ? 3 * n - 2 : n).padStart(2, '0')}-01`, pf = shift(from, 0, -len), pm = Number(pf.slice(5, 7));
+    const year = y === Number(todayIso().slice(0, 4)) ? '' : ' ' + y, nm = q ? QN[n - 1] + ' квартал' : MONTH[n - 1];
+    return { range: [from, shift(shift(from, 0, len), -1, 0)], prev: [pf, shift(from, -1, 0)], title: nm[0].toUpperCase() + nm.slice(1) + year,
+      label: 'За ' + nm + year, prevText: q ? `в ${QN[(pm + 2) / 3 - 1]} квартале` : `в ${MONTH_IN[pm - 1]}` };
+  }
+  const periodLabel = (k) => (k.includes(':') ? periodOf(k).label : PERIODS.find(([x]) => x === k)[2]);
+  const periodPrev = (k) => (k.includes(':') ? periodOf(k).prevText : PERIODS.find(([x]) => x === k)[3]);
+  // Месяцы и кварталы, в которых есть игры, от свежих к старым
+  function periodGroups(all) {
+    const ms = [...new Set(all.map((t) => t.date.slice(0, 7)))].sort().reverse();
+    const qs = [...new Set(ms.map((m) => m.slice(0, 5) + Math.ceil(Number(m.slice(5)) / 3)))];
+    const opt = (k) => `<option value="${k}"${S.st.period === k ? ' selected' : ''}>${esc(periodOf(k).title)}</option>`;
+    return ms.length ? `<optgroup label="По месяцам">${ms.map((m) => opt('m:' + m)).join('')}</optgroup><optgroup label="По кварталам">${qs.map((x) => opt('q:' + x)).join('')}</optgroup>` : '';
+  }
+
   function stRange() {
     const st = S.st;
+    if (st.period.includes(':')) return periodOf(st.period).range;
     if (st.period === 'all') return ['', ''];
     if (st.period === 'custom') return [st.from, st.to];
     return [st.period === '2w' ? shift(todayIso(), -14, 0) : shift(todayIso(), 0, -parseInt(st.period, 10)), ''];
@@ -1018,6 +1039,7 @@
   // такой же срок перед выбранным: с ним сравниваем, растёт ли доля побед
   function stPrev() {
     if (S.st.period === 'all') return null;
+    if (S.st.period.includes(':')) return periodOf(S.st.period).prev;
     const [from, to] = stRange();
     if (!from) return null;
     const days = Math.round((Date.parse(to || todayIso()) - Date.parse(from)) / 864e5);
@@ -1039,7 +1061,7 @@
   // Шапка: чья статистика, часы и все фильтры в одном месте. Переключатель и фильтры действуют на всё, что ниже
   function stHead(who, all) {
     const st = S.st, p = player(who) || { name: '?' }, mine = tgPlayer(S.me.id), r = stRange(), today = todayIso();
-    const label = st.period === 'custom' ? `С ${st.from ? day(st.from) : '…'} по ${day(st.to || today)}` : PERIODS.find(([k]) => k === st.period)[2];
+    const label = st.period === 'custom' ? `С ${st.from ? day(st.from) : '…'} по ${day(st.to || today)}` : periodLabel(st.period);
     const played = all.filter((t) => t.places[who] != null && inRange(t.date, r)), hours = hoursOf(who, played);
     // счёт только тот, что есть за период: фильтр подстраивается под сыгранное
     const fmts = [...new Set(all.filter((t) => t.kind === 'tour').map((t) => t.format))];
@@ -1055,7 +1077,7 @@
         <div class="hours"><span>Часов сыграно</span><b>${hrs(hours)}</b></div></div>
       ${mine && who !== mine.id && all.some((t) => t.places[mine.id] != null) ? '<button class="link" data-act="stHome">Вернуться к себе</button>' : ''}
       <div class="seg big">${[['tour', 'Турниры'], ['game', 'Игры']].map(([k, t]) => `<button class="${st.kind === k ? 'on' : ''}" data-act="stKind" data-id="${k}">${t} <span>${played.filter((x) => x.kind === k).length}</span></button>`).join('')}</div>
-      <div class="filters"><label class="dd${st.period !== '2w' ? ' on' : ''}">${label} ${caret}<select id="st-period" aria-label="Период">${PERIODS.map(([k, t]) => `<option value="${k}"${st.period === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <div class="filters"><label class="dd${st.period !== '2w' ? ' on' : ''}">${label} ${caret}<select id="st-period" aria-label="Период">${PERIODS.map(([k, t]) => `<option value="${k}"${st.period === k ? ' selected' : ''}>${t}</option>`).join('')}${periodGroups(all)}</select></label>
         ${st.kind === 'tour' ? `<label class="dd${st.format ? ' on' : ''}">${st.format ? E.FORMATS[st.format].title : 'Все форматы'} ${caret}<select id="st-format" aria-label="Формат"><option value="">Все форматы</option>${fmts.map((f) => `<option value="${f}"${st.format === f ? ' selected' : ''}>${E.FORMATS[f].title}</option>`).join('')}</select></label>` : ''}
         <label class="dd${st.score ? ' on' : ''}">${esc(scoreLabel(st.score))} ${caret}<select id="st-score" aria-label="Как считали счёт">${opt('')}${group('points', 'Очки')}${group('games', 'Геймы')}</select></label></div>
       ${st.period === 'custom' ? `<div class="grid2"><div><label for="st-from">С</label><input type="date" id="st-from" value="${esc(st.from)}"></div><div><label for="st-to">По</label><input type="date" id="st-to" value="${esc(st.to)}"></div></div>` : ''}</div>`;
@@ -1075,7 +1097,7 @@
     if (h.streak) out.push({ c: S.st.kind, k: 'Серия побед', b: h.streak.best, u: E.plural(h.streak.best, 'матч подряд', 'матча подряд', 'матчей подряд'), s: h.streak.now >= 2 ? `Сейчас ${h.streak.now} подряд` : 'Лучшая за период' });
     if (h.dry) out.push({ c: S.st.kind, k: 'Сухие победы', b: h.dry.n, u: E.plural(h.dry.n, 'раз', 'раза', 'раз'), s: `Последняя ${h.dry.last.f}:0, ${kindName(h.dry.last.t)}, ${day(h.dry.last.t.date)}` });
     if (h.top) out.push({ c: 'tour', k: h.top.places[who] === 1 ? 'Победа в турнире' : 'Лучший турнир', b: `${h.top.places[who]} место из ${h.top.n}`, s: `${kindName(h.top)}, ${day(h.top.date)}` });
-    if (h.grow) out.push({ k: 'Доля побед растёт', b: pct(h.grow.now), s: `${PERIODS.find(([k]) => k === S.st.period)[3]}: ${pct(h.grow.before)}` });
+    if (h.grow) out.push({ k: 'Доля побед растёт', b: pct(h.grow.now), s: `${periodPrev(S.st.period)}: ${pct(h.grow.before)}` });
     if (h.month) out.push({ k: 'Лучший месяц', b: MONTH[h.month.month], s: `${pct(h.month.rate)} побед, ${cnt(h.month.played, ...W.match)}` });
     if (h.leader) out.push({ c: h.leader.m.t.kind, k: 'Победа над лидером', b: name(h.leader.id), s: `выигрывает ${pct(h.leader.rate)} матчей, а тут ${h.leader.m.f}:${h.leader.m.g}` });
     if (!out.length) return '';
@@ -1110,11 +1132,11 @@
     const top3 = list.filter((t) => t.places[who] <= 3).length;
     return `<div class="tiles"><div class="tile"><span class="lbl">Медали</span><div class="medals">${medals.map((c, i) => `<span class="medal m${i + 1}${c ? '' : ' zero'}">${c}</span>`).join('')}</div></div>${unitTiles(ms)}
       <div class="tile"><span class="lbl">В тройке</span><b>${pct(top3 / list.length)}</b><span>${top3} из ${cnt(list.length, 'турнира', 'турниров', 'турниров')}</span></div></div>
-      <div class="tt tours"><span class="h l">Место</span><span class="h l">Турнир</span><span class="h">Из</span><span class="h">В-Н-П</span>
+      <div class="tt tours"><span class="h l">Место</span><span class="h l">Турнир</span><span class="h">M</span><span class="h">В-Н-П</span>
       ${shown.map((t) => {
         const mine = E.sideMatches(t, who), x = unitOf(mine, 'rounds'), open = S.st.open === t.id;
         return `<button class="trow" data-act="stOpen" data-id="${esc(t.id)}" aria-expanded="${open}"><span><span class="medal m${t.places[who] <= 3 ? t.places[who] : 0}">${t.places[who]}</span></span>
-          <span class="tn"><b>${esc(t.name ? numbered(t, t.name) : kindName(t))}</b><small>${day(t.date)}, ${scoreText(t)}</small></span><span class="r">${t.n}</span><span class="r">${wdl3(x)}</span></button>
+          <span class="tn"><b>${esc(t.name ? numbered(t, t.name) : kindName(t))}</b><small>${day(t.date)}, ${t.pairs ? cnt(t.n, 'пара', 'пары', 'пар') : cnt(t.n, 'игрок', 'игрока', 'игроков')}, ${scoreText(t)}</small></span><span class="r">${mine.length}</span><span class="r">${wdl3(x)}</span></button>
           ${open ? `<div class="tfull">${stMatches(t, mine, who)}</div>` : ''}`;
       }).join('')}</div>
       ${list.length > 5 ? `<button class="link" data-act="stAll" data-id="tours">${S.st.all.tours ? 'Свернуть' : `Все ${list.length}`}</button>` : ''}`;
@@ -1399,6 +1421,17 @@
       <div class="btns"><button class="btn" data-act="saveRules">Сохранить</button><button class="btn ghost" data-act="cancelRules">Отмена</button></div>`;
   }
 
+  // Начало ставится при создании, конец при «Завершить». По ним темп в «Сколько успеем», поправить может автор
+  const clock = (iso) => (iso ? new Date(iso).toTimeString().slice(0, 5) : '');
+  function timesHtml(t, manage) {
+    if (manage && S.timesEdit === t.id) return `<div class="grid2" style="margin-top:8px"><div><label for="t-start">Начали</label><input type="time" id="t-start" value="${clock(t.started)}"></div><div><label for="t-end">Закончили</label><input type="time" id="t-end" value="${clock(t.ended)}"></div></div>
+      <div class="btns"><button class="btn" data-act="saveTimes">Сохранить</button><button class="btn ghost" data-act="cancelTimes">Отмена</button></div>`;
+    if (!manage && !t.started) return '';
+    const n = t.rounds.filter(E.roundDone).length, min = t.started && t.ended ? Math.round((Date.parse(t.ended) - Date.parse(t.started)) / 6e4) : 0;
+    const text = min > 0 ? `Играли ${clock(t.started)}–${clock(t.ended)}, ${hm(min)}${n >= 3 ? `, матч в среднем ${String(Math.round((min / n) * 10) / 10).replace('.', ',')} мин` : ''}` : t.started ? `Начали в ${clock(t.started)}` : 'Время не записано';
+    return `<div class="row" style="margin-top:4px"><span class="hint grow">${esc(text)}</span>${manage ? '<button class="btn ghost small" data-act="editTimes">Изменить время</button>' : ''}</div>`;
+  }
+
   function tourView(t) {
     // «здесь можно честно закончить» нужно, только когда кто-то отдыхает: иначе поровну после каждого матча
     const resting = t.rounds.some((r) => r.rest.length);
@@ -1427,6 +1460,7 @@
           : `<div class="row" style="margin:4px 0;min-height:44px"><h2 class="grow" style="margin:0">${esc(tourTitle(t))}</h2>${manage ? '<button class="icon" data-act="renameTour" aria-label="Переименовать">✎</button>' : ''}</div>`}
         ${edit ? `<div class="row" style="margin-top:4px"><span class="hint">Дата</span><input type="date" id="t-date" value="${esc(t.date)}" style="width:auto"></div>`
           : `<div class="hint">${esc(dateLabel(t.date))}</div>`}
+        ${timesHtml(t, manage)}
         <div class="row"><div class="rules-line grow">${esc(E.rulesText(t))}</div>
           ${edit && manage && !t.rounds.some(scored) && !rulesOpen ? '<button class="btn ghost small" data-act="editRules">Изменить</button>' : ''}</div>
         ${rulesOpen ? rulesEditHtml(t) : ''}
@@ -1989,7 +2023,7 @@
     createGame: () => run(async () => {
       const d = S.gdraft;
       const t = { id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: d.name.trim(), format: 'game', mode: d.mode, courts: d.courts, date: d.date, event: d.fromEvent || '',
-        players: d.players.slice(), pairs: d.mode === 'fixed' ? d.pairs.map((p) => p.slice()) : [], scoring: Object.assign({}, d.scoring), double: false, rounds: [] };
+        players: d.players.slice(), pairs: d.mode === 'fixed' ? d.pairs.map((p) => p.slice()) : [], scoring: Object.assign({}, d.scoring), double: false, rounds: [], started: new Date().toISOString() };
       if (d.mode === 'fixed') t.players = t.pairs.flat();
       const plan = gamePlan(d);
       if (!plan) throw new Error(d.mode === 'fixed' ? 'Составь хотя бы 2 пары' : 'Нужно хотя бы 4 игрока');
@@ -2021,6 +2055,11 @@
     },
     shufflePairs: () => { readDraft(); S.draft.players.sort(() => Math.random() - 0.5); render(); },
     setRounds: (n) => { readDraft(); S.draft.roundsPlanned = Number(n); render(); },
+    minStep: (k) => {
+      const d = readDraft();
+      d.minutes = Math.min(600, Math.max(5, d.minutes + Number(k)));
+      render();
+    },
     calcStep: (k) => {
       const d = readDraft();
       d.calcN = Math.min(99, Math.max(1, (d.calcN || d.scoring.target) + Number(k)));
@@ -2038,6 +2077,7 @@
     createTour: () => run(async () => {
       const t = draftTour(readDraft());
       t.id = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      t.started = new Date().toISOString();
       E.generate(t);
       S.view = { type: 'tour', t: await saveTour(t) };
       render();
@@ -2105,6 +2145,18 @@
       S.nameEdit = null;
       render();
     },
+    editTimes: () => { S.timesEdit = S.view.t.id; render(); },
+    cancelTimes: () => { S.timesEdit = null; render(); },
+    saveTimes: () => run(async () => {
+      const t = S.view.t, at = (id) => { const v = document.getElementById(id).value; return v ? new Date(`${t.date}T${v}`).toISOString() : ''; };
+      const s0 = at('t-start');
+      let e = at('t-end');
+      if (!s0 || !e) throw new Error('Укажи и начало, и конец');
+      if (e <= s0) e = new Date(Date.parse(e) + 864e5).toISOString(); // закончили после полуночи
+      putTour((await api('setTimes', { id: t.id, started: s0, ended: e })).tournament);
+      S.timesEdit = null;
+      render();
+    }, 'Время сохранено'),
     saveName: () => run(async () => {
       putTour((await api('renameTour', { id: S.view.t.id, name: document.getElementById('t-name').value })).tournament);
       S.nameEdit = null;
