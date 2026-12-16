@@ -726,6 +726,7 @@
       'Потом рейтинг сдвигается к этому числу на вес турнира: его матчи / (они же + прошлые матчи, но не больше 40). Новичок сразу встаёт на свой первый турнир',
       'Не пришёл: рейтинг стоит, линия на графике ровная, без точки. Пунктир: средний рейтинг у всех сейчас',
       'Идущий турнир рейтинг не двигает: считается, когда турнир завершён. Фильтры стоят ниже рейтинга и на него не действуют',
+      'Доверие: 10% за каждый турнир в рейтинге, 100% с 10-го. После одного турнира рейтинг ещё грубый, к 10-му почти перестаёт уточняться',
       'Точка на графике: нажми, покажет турнир и изменение. «Сравнить»: до трёх человек на графике и в таблице',
       'Как посчитан каждый турнир: «По турнирам», нажми на изменение'].join('\n'),
     units: GLOSS.join('\n'),
@@ -1269,8 +1270,8 @@
   function rateExplain(step, p) {
     const q = step.rows[p], K = E.RATING, t = E.levelOf(q.res), b = E.levelOf(q.before), a = E.levelOf(q.after), tour = byId(S.tournaments, step.id);
     const kp = K.scale * (1 - K.w), kw = K.scale * K.w * K.win, c2 = (x) => x.toFixed(2).replace('.', ',');
-    const w = r2(kw * q.vp), f = r2(K.scale * step.field), pts = r2(kp * r2(q.vo)), xw = (q.n * q.vp) / 2, d = r2(r2(a) - r2(b));
-    const first = Object.values(step.rows).every((x) => x.isNew), one = (x) => sgn(x, 1), fl = E.levelOf(step.field);
+    const w = r2(kw * q.vp), f = r2(K.scale * step.field), pts = r2(kp * r2(q.vo)), d = r2(r2(a) - r2(b));
+    const first = Object.values(step.rows).every((x) => x.isNew), fl = E.levelOf(step.field);
     const line = (v, text, cls, total) => `<div class="fl${total ? ' tot' : ''}"><b class="${cls || ''}">${v}</b><span>${text}</span></div>`;
     const s1 = [
       line(n2(K.base), 'средний игрок'),
@@ -1285,23 +1286,27 @@
         line('× ' + Math.round(q.share * 100) + '%', `вес: ${q.n} / (${q.n} + ${q.exp} прошлых ${E.plural(q.exp, 'матч', 'матча', 'матчей')})`),
         line((r2(diff * q.share) === d ? '= ' : '≈ ') + sgn(d), `рейтинг ${n2(b)} → ${n2(a)}`, toneCls(d), true)];
     })();
-    // матч: разница − сила напарника + сила соперников = вклад; сила здесь из этого турнира, очков за матч сверх среднего
-    const vo = step.s.vo, at = (x) => r2(Math.round((vo[x] || 0) * 10) / 10), r1 = (x) => Math.round(x * 10) / 10;
+    // матчи: итог матча − сила напарника + сила соперников = вклад, среднее вкладов = очки или победы в шаге 1.
+    // Сила из этого турнира: очки за матч сверх среднего или победы за матч (+1 победа, 0 ничья, −1 поражение)
+    const win = S.mt === 'win', vs = win ? step.s.vp : step.s.vo, dg = win ? 2 : 1, rd = (x) => Math.round(x * 10 ** dg) / 10 ** dg;
+    const num = (x) => sgn(x, dg), at = (x) => (x == null ? 0 : rd(vs[x] || 0)), list = E.ratingMatches(step, p);
     let sum = 0, exact = 0;
-    const ms = E.ratingMatches(step, p).map((m) => {
-      const dd = r1(m.got), mt = m.mate == null ? 0 : at(m.mate), op = r1(at(m.them[0]) + at(m.them[1])), c = r1(dd - mt + op);
+    const ms = list.map((m) => {
+      const res = win ? Math.sign(m.f - m.g) : rd(m.got), mt = at(m.mate), op = rd(at(m.them[0]) + at(m.them[1])), c = rd(res - mt + op);
       sum += c;
-      exact += m.got - m.exp;
-      return `<span class="sc ${m.f > m.g ? 'up' : m.f < m.g ? 'dn' : ''}">${m.f}:${m.g}</span><span>${one(dd).replace(/,0$/, '')}</span><span class="nm"><b>${one(mt)}</b><small>${esc(m.mate == null ? '' : name(m.mate))}</small></span><span class="nm"><b>${one(op)}</b><small>${m.them.map((x) => esc(name(x))).join(', ')}</small></span><b class="${toneCls(c / 10)}">${one(c)}</b>`;
+      exact += (win ? res : m.got) - (vs[m.mate] || 0) + (vs[m.them[0]] || 0) + (vs[m.them[1]] || 0);
+      return `<span class="nm"><span>${esc(m.mate == null ? '' : name(m.mate))}</span><small>${m.them.map((x) => esc(name(x))).join(', ')}</small></span><span class="sc ${m.f > m.g ? 'up' : m.f < m.g ? 'dn' : ''}">${m.f}:${m.g}</span><span>${win ? sgn(res, 0) : num(res).replace(/,0$/, '')}</span><span>${num(mt)}</span><span>${num(op)}</span><b class="${toneCls(c)}">${num(c)}</b>`;
     });
-    const odd = E.ratingMatches(step, p).some((m) => m.f + m.g !== 16);
+    const odd = list.some((m) => m.f + m.g !== 16), same = Math.abs(sum - exact) < 0.6 / 10 ** dg;
     return `<div class="fx"><div class="fh"><b>${esc(name(p))}, ${tour ? day(tour.date) : ''}</b><span>${q.isNew ? 'первый турнир, ' + n2(a) : `${n2(b)} → ${n2(a)}, <b class="${toneCls(d)}">${sgn(d)}</b>`}</span></div>
       <div class="fs">1. На сколько сыгран турнир</div>${s1.join('')}
-      <div class="hint">За матч: очки и победы сверх того, что ждали с такими напарниками и соперниками. По победам за ${q.n} ${E.plural(q.n, 'матч', 'матча', 'матчей')} это на ${sgn(Math.abs(xw), 1).replace('+', '')} ${xw >= 0 ? 'больше' : 'меньше'} (${q.n} × ${sgn(Math.abs(q.vp)).replace('+', '')} / 2: победа +1, поражение −1). Множители: очко за матч весит 0,2 уровня, очкам 80% (0,2 × 0,8 = ${c2(kp)}), победам 20%, победа равна 6,5 очка (0,2 × 0,2 × 6,5 = ${c2(kw)})</div>
+      <div class="hint">Очки и победы за матч: сверх ожидания с такими напарниками и соперниками, по матчам в таблице ниже. Множители: очко за матч весит 0,2 уровня, +1 победа за матч такой же отрыв от среднего, как +6,5 очка, очкам 80% веса, победам 20%. Отсюда 0,2 × 0,8 = ${c2(kp)} и 0,2 × 6,5 × 0,2 = ${c2(kw)}</div>
       <div class="fs">2. Как сдвинулся рейтинг</div>${s2.join('')}
-      <div class="fs">Очки по матчам</div><div class="hint">Разница в счёте − сила напарника + сила соперников = вклад. Сила: на сколько очков за матч человек лучше среднего в этом турнире${odd ? '. Счёт пересчитан на матч до 16 очков' : ''}</div>
-      <div class="mt"><span class="mh">Счёт</span><span class="mh">Разн.</span><span class="mh">− напарник</span><span class="mh">+ соперники</span><span class="mh">= вклад</span>${ms.join('')}
-      <span class="sum">Сумма ${Math.abs(sum - exact) < 0.05 ? '' : '≈ '}${sgn(exact)} / ${ms.length} = ${sgn(exact / ms.length)} за матч: это очки в шаге 1${Math.abs(sum - exact) < 0.05 ? '' : '. Строки округлены до десятых, поэтому сумма по ним чуть другая'}</span></div></div>`;
+      <div class="fs">По матчам</div>
+      <div class="seg">${[['pts', 'Очки'], ['win', 'Победы']].map(([k, tt]) => `<button class="${(win ? 'win' : 'pts') === k ? 'on' : ''}" data-act="mTab" data-id="${k}">${tt}</button>`).join('')}</div>
+      <div class="hint">${win ? 'Итог: победа +1, ничья 0, поражение −1. Сила: на сколько побед за матч человек лучше среднего в этом турнире' : `Разница в счёте. Сила: на сколько очков за матч человек лучше среднего в этом турнире${odd ? '. Счёт пересчитан на матч до 16 очков' : ''}`}</div>
+      <div class="mt"><span class="mh">Напарник<small>соперники</small></span><span class="mh">Счёт</span><span class="mh">${win ? 'Итог' : 'Разн.'}</span><span class="mh">−&nbsp;нап.</span><span class="mh">+&nbsp;соп.</span><span class="mh">=&nbsp;вклад</span>${ms.join('')}
+      <span class="sum">Сумма ${same ? '' : '≈ '}${sgn(exact)} / ${ms.length} = ${sgn(exact / ms.length)} за матч: это ${win ? 'победы' : 'очки'} в шаге 1${same ? '' : '. Строки округлены, поэтому сумма по ним чуть другая'}</span></div></div>`;
   }
 
   // Ячейка турнира: изменение рейтинга и рейтинг после, в первом турнире «старт»
@@ -1317,7 +1322,7 @@
   function stRating(who) {
     const all = ratingAll(), R = all.R, st = S.st;
     if (!(who in R)) return '';
-    const steps = all.steps, ids = Object.keys(R).sort((x, y) => R[y] - R[x]), lv = (p) => E.levelOf(R[p]);
+    const steps = all.steps, ids = Object.keys(R).sort((x, y) => R[y] - R[x]), lv = (p) => E.levelOf(R[p]), nt = steps.filter((x) => x.rows[who]).length;
     const avg = ids.reduce((x, p) => x + lv(p), 0) / ids.length;
     const sel = (st.rsel || []).filter((p) => p !== who && p in R).slice(0, 3), shown = [who].concat(sel), color = (p) => RCOL[shown.indexOf(p)];
     // ось по видимым линиям и среднему: от минимума до максимума плюс 10% размаха
@@ -1359,6 +1364,7 @@
     }).join('');
     return `<div class="card rt"><div class="row"><h3 class="grow">Рейтинг</h3>${info('rating')}</div>
       <div class="rbig"><b>${n2(lv(who))}</b><span class="grow"></span><button class="dd${sel.length ? ' on' : ''}" data-act="rPick" aria-expanded="${!!st.rpick}">${sel.length ? 'Сравнить: ' + sel.length : 'Сравнить'} ${caret}</button></div>
+      <div class="tr"><b>Доверие ${Math.round(Math.min(1, nt / E.RATING.trust) * 100)}%</b>: ${nt < E.RATING.trust ? nt + ' из ' + E.RATING.trust + ' турниров' : nt + ' ' + E.plural(nt, 'турнир', 'турнира', 'турниров')}</div>
       ${pick}<div class="rleg">${legend}</div>${svg}
       <div class="rtab"><div class="rr h" style="${cols}"><span class="hint">По турнирам</span>${shown.map((p) => `<span><i style="background:${color(p)}"></i>${esc(name(p))}</span>`).join('')}</div>${rows}</div>
       ${mine.length > 5 ? `<button class="link" data-act="stAll" data-id="rt">${st.all.rt ? 'Свернуть' : `Все ${mine.length}`}</button>` : ''}</div>`;
@@ -2398,6 +2404,7 @@
     stAll: (k) => { S.st.all[k] = !S.st.all[k]; render(); },
     stMonth: (n) => { const k = monthShift(S.st.period, Number(n)); if (k <= curMonth()) { S.st.period = k; S.st.open = ''; render(); } },
     rPick: () => { S.st.rpick = !S.st.rpick; render(); },
+    mTab: (k) => { S.mt = k; render(); },
     rTip: (k) => { S.st.rtip = S.st.rtip === k ? '' : k; render(); },
     rSel: (id) => {
       const st = S.st, sel = (st.rsel || []).filter((p) => p !== st.who);

@@ -346,6 +346,7 @@
   .rt .rbig { display: flex; align-items: center; gap: 12px; }
   .rt .rbig > b { font-size: 34px; line-height: 40px; font-variant-numeric: tabular-nums; }
   .rt .rbig .dd { flex: none; width: auto; min-height: 40px; }
+  .rt .tr { margin-top: -6px; color: var(--hint); font-size: 13px; line-height: 18px; } .rt .tr b { color: var(--text); font-weight: 600; }
   .rleg { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; line-height: 18px; }
   .rleg .lg { display: inline-flex; align-items: center; gap: 6px; }
   .rleg i, .rr.h i { width: 18px; height: 2px; border-radius: 2px; flex: none; }
@@ -372,18 +373,20 @@
   .fx { display: grid; gap: 4px; padding: 12px; margin: 2px 0 8px; border-radius: 12px; background: var(--bg2); grid-column: 1 / -1; text-align: left; }
   .fx .fh { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; font-size: 15px; }
   .fx .fh span { color: var(--hint); font-size: 13px; } .fx .fh span b { font-size: 13px; }
+  .fx .seg { margin: 2px 0; }
   .fx .fs { margin-top: 8px; font-size: 13px; line-height: 18px; font-weight: 700; }
   .fx > .hint { font-size: 12px; line-height: 16px; }
   .fl { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 10px; align-items: baseline; font-size: 13px; line-height: 18px; }
   .fl b { text-align: right; white-space: nowrap; font-size: 15px; font-variant-numeric: tabular-nums; }
   .fl.tot { border-top: 1px solid var(--line); padding-top: 4px; }
-  .mt { display: grid; grid-template-columns: 36px 30px minmax(0, 1fr) minmax(0, 1.2fr) 46px; column-gap: 6px; align-items: center; font-size: 13px; line-height: 16px; font-variant-numeric: tabular-nums; }
-  .mt > * { padding: 5px 0; border-top: 1px solid var(--line); min-width: 0; }
-  .mt .mh { border-top: 0; color: var(--hint); font-size: 11px; font-weight: 600; white-space: nowrap; }
-  .mt > :nth-child(5n+2), .mt > :nth-child(5n) { text-align: right; }
+  .mt { display: grid; grid-template-columns: minmax(0, 1fr) repeat(5, auto); column-gap: 0; align-items: center; margin-top: 4px; font-size: 13px; line-height: 16px; font-variant-numeric: tabular-nums; }
+  .mt > * { padding: 5px 0 5px 7px; border-top: 1px solid var(--line); min-width: 0; text-align: right; white-space: nowrap; }
+  .mt > .nm, .mt > :first-child, .mt > .sum { padding-left: 0; text-align: left; }
+  .mt .mh { border-top: 0; align-self: end; color: var(--hint); font-size: 11px; line-height: 14px; font-weight: 600; }
+  .mt .mh small { display: block; font-weight: 400; }
   .mt .sc { font-weight: 700; }
-  .mt .nm { display: grid; } .mt .nm small { color: var(--hint); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mt .sum { grid-column: 1 / -1; color: var(--hint); font-size: 12px; }
+  .mt .nm { display: grid; } .mt .nm > * { overflow: hidden; text-overflow: ellipsis; } .mt .nm small { color: var(--hint); font-size: 11px; line-height: 14px; }
+  .mt .sum { white-space: normal; text-align: left; grid-column: 1 / -1; color: var(--hint); font-size: 12px; }
   .rsec { margin-top: 16px; display: grid; gap: 8px; }
   .rsec h3 { margin: 0; font-size: 17px; }
   .rtt { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; }
@@ -460,8 +463,8 @@
 <div id="toast"></div>
 <div id="sheet" class="sheet" hidden></div>
 <!-- ?v= меняем при каждой выкладке: иначе телефон может взять старые скрипты из кэша -->
-<script src="engine.js?v=67"></script>
-<script src="cards.js?v=67"></script>
-<script src="app.js?v=67"></script>
+<script src="engine.js?v=68"></script>
+<script src="cards.js?v=68"></script>
+<script src="app.js?v=68"></script>
 </body>
 </html>

@@ -659,6 +659,9 @@ test('сила игры: ВК по очкам и победам, места по
   // ВО = среднее по матчам (разница − что набрал бы средний игрок на этом месте)
   const st = E.rating([{ id: 'x', date: '2026-12-01', matches: s.ms }]), ms = E.ratingMatches(st.steps[0], 'p1');
   assert.ok(Math.abs(ms.reduce((x, m) => x + m.got - m.exp, 0) / ms.length - s.vo.p1) < 1e-6);
+  // ВП так же: среднее по матчам (итог +1/0/−1 − ВП напарника + ВП соперников), это обещает таблица «Победы» в расчёте
+  const vp = st.steps[0].s.vp;
+  assert.ok(Math.abs(ms.reduce((x, m) => x + Math.sign(m.f - m.g) - (vp[m.mate] || 0) + vp[m.them[0]] + vp[m.them[1]], 0) / ms.length - s.vp.p1) < 1e-6);
   // второй турнир: вес = матчи / (матчи + прошлые), рейтинг идёт к «сыграл на»
   const two = E.rating([{ id: 'x', date: '2026-12-01', matches: s.ms }, { id: 'y', date: '2026-12-02', matches: s.ms }]), r = two.steps[1].rows.p1;
   assert.equal(r.share, 3 / 6);
