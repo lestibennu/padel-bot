@@ -349,28 +349,50 @@
   .rt .tr { margin-top: -6px; color: var(--hint); font-size: 13px; line-height: 18px; } .rt .tr b { color: var(--text); font-weight: 600; }
   .rleg { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; line-height: 18px; }
   .rleg .lg { display: inline-flex; align-items: center; gap: 6px; }
-  .rleg i, .rr.h i { width: 18px; height: 2px; border-radius: 2px; flex: none; }
+  .rleg i { width: 18px; height: 2px; border-radius: 2px; flex: none; }
   .rleg .me { font-weight: 700; } .rleg .me i { height: 5px; }
   .rleg .avg { color: var(--hint); } .rleg .avg i { height: 0; border-top: 2px dashed var(--hint); }
   .rchart { width: 100%; height: auto; display: block; overflow: visible; }
   .rchart text { font-size: 11px; fill: var(--hint); }
   .rchart .hit { fill: transparent; cursor: pointer; }
-  .rchart .tip rect { fill: var(--sheet); stroke: var(--line); } .rchart .tip text { fill: var(--text); font-size: 12px; } .rchart .tip text.b { font-weight: 700; }
-  .rt .rlist { width: auto; margin-top: 8px; }
-  .rtab { display: grid; }
-  .rr { display: grid; gap: 6px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line2); }
-  .rr.h { border-top: 0; align-items: end; padding-top: 0; }
-  .rr.h > span:not(.hint) { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; font-size: 12px; line-height: 16px; font-weight: 600; overflow: hidden; white-space: nowrap; }
-  .rr.h i { width: 10px; height: 3px; }
-  .rc { display: grid; justify-items: center; align-content: center; min-height: 44px; border-radius: 10px; background: var(--bg2); color: var(--text); padding: 2px 0; }
-  .rc.on { background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--btn); }
-  .rc b { font-size: 15px; line-height: 20px; font-variant-numeric: tabular-nums; }
-  .rc small { font-size: 12px; line-height: 16px; color: var(--hint); font-variant-numeric: tabular-nums; }
-  .rc.off { background: none; color: var(--hint); font-size: 12px; }
+  .rchart .rsel { stroke: var(--line); stroke-width: 2; stroke-linecap: round; }
+  .rchart text.on { fill: var(--text); font-weight: 700; }
+  .rnav { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line2); padding-top: 12px; }
+  .rnav .grow { display: grid; text-align: center; } .rnav .grow b { font-size: 17px; line-height: 22px; } .rnav .grow small { color: var(--hint); font-size: 13px; line-height: 18px; }
+  .rrow { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 6px 0; border-top: 1px solid var(--line2); background: none; color: var(--text); text-align: left; font-weight: 400; }
+  .rbody > .rrow:first-child { border-top: 0; }
+  .rrow i { width: 18px; height: 2px; border-radius: 2px; flex: none; } .rrow.me i { height: 5px; } .rrow.me .grow { font-weight: 700; }
+  .rrow .rd { display: grid; justify-items: end; font-variant-numeric: tabular-nums; } .rrow .rd b { font-size: 17px; line-height: 22px; } .rrow .rd small { color: var(--hint); font-size: 12px; line-height: 16px; }
+  .rrow.off .rd b { color: var(--hint); font-size: 15px; font-weight: 600; } .rrow.off { padding-right: 22px; }
+  .rrow .caret { color: var(--hint); } .rrow.on .caret { transform: rotate(180deg); }
+  .rpl { display: grid; grid-template-columns: 22px 44px minmax(0, 1fr) auto auto; column-gap: 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .rpl > * { display: flex; align-items: center; min-height: 40px; border-top: 1px solid var(--line2); min-width: 0; }
+  .rpl > .h { min-height: 0; border-top: 0; padding-bottom: 6px; align-items: flex-end; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--hint); }
+  .rpl .r { justify-content: flex-end; } .rpl .n, .rpl .off { color: var(--hint); } .rpl .mv { font-size: 12px; font-weight: 700; color: var(--hint); } .rpl .mv.up { color: var(--ok); } .rpl .mv.dn { color: var(--danger); }
+  .rpl .nm { display: block; line-height: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rpl .me { font-weight: 700; }
+  .rbody + .hint, .rpl + .hint { margin-top: 8px; }
+  .fi { display: grid; gap: 10px; font-size: 14px; line-height: 20px; }
+  .fi h3 { margin: 0; }
+  .fi .blk { display: grid; gap: 10px; padding: 14px; border-radius: 14px; background: var(--bg2); }
+  .fi .bh { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; line-height: 21px; }
+  .fi .bh span { width: 26px; height: 26px; border-radius: 50%; background: var(--btn); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; flex: none; }
+  .fi .eq { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .fi .ch { display: inline-flex; align-items: center; min-height: 28px; padding: 2px 8px; border-radius: 8px; background: var(--card); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .fi .ch.res { background: var(--btn); color: #fff; }
+  .fi .k { display: inline-flex; align-items: center; min-height: 24px; padding: 0 7px; border-radius: 7px; background: var(--brand-soft); color: var(--link); font-weight: 700; font-size: 13px; }
+  .fi .op { color: var(--hint); font-weight: 600; }
+  .fi .fr { display: inline-flex; flex-direction: column; font-size: 13px; line-height: 17px; text-align: center; font-variant-numeric: tabular-nums; }
+  .fi .fr span { padding: 0 4px; } .fi .fr span:first-child { border-bottom: 1px solid currentColor; }
+  .fi .ex { padding: 8px 10px; border-radius: 10px; background: var(--card); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+  .fi .fn { color: var(--hint); font-size: 13px; line-height: 18px; }
+  .fi .why { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; align-items: start; font-size: 13px; line-height: 18px; } .fi .why .k { justify-self: start; }
+  .fi .fa { width: 16px; height: 18px; justify-self: center; color: var(--hint); }
+  .fi .avgs { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; font-size: 13px; line-height: 18px; } .fi .avgs b { text-align: right; font-variant-numeric: tabular-nums; }
+  .fi .gloss { padding-top: 4px; }
   .st .per { flex: 1 1 100%; display: flex; gap: 8px; }
   .st .per .dd { flex: 1; }
-  .st .per .arr { flex: none; width: 44px; min-height: 44px; border-radius: 999px; background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--text); font-size: 20px; }
-  .st .per .arr:disabled { opacity: .35; }
+  .st .per .arr, .rnav .arr { flex: none; width: 44px; min-height: 44px; border-radius: 999px; background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--text); font-size: 20px; }
+  .st .per .arr:disabled, .rnav .arr:disabled { opacity: .35; }
   .fx { display: grid; gap: 4px; padding: 12px; margin: 2px 0 8px; border-radius: 12px; background: var(--bg2); grid-column: 1 / -1; text-align: left; }
   .fx .fh { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; font-size: 15px; }
   .fx .fh span { color: var(--hint); font-size: 13px; } .fx .fh span b { font-size: 13px; }
@@ -466,8 +488,8 @@
 <div id="toast"></div>
 <div id="sheet" class="sheet" hidden></div>
 <!-- ?v= меняем при каждой выкладке: иначе телефон может взять старые скрипты из кэша -->
-<script src="engine.js?v=71"></script>
-<script src="cards.js?v=71"></script>
-<script src="app.js?v=71"></script>
+<script src="engine.js?v=72"></script>
+<script src="cards.js?v=72"></script>
+<script src="app.js?v=72"></script>
 </body>
 </html>
