@@ -356,6 +356,7 @@
   .rchart text { font-size: 11px; fill: var(--hint); }
   .rchart .hit { fill: transparent; cursor: pointer; }
   .rchart .tip rect { fill: var(--sheet); stroke: var(--line); } .rchart .tip text { fill: var(--text); font-size: 12px; } .rchart .tip text.b { font-weight: 700; }
+  .rt .rlist { width: auto; margin-top: 8px; }
   .rtab { display: grid; }
   .rr { display: grid; gap: 6px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line2); }
   .rr.h { border-top: 0; align-items: end; padding-top: 0; }
@@ -377,6 +378,7 @@
   .fx .fs { margin-top: 8px; font-size: 13px; line-height: 18px; font-weight: 700; }
   .fx > .hint { font-size: 12px; line-height: 16px; }
   .fl { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 10px; align-items: baseline; font-size: 13px; line-height: 18px; }
+  .fl span small { display: block; color: var(--hint); font-size: 12px; line-height: 16px; }
   .fl b { text-align: right; white-space: nowrap; font-size: 15px; font-variant-numeric: tabular-nums; }
   .fl.tot { border-top: 1px solid var(--line); padding-top: 4px; }
   .mt { display: grid; grid-template-columns: minmax(0, 1fr) repeat(5, auto); column-gap: 0; align-items: stretch; margin-top: 4px; font-size: 13px; line-height: 16px; font-variant-numeric: tabular-nums; }
@@ -411,6 +413,7 @@
   .st .trow.few > span, .st .tt > .n.few { opacity: .45; }
   .st .tt .r { justify-content: flex-end; padding-left: 6px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .st .tt .pc { font-weight: 700; }
+  .st .tt .rtc, .st .tt .h[data-id$="|rt"] { padding-right: 14px; } .st .tt .h[data-id$="|rt"] .ar { right: 14px; }
   .st .tt .n { padding-right: 8px; color: var(--hint2); font-variant-numeric: tabular-nums; }
   .st .tt.tours .trow > span:first-child, .st .tt.tours .h:first-child, .st .tt.board .h:first-child { padding-right: 8px; }
   .st .tn { display: flex; flex-direction: column; justify-content: center; align-items: flex-start !important; min-width: 0; }
@@ -463,8 +466,8 @@
 <div id="toast"></div>
 <div id="sheet" class="sheet" hidden></div>
 <!-- ?v= меняем при каждой выкладке: иначе телефон может взять старые скрипты из кэша -->
-<script src="engine.js?v=70"></script>
-<script src="cards.js?v=70"></script>
-<script src="app.js?v=70"></script>
+<script src="engine.js?v=71"></script>
+<script src="cards.js?v=71"></script>
+<script src="app.js?v=71"></script>
 </body>
 </html>

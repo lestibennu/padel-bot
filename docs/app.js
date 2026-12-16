@@ -721,14 +721,19 @@
   ];
   const SORT = 'Сортировка: нажми на заголовок столбца, ещё раз, чтобы перевернуть';
   const INFO = {
-    rating: ['Рейтинг: уровень игры по всем турнирам американо и мексиканки, шкала как в Playtomic. Средний игрок 1,79',
-      'После турнира два шага. Сначала: на сколько сыгран турнир. Очки и победы за матч с поправкой на напарников и соперников: победы переводим в очки (× 6,5), смешиваем 80% очков и 20% побед, переводим в уровни (× 0,2) и прибавляем к 1,79 вместе с поправкой на состав',
-      'Потом рейтинг сдвигается к этому числу на вес турнира: его матчи / (они же + прошлые матчи, но не больше 40). Новичок сразу встаёт на свой первый турнир',
-      'Не пришёл: рейтинг стоит, линия на графике ровная, без точки. Пунктир: средний рейтинг у всех сейчас',
+    rating: ['Рейтинг: уровень игры по всем турнирам американо и мексиканки, шкала как в Playtomic',
+      'После турнира два шага. Сначала: на сколько сыгран турнир. Потом рейтинг сдвигается к этому числу на вес турнира: его матчи / (они же + прошлые матчи, но не больше 40). Новичок сразу встаёт на свой первый турнир',
+      'Очки и победы за матч: на сколько ты лучше ожидания с такими напарниками и соперниками. Сильный напарник даёт минус: с ним выиграть легче. Сильные соперники дают плюс',
+      '× 6,5: победы переводим в очки. На наших вечерах разброс игроков по очкам в 6,5 раза шире, чем по победам, поэтому +1 победа за матч это как +6,5 очка',
+      '0,8 и 0,2: в результате турнира очкам 80% веса, победам 20%. С такой долей побед места почти так же точны, как по одним очкам',
+      '× 0,2: шкала уровней. 5 очков за матч сверх среднего это целый уровень',
+      'Средний на турнире: средний рейтинг тех, кто пришёл, до турнира. У каждого турнира он свой. 1,79: с этого числа шкала началась, это средний на первом турнире',
+      'Пунктир на графике: средний рейтинг у всех сейчас. Он не равен 1,79: рейтинги сдвигаются после каждого турнира',
+      'Не пришёл: рейтинг стоит, линия на графике ровная, без точки',
       'Идущий турнир рейтинг не двигает: считается, когда турнир завершён. Фильтры стоят ниже рейтинга и на него не действуют',
       'Доверие: 10% за каждый турнир в рейтинге, 100% с 10-го. После одного турнира рейтинг ещё грубый, к 10-му почти перестаёт уточняться',
-      'Точка на графике: нажми, покажет турнир и изменение. «Сравнить»: до трёх человек на графике и в таблице',
-      'Как посчитан каждый турнир: «По турнирам», нажми на изменение'].join('\n'),
+      'Точка на графике: нажми, покажет турнир и изменение. «Сравнить»: до трёх человек на графике и в изменениях по турнирам',
+      'Как посчитан каждый турнир: «Изменения по турнирам», нажми на изменение'].join('\n'),
     units: GLOSS.join('\n'),
     board: ['Все, кто играл с выбранными наверху фильтрами: период, формат и счёт', 'Рейт.: рейтинг на конец периода, по нему таблица сначала. Пусто: в рейтинге нет, он только по американо и мексиканке', 'T: сколько турниров сыграл', 'M: сколько матчей сыграл', 'H (в играх): сколько часов наиграл. Часы идут от анонса, к которому привязан турнир или игра. 0: ни одна игра человека за период не привязана к анонсу', 'Мед: медали, сколько раз занял 1-е, 2-е и 3-е место', SORT, ...GLOSS.slice(5)].join('\n'),
     players: ['Голосующие в опросе и открывшие «Падел» появляются сами, с именем из Telegram. Фото из Telegram подтягивается само в течение минуты',
@@ -1234,7 +1239,7 @@
     return `<div class="card"><div class="row"><h3 class="grow">Все игроки</h3>${info('board')}</div>
       <div class="tt board" style="grid-template-columns:auto minmax(${tour ? 88 : 56}px,1fr) auto auto auto${tour ? ' auto' : ''}${' auto'.repeat(shares.length)}"><span class="h l">#</span><span class="h l">Игрок</span>${tour ? sortHead(scope, 'rt', 'Рейт.', cur) + sortHead(scope, 'tours', 'T', cur) : sortHead(scope, 'n', 'M', cur) + sortHead(scope, 'h', 'H', cur)}${tour ? sortHead(scope, 'medals', 'Мед', cur) : ''}${sortHead(scope, 'win', wrHead(win), cur)}${shares.map((k) => sortHead(scope, k, wrHead(k), cur)).join('')}
       ${sorted.map((x, i) => `<span class="n${x.few ? ' few' : ''}">${x.few ? '' : i + 1}</span><button class="trow${x.few ? ' few' : ''}" data-act="stWho" data-id="${esc(x.id)}"><span class="tn row" style="gap:6px">${avaHtml(player(x.id), 24)}<b class="${x.id === who ? 'me' : ''}">${esc(name(x.id))}</b></span>
-        ${tour ? `<span class="r pc">${x.rt == null ? '' : n2(x.rt)}</span>` : ''}<span class="r">${tour ? x.tours : x.n}</span>${tour ? '' : `<span class="r">${hrs(x.h)}</span>`}${tour ? `<span class="r"><span class="medals">${x.m.map((c, k) => (c ? `<span class="medal m${k + 1}">${c}</span>` : '')).join('')}</span></span>` : ''}<span class="r pc">${pct(x.win)}</span>${shares.map((k) => `<span class="r">${x[k] == null ? '' : pct(x[k])}</span>`).join('')}</button>`).join('')}</div></div>`;
+        ${tour ? `<span class="r pc rtc">${x.rt == null ? '' : n2(x.rt)}</span>` : ''}<span class="r">${tour ? x.tours : x.n}</span>${tour ? '' : `<span class="r">${hrs(x.h)}</span>`}${tour ? `<span class="r"><span class="medals">${x.m.map((c, k) => (c ? `<span class="medal m${k + 1}">${c}</span>` : '')).join('')}</span></span>` : ''}<span class="r pc">${pct(x.win)}</span>${shares.map((k) => `<span class="r">${x[k] == null ? '' : pct(x[k])}</span>`).join('')}</button>`).join('')}</div></div>`;
   }
 
   /* ---------- рейтинг: сила игры по всем турнирам ---------- */
@@ -1271,17 +1276,16 @@
     const q = step.rows[p], K = E.RATING, t = E.levelOf(q.res), b = E.levelOf(q.before), a = E.levelOf(q.after), tour = byId(S.tournaments, step.id);
     const k = (x) => String(r2(x)).replace('.', ','), par = (x) => (r2(x) < 0 ? sgn(x) : n2(x));
     const vo = r2(q.vo), wp = r2(r2(q.vp) * K.win), vk = r2((1 - K.w) * vo + K.w * wp), lv = r2(K.scale * vk);
-    const f = r2(K.scale * step.field), d = r2(r2(a) - r2(b));
+    const d = r2(r2(a) - r2(b));
     const first = Object.values(step.rows).every((x) => x.isNew), fl = E.levelOf(step.field);
     const line = (v, text, cls, total) => `<div class="fl${total ? ' tot' : ''}"><b class="${cls || ''}">${v}</b><span>${text}</span></div>`;
     const s1 = [
-      line(sgn(vo), 'очки за матч', toneCls(vo)),
-      line(sgn(wp), `победы в очки: ${sgn(q.vp)} × ${k(K.win)}`, toneCls(wp)),
-      line(sgn(vk), `смесь: ${k(1 - K.w)} × ${par(vo)} + ${k(K.w)} × ${par(wp)}`, toneCls(vk), true),
-      line(n2(K.base), 'средний игрок'),
-      line(sgn(lv), `в уровни: ${par(vk)} × ${k(K.scale)}`, toneCls(lv)),
-      line(sgn(f), first ? 'состав: первый турнир, сравнивать не с чем' : f === 0 ? 'состав: пришли как обычно' : `состав: пришли на ${n2(fl)}, это ${n2(fl)} − ${n2(K.base)}`, toneCls(f)),
-      line((r2(r2(K.base) + lv + f) === r2(t) ? '= ' : '≈ ') + n2(t), 'турнир сыгран на ' + n2(t), '', true),
+      line(sgn(vo), 'очки за матч<small>из таблицы по матчам ниже</small>', toneCls(vo)),
+      line(sgn(wp), `победы в очках<small>${sgn(q.vp)} за матч × ${k(K.win)}</small>`, toneCls(wp)),
+      line(sgn(vk), `результат в очках<small>${k(1 - K.w)} × ${par(vo)} + ${k(K.w)} × ${par(wp)}</small>`, toneCls(vk), true),
+      line(sgn(lv), `результат в уровнях<small>${par(vk)} × ${k(K.scale)}</small>`, toneCls(lv)),
+      line(n2(fl), `средний на турнире<small>${first ? 'первый турнир, шкала начинается с ' + n2(K.base) : 'средний рейтинг пришедших'}</small>`),
+      line((r2(r2(fl) + lv) === r2(t) ? '= ' : '≈ ') + n2(t), `турнир сыгран на<small>${n2(fl)} ${lv < 0 ? '−' : '+'} ${n2(Math.abs(lv))}</small>`, '', true),
     ];
     const s2 = q.isNew ? [line('= ' + n2(a), 'первый турнир: рейтинг сразу равен ему', '', true)] : (() => {
       const diff = r2(r2(t) - r2(b));
@@ -1298,17 +1302,16 @@
       const res = win ? Math.sign(m.f - m.g) : rd(m.got), mt = at(m.mate), op = rd(at(m.them[0]) + at(m.them[1])), c = rd(res - mt + op);
       sum += c;
       exact += (win ? res : m.got) - (vs[m.mate] || 0) + (vs[m.them[0]] || 0) + (vs[m.them[1]] || 0);
-      return `<span class="nm"><span>${esc(m.mate == null ? '' : name(m.mate))}</span><small>${m.them.map((x) => esc(name(x))).join(', ')}</small></span><span class="sc ${m.f > m.g ? 'up' : m.f < m.g ? 'dn' : ''}">${m.f}:${m.g}</span><span>${win ? sgn(res, 0) : num(res).replace(/,0$/, '')}</span><span>${num(mt)}</span><span>${num(op)}</span><b class="${toneCls(c)}">${num(c)}</b>`;
+      return `<span class="nm"><span>${esc(m.mate == null ? '' : name(m.mate))}</span><small>${m.them.map((x) => esc(name(x))).join(', ')}</small></span><span class="sc ${m.f > m.g ? 'up' : m.f < m.g ? 'dn' : ''}">${m.f}:${m.g}</span><span>${win ? sgn(res, 0) : num(res).replace(/,0$/, '')}</span><span>${num(-mt)}</span><span>${num(op)}</span><b class="${toneCls(c)}">${num(c)}</b>`;
     });
     const odd = list.some((m) => m.f + m.g !== 16), same = Math.abs(sum - exact) < 0.6 / 10 ** dg;
     return `<div class="fx"><div class="fh"><b>${esc(name(p))}, ${tour ? day(tour.date) : ''}</b><span>${q.isNew ? 'первый турнир, ' + n2(a) : `${n2(b)} → ${n2(a)}, <b class="${toneCls(d)}">${sgn(d)}</b>`}</span></div>
       <div class="fs">1. На сколько сыгран турнир</div>${s1.join('')}
-      <div class="hint">Очки и победы за матч: на сколько лучше ожидания с такими напарниками и соперниками, по матчам в таблице ниже. × ${k(K.win)}: на наших вечерах разброс игроков по очкам в ${k(K.win)} раза шире, чем по победам, так их можно сложить. Смесь: очкам ${Math.round((1 - K.w) * 100)}%, победам ${Math.round(K.w * 100)}%. × ${k(K.scale)}: шкала уровней, ${k(1 / K.scale)} очков за матч сверх среднего это целый уровень</div>
       <div class="fs">2. Как сдвинулся рейтинг</div>${s2.join('')}
       <div class="fs">По матчам</div>
       <div class="seg">${[['pts', 'Очки'], ['win', 'Победы']].map(([k, tt]) => `<button class="${(win ? 'win' : 'pts') === k ? 'on' : ''}" data-act="mTab" data-id="${k}">${tt}</button>`).join('')}</div>
-      <div class="hint">${win ? 'Итог: победа +1, ничья 0, поражение −1. Сила: на сколько побед за матч человек лучше среднего в этом турнире' : `Разница в счёте. Сила: на сколько очков за матч человек лучше среднего в этом турнире${odd ? '. Счёт пересчитан на матч до 16 очков' : ''}`}</div>
-      <div class="mt"><span class="mh">Напарник<small>соперники</small></span><span class="mh">Счёт</span><span class="mh">${win ? 'Итог' : 'Разн.'}</span><span class="mh">−&nbsp;нап.</span><span class="mh">+&nbsp;соп.</span><span class="mh">=&nbsp;вклад</span>${ms.join('')}
+      <div class="hint">${win ? 'Вклад = итог + напарник + соперники. Итог: победа +1, ничья 0, поражение −1' : `Вклад = разница + напарник + соперники${odd ? '. Счёт пересчитан на матч до 16 очков' : ''}`}. Сильный напарник с минусом: с ним выиграть легче</div>
+      <div class="mt"><span class="mh">Напарник<small>соперники</small></span><span class="mh">Счёт</span><span class="mh">${win ? 'Итог' : 'Разн.'}</span><span class="mh">Нап.</span><span class="mh">Соп.</span><span class="mh">Вклад</span>${ms.join('')}
       <span class="sum">Сумма ${same ? '' : '≈ '}${sgn(exact)} / ${ms.length} = ${sgn(exact / ms.length)} за матч: это ${win ? 'победы' : 'очки'} в шаге 1${same ? '' : '. Строки округлены, поэтому сумма по ним чуть другая'}</span></div></div>`;
   }
 
@@ -1329,14 +1332,14 @@
     const avg = ids.reduce((x, p) => x + lv(p), 0) / ids.length;
     const sel = (st.rsel || []).filter((p) => p !== who && p in R).slice(0, 3), shown = [who].concat(sel), color = (p) => RCOL[shown.indexOf(p)];
     // ось по видимым линиям и среднему: от минимума до максимума плюс 10% размаха
-    const X0 = 40, X1 = 330, Y0 = 14, Y1 = 168, nT = steps.length, xOf = (i) => (nT < 2 ? (X0 + X1) / 2 : X0 + (i * (X1 - X0)) / (nT - 1));
+    const X0 = 40, X1 = 330, Y0 = 14, Y1 = 228, nT = steps.length, xOf = (i) => (nT < 2 ? (X0 + X1) / 2 : X0 + (i * (X1 - X0)) / (nT - 1));
     const series = shown.map((p) => { let cur = null; return steps.map((x) => (x.rows[p] ? (cur = E.levelOf(x.rows[p].after)) : cur)); });
     const vals = series.flat().filter((v) => v != null).concat(avg);
     let lo = Math.min(...vals), hi = Math.max(...vals);
     const pad = Math.max((hi - lo) * 0.1, 0.03);
     lo -= pad; hi += pad;
     const yOf = (v) => Math.round((Y1 - ((v - lo) / (hi - lo)) * (Y1 - Y0)) * 10) / 10;
-    const tick = [0.05, 0.1, 0.2, 0.25, 0.5, 1].find((x) => (hi - lo) / x <= 5), ticks = [];
+    const tick = hi - lo < 0.3 ? 0.05 : [0.1, 0.2, 0.5, 1].find((x) => (hi - lo) / x <= 10), ticks = [], tl = (v) => (tick < 0.1 ? n2(v) : (Math.round(v * 10) / 10).toFixed(1).replace('.', ','));
     for (let v = Math.ceil(lo / tick) * tick; v <= hi + 1e-9; v += tick) ticks.push(v);
     const xl = [...new Set(nT <= 5 ? steps.map((_, i) => i) : [0, 1, 2, 3, 4].map((k) => Math.round((k * (nT - 1)) / 4)))];
     const lines = shown.slice().reverse().map((p) => {
@@ -1353,11 +1356,11 @@
       tip = `<g class="tip"><rect x="${bx}" y="${by}" width="${wd}" height="40" rx="8"/><text x="${bx + 10}" y="${by + 16}">${tr ? esc(E.FORMATS[tr.format].title) + ', ' : ''}${day(x.date)}</text>
         <text x="${bx + 10}" y="${by + 32}" class="b">${esc(name(tp))} ${n2(a)}, ${q.isNew ? 'первый турнир' : sgn(d) + ' за турнир'}</text></g>`;
     }
-    const svg = `<svg class="rchart" viewBox="0 0 340 200" role="img" aria-label="Рейтинг по турнирам: ${esc(shown.map((p) => name(p) + ' ' + n2(lv(p))).join(', '))}, среднее ${n2(avg)}">
-      ${ticks.map((v) => `<line x1="${X0 - 6}" x2="${X1}" y1="${yOf(v)}" y2="${yOf(v)}" stroke="var(--line2)"/><text x="${X0 - 10}" y="${yOf(v) + 4}" text-anchor="end">${n2(v)}</text>`).join('')}
-      ${xl.map((i) => `<text x="${xOf(i)}" y="192" text-anchor="middle">${day(steps[i].date)}</text>`).join('')}
+    const svg = `<svg class="rchart" viewBox="0 0 340 260" role="img" aria-label="Рейтинг по турнирам: ${esc(shown.map((p) => name(p) + ' ' + n2(lv(p))).join(', '))}, среднее у всех ${n2(avg)}">
+      ${ticks.map((v) => `<line x1="${X0 - 6}" x2="${X1}" y1="${yOf(v)}" y2="${yOf(v)}" stroke="var(--line2)"/><text x="${X0 - 10}" y="${yOf(v) + 4}" text-anchor="end">${tl(v)}</text>`).join('')}
+      ${xl.map((i) => `<text x="${xOf(i)}" y="252" text-anchor="middle">${day(steps[i].date)}</text>`).join('')}
       <line x1="${X0 - 6}" x2="${X1}" y1="${yOf(avg)}" y2="${yOf(avg)}" stroke="var(--hint)" stroke-width="2" stroke-dasharray="6 5"/>${lines}${tip}</svg>`;
-    const legend = shown.map((p) => `<span class="lg${p === who ? ' me' : ''}"><i style="background:${color(p)}"></i>${esc(name(p))} ${n2(lv(p))}</span>`).join('') + `<span class="lg avg"><i></i>среднее ${n2(avg)}</span>`;
+    const legend = shown.map((p) => `<span class="lg${p === who ? ' me' : ''}"><i style="background:${color(p)}"></i>${esc(name(p))} ${n2(lv(p))}</span>`).join('') + `<span class="lg avg"><i></i>среднее у всех ${n2(avg)}</span>`;
     const pick = st.rpick ? `<div class="chips">${ids.filter((p) => p !== who).map((p) => `<button class="chip${sel.includes(p) ? ' sel' : ''}" data-act="rSel" data-id="${esc(p)}" aria-pressed="${sel.includes(p)}">${avaHtml(player(p), 26)}${esc(name(p))}</button>`).join('')}</div>` : '';
     const mine = steps.filter((x) => x.rows[who]).reverse(), list = st.all.rt ? mine : mine.slice(0, 5);
     const cols = `grid-template-columns:minmax(0,1fr) repeat(${shown.length},${shown.length > 2 ? 56 : 72}px)`;
@@ -1369,8 +1372,9 @@
       <div class="rbig"><b>${n2(lv(who))}</b><span class="grow"></span><button class="dd${sel.length ? ' on' : ''}" data-act="rPick" aria-expanded="${!!st.rpick}">${sel.length ? 'Сравнить: ' + sel.length : 'Сравнить'} ${caret}</button></div>
       <div class="tr"><b>Доверие ${Math.round(Math.min(1, nt / E.RATING.trust) * 100)}%</b>: ${nt < E.RATING.trust ? nt + ' из ' + E.RATING.trust + ' турниров' : nt + ' ' + E.plural(nt, 'турнир', 'турнира', 'турниров')}</div>
       ${pick}<div class="rleg">${legend}</div>${svg}
-      <div class="rtab"><div class="rr h" style="${cols}"><span class="hint">По турнирам</span>${shown.map((p) => `<span><i style="background:${color(p)}"></i>${esc(name(p))}</span>`).join('')}</div>${rows}</div>
-      ${mine.length > 5 ? `<button class="link" data-act="stAll" data-id="rt">${st.all.rt ? 'Свернуть' : `Все ${mine.length}`}</button>` : ''}</div>`;
+      <button class="dd rlist${st.rlist ? ' on' : ''}" data-act="rList" aria-expanded="${!!st.rlist}">Изменения по турнирам ${caret}</button>
+      ${st.rlist ? `<div class="rtab"><div class="rr h" style="${cols}"><span class="hint">Турнир</span>${shown.map((p) => `<span><i style="background:${color(p)}"></i>${esc(name(p))}</span>`).join('')}</div>${rows}</div>
+      ${mine.length > 5 ? `<button class="link" data-act="stAll" data-id="rt">${st.all.rt ? 'Свернуть' : `Все ${mine.length}`}</button>` : ''}` : ''}</div>`;
   }
 
   // Своя статистика по вкладкам и ниже отдельной карточкой все игроки, с теми же фильтрами из шапки
@@ -2409,6 +2413,7 @@
     rPick: () => { S.st.rpick = !S.st.rpick; render(); },
     mTab: (k) => { S.mt = k; render(); },
     rTip: (k) => { S.st.rtip = S.st.rtip === k ? '' : k; render(); },
+    rList: () => { S.st.rlist = !S.st.rlist; render(); },
     rSel: (id) => {
       const st = S.st, sel = (st.rsel || []).filter((p) => p !== st.who);
       if (!sel.includes(id) && sel.length >= 3) return toast('Сравнить можно до трёх человек: убери кого-то');
