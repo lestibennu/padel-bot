@@ -804,25 +804,31 @@
   const levelOf = (s) => RATING.base + RATING.scale * s;
 
   // ms: [[своя пара, соперники, разница для своей пары]]
+  // Наименьшие квадраты сопряжёнными градиентами от нуля. Пока матчей мало, счёт не говорит, кто в паре сильнее
+  // (после 1-го матча известна только сумма пары): из одинаково точных ответов берём ближайший к нулю, разница делится
+  // поровну. Шаги по одному игроку отдавали её первому в списке, после 1-го матча весь плюс уходил одному (18.12).
+  // Когда матчей хватает (с 5-го при 8 на 2 корта), ответ один, и он прежний
   function massey(ms) {
-    const r = {}, my = {};
-    ms.forEach(([a, b, d]) => [[a, b, d], [b, a, -d]].forEach(([x, y, v]) => x.forEach((p, i) => {
-      r[p] = 0;
-      (my[p] = my[p] || []).push([v, x[1 - i], y]);
-    })));
-    const ids = Object.keys(my), at = (p) => (p != null && p in r ? r[p] : 0);
-    for (let it = 0; it < 3000; it++) {
-      let moved = 0;
-      for (const p of ids) {
-        const next = my[p].reduce((s, [v, mate, them]) => s + v + at(them[0]) + at(them[1]) - at(mate), 0) / my[p].length;
-        moved = Math.max(moved, Math.abs(next - r[p]));
-        r[p] = next;
-      }
-      const mu = ids.reduce((s, p) => s + r[p], 0) / ids.length;
-      ids.forEach((p) => (r[p] -= mu));
-      if (moved < 1e-9) break;
+    const my = {};
+    ms.forEach(([a, b, d]) => [[a, b, d], [b, a, -d]].forEach(([x, y, v]) => x.forEach((p, i) => (my[p] = my[p] || []).push([v, x[1 - i], y]))));
+    const ids = Object.keys(my), at = (x, p) => (p != null && p in x ? x[p] : 0);
+    const mul = (x) => Object.fromEntries(ids.map((p) => [p, my[p].reduce((s, [, mate, them]) => s + x[p] + at(x, mate) - at(x, them[0]) - at(x, them[1]), 0)]));
+    const dot = (u, w) => ids.reduce((s, p) => s + u[p] * w[p], 0);
+    const r = {}, x = {}, q = {};
+    ids.forEach((p) => { x[p] = 0; r[p] = my[p].reduce((s, [v]) => s + v, 0); q[p] = r[p]; });
+    let rr = dot(r, r);
+    const stop = rr * 1e-24;
+    for (let it = 0; it < 4 * ids.length && rr > stop; it++) {
+      const aq = mul(q), qaq = dot(q, aq);
+      if (!(qaq > 0)) break;
+      ids.forEach((p) => { x[p] += (rr / qaq) * q[p]; r[p] -= (rr / qaq) * aq[p]; });
+      const next = dot(r, r);
+      ids.forEach((p) => (q[p] = r[p] + (next / rr) * q[p]));
+      rr = next;
     }
-    return r;
+    const mu = ids.reduce((s, p) => s + x[p], 0) / (ids.length || 1);
+    ids.forEach((p) => (x[p] -= mu));
+    return x;
   }
 
   // matches: [[a, b, sa, sb]] → vo по очкам, vp по победам, vk = ВК
