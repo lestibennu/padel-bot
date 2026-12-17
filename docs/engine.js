@@ -10,7 +10,7 @@
     },
     mexicano: {
       title: 'Мексиканка', pairs: false, dynamic: true, about: 'каждый сам за себя, после каждого матча соперников сводят по таблице',
-      rules: 'Каждый сам за себя, очки как в американо. Первый матч случайный, следующий составляется после счёта: четвёрки берутся по местам в таблице, 1-е и 3-е место играют против 2-го и 4-го. Сильные встречаются с сильными, матчи выходят ровнее',
+      rules: 'Каждый сам за себя, очки как в американо. Первый матч случайный, следующий составляется после счёта: четвёрки берутся по местам в таблице, а при местах по уровню игры по очкам. 1-е и 3-е место играют против 2-го и 4-го. Сильные встречаются с сильными, матчи выходят ровнее',
     },
     roundrobin: {
       title: 'Круговой парами', pairs: true, teamTable: true, dynamic: false, about: 'пары постоянные, каждая играет с каждой',
@@ -357,8 +357,10 @@
     let act = t.players.filter((p) => !rest.has(p));
     if (!t.rounds.length || shuffled) act = shuffle(act, rand);
     else {
+      // При местах по уровню игры четвёрки всё равно по очкам: за первые матчи уровень почти случаен,
+      // и корты по нему ставились хуже, чем по очкам (модель 18.12, research/mex_level_sim.js)
       const place = {};
-      standings(t).forEach((row, i) => (place[row.id] = i));
+      standings(rankOf(t) === 'level' ? Object.assign({}, t, { rankBy: 'points' }) : t).forEach((row, i) => (place[row.id] = i));
       act.sort((x, y) => place[x] - place[y]);
     }
     const matches = [];
@@ -723,7 +725,7 @@
     return s.text(t.scoring.target) + (s.unit === 'games' ? ', ' + DEUCE[t.scoring.deuce || 'golden'].text : '');
   };
   // места пишем, только если выбрали не как обычно для формата: старые тексты не меняются
-  const rulesText = (t) => `${FORMATS[t.format].title}, ${scoreText(t)}${t.rankBy && t.rankBy !== rankOf(Object.assign({}, t, { rankBy: '' })) ? ', места ' + rankText(t) : ''}`;
+  const rulesText = (t) => `${FORMATS[t.format].title}, ${scoreText(t)}${t.rankBy && t.rankBy !== rankOf(Object.assign({}, t, { rankBy: '' })) ? ', места ' + rankText(t) : ''}${t.format === 'mexicano' && rankOf(t) === 'level' ? ', пары по очкам' : ''}`;
 
   // Таблица текстом для чата: место, очки или победы, в скобках победы-ничьи-поражения
   function tableLines(t, name) {

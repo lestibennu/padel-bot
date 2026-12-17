@@ -670,3 +670,20 @@ test('сила игры: ВК по очкам и победам, места по
   // у пар силу не разделить: «по силе игры» там не действует
   assert.equal(E.rankOf({ format: 'roundrobin', rankBy: 'level' }), 'wins');
 });
+
+test('мексиканка по уровню игры: места по уровню, а четвёрки на следующий матч по очкам', () => {
+  let differ = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    const t = E.generate(tour('mexicano', 8, 2, { rankBy: 'level' }), seed), rand = E.rng(seed);
+    for (let r = 0; r < 3; r++) { fill(t, rand); E.nextRound(t, seed + r); }
+    fill(t, rand);
+    const byPts = E.standings(Object.assign({}, t, { rankBy: 'points' })).map((x) => x.id), byLvl = E.standings(t);
+    assert.equal(byLvl.by, 'level', 'места по уровню');
+    E.nextRound(t, 99);
+    const court1 = t.rounds[t.rounds.length - 1].matches[0], four = court1.a.concat(court1.b).sort();
+    assert.deepEqual(four, byPts.slice(0, 4).sort(), 'на первом корте четверо лучших по очкам');
+    if (byLvl.slice(0, 4).map((x) => x.id).sort().join() !== four.join()) differ++;
+  }
+  assert.ok(differ > 0, 'есть случаи, где по уровню первая четвёрка была бы другой');
+  assert.equal(E.rulesText(tour('mexicano', 8, 2, { rankBy: 'level' })), 'Мексиканка, 16 очков на матч, места по уровню игры, пары по очкам');
+});

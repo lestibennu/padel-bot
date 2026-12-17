@@ -21,13 +21,17 @@
     // busy: сервер не дождался очереди на запись, ничего не записал. Повторяем через 1, 2 и 4 секунды
     for (let i = 0; ; i++) {
       let j = null;
+      // 45 секунд: очередь на сервере не дольше 25. Дольше значит связь повисла, а кнопки не должны ждать вечно
+      const ctl = new AbortController(), stop = setTimeout(() => ctl.abort(), 45000);
       try {
-        j = await (await fetch(API, { method: 'POST', body })).json();
+        j = await (await fetch(API, { method: 'POST', body, signal: ctl.signal })).json();
       } catch (e) {
         // нет сети или Google отдал страницу ошибки вместо ответа скрипта (Safari пишет «The string did not match the expected pattern»).
         // Чтение повторяем, запись нет: она могла пройти, второй раз ушло бы два сообщения в чат
         if (read && i < 2) { await pause(i); continue; }
         throw new Error(read ? 'Сервер Google не ответил' : 'Сервер Google не ответил. Проверь, сохранилось ли, прежде чем повторять');
+      } finally {
+        clearTimeout(stop);
       }
       if (j.busy && i < 3) { await pause(i); continue; }
       if (j.error) throw Object.assign(new Error(j.error), { server: true, busy: !!j.busy });
@@ -1524,6 +1528,7 @@
     const avgNote = `Матчей сыграно не поровну, поэтому места ${wins ? 'по доле побед, WR матчи' : 'по среднему за матч'}`;
     const notes = [`Места ${E.rankText(t)}${wins ? ', ничья за половину победы' : ''}`, 'В-Н-П: победы, ничьи, поражения', 'WR матчи: доля выигранных матчей, ничья за половину', wrNote, (wins ? `При равных победах выше тот, у кого больше WR ${UNITS[unit].head}, а при равном WR тот, кто выиграл личные встречи` : 'При равных очках выше тот, у кого больше WR матчи, а при равном WR тот, кто выиграл личные встречи') + '. Личные встречи: матчи друг против друга. Не встречались или поровну: место общее', 'Нажми на заголовок, чтобы отсортировать: места от этого не меняются'];
     if (lvl) notes.splice(0, 1, 'Места по уровню игры. «На»: на сколько сыгран турнир по шкале рейтинга, как в Playtomic: средний на турнире плюс результат по очкам и победам с поправкой на напарников и соперников. Расчёт каждого ниже, в «Рейтинг за турнир»', 'Место только у сыгравших хотя бы половину матчей от медианы: остальные ниже, бледные');
+    if (lvl && t.format === 'mexicano') notes.splice(1, 0, 'Пары на следующий матч по очкам: за первые матчи уровень ещё неточный');
     if (lvl) notes.splice(notes.length - 2, 1), notes.splice(notes.indexOf(wrNote), 1);
     if (avg) notes.push(avgNote);
     return `${so ? `<div class="sortnote"><span class="hint grow">Отсортировано по ${esc(by[4])}. Место в турнире в колонке #, оно не меняется</span><button class="link" data-act="tSort" data-id="place">По местам</button></div>` : ''}
@@ -1902,8 +1907,62 @@
     return p;
   }
 
-  // Перед сохранением расписания отправляем весь набранный счёт, иначе свежая версия с сервера его сотрёт
+  // «Следующий матч»: матч сразу на экране, расписание уходит на сервер фоном в той же очереди, что и счёт.
+  // Счёт нового матча встаёт в очередь за ним и не придёт раньше самого матча. Не дошло: повтор через 10 секунд.
+  // Если запись прошла, а ответ потерялся, повтор сервер отклонит как старую версию: матчи те же, значит, всё записано
+  let tourRetry = null;
+  function saveRoundBg(t) {
+    tourRetry = null;
+    for (const k of [...timers.keys()]) {
+      clearTimeout(timers.get(k));
+      const [ri, mi] = k.split(':');
+      sendScore(t, ri, mi);
+    }
+    setSaved('wait', 'Сохраняю…');
+    guardClose(true);
+    const plan = (x) => JSON.stringify(x.rounds.map((r) => r.matches.map((m) => [m.a, m.b, m.ta, m.tb])));
+    const p = scoreQueue.catch(() => {}).then(() => api('saveTournament', { tournament: t, reset: false }))
+      .then((r) => {
+        saveErr = false;
+        if (!r.conflict || plan(r.tournament) === plan(t)) {
+          t.rev = r.tournament.rev;
+          return putTour(t);
+        }
+        putTour(r.tournament);
+        render();
+        toast('Турнир поменяли с другого телефона. Показываю свежую версию, проверь следующий матч', true);
+      }, (e) => {
+        if (!e.server || e.busy) {
+          saveErr = true;
+          setSaved('err', `Матч на экране, но ещё не на сервере: ${e.busy ? 'сервер занят' : 'нет связи'}. Повторю через 10 секунд`);
+          tourRetry = { t, id: setTimeout(() => saveRoundBg(t), 10000) };
+          return;
+        }
+        // отказ сервера (турнир завершили, нет прав): показываем, что на самом деле записано
+        toast(e.message, true);
+        api('getTournament', { id: t.id }).then((r) => { putTour(r.tournament); render(); }, () => {});
+      })
+      .finally(() => {
+        if (sending.get('tour') === p) sending.delete('tour');
+        edits++;
+        if (!timers.size && !sending.size && !saveErr && !tourRetry) {
+          lastSaved = hhmm();
+          setSaved('ok', 'Сохранено в ' + lastSaved);
+          if (!moneyBusy) guardClose(false);
+        }
+        decorate();
+      });
+    sending.set('tour', p);
+    scoreQueue = p;
+    decorate();
+  }
+
+  // Перед сохранением расписания отправляем весь набранный счёт и неотправленный матч, иначе свежая версия с сервера их сотрёт
   async function flushScores() {
+    if (tourRetry) {
+      clearTimeout(tourRetry.id);
+      saveRoundBg(tourRetry.t);
+    }
     for (const k of [...timers.keys()]) {
       clearTimeout(timers.get(k));
       const [ri, mi] = k.split(':');
@@ -2038,7 +2097,8 @@
     });
     if (S.view && S.view.type === 'tour') {
       const b = document.querySelector('[data-act=nextRound]');
-      if (b) b.disabled = !!E.nextBlocker(S.view.t);
+      // пока прошлый матч летит на сервер, новый не делаем: два сохранения разом поспорили бы за версию турнира
+      if (b) b.disabled = !!E.nextBlocker(S.view.t) || sending.has('tour');
     }
   }
 
@@ -2349,12 +2409,17 @@
         ACTIONS.tab('tours');
       });
     },
-    nextRound: () => run(async () => {
-      E.nextRound(S.view.t);
-      await saveTour(S.view.t);
+    nextRound: () => {
+      const t = S.view.t;
+      try {
+        E.nextRound(t);
+      } catch (e) {
+        return toast(e.message, true);
+      }
       render();
       window.scrollTo(0, document.body.scrollHeight);
-    }),
+      saveRoundBg(t);
+    },
     sendSchedule: () => sendTourText(E.FORMATS[S.view.t.format].dynamic ? 'Последний матч текстом' : 'Расписание текстом: кто с кем на каких кортах, без счёта', E.scheduleText(S.view.t, name, E.FORMATS[S.view.t.format].dynamic)),
     sendResults: () => sendTourText('Итоги текстом: таблица', E.resultsText(S.view.t, name, `Итоги: ${tourTitleTg(S.view.t).toLowerCase()}`)),
     editRound: (ri) => openMatchEdit(Number(ri)),
