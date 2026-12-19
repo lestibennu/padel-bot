@@ -1151,15 +1151,6 @@
     if (st.period === 'custom') return [st.from, st.to];
     return periodOf(curMonth()).range;
   }
-  // такой же срок перед выбранным: с ним сравниваем, растёт ли доля побед
-  function stPrev() {
-    if (S.st.period === 'all') return null;
-    if (S.st.period.includes(':')) return periodOf(S.st.period).prev;
-    const [from, to] = stRange();
-    if (!from) return null;
-    const days = Math.round((Date.parse(to || todayIso()) - Date.parse(from)) / 864e5);
-    return [shift(from, -days, 0), shift(from, -1, 0)];
-  }
   const inRange = (iso, [from, to]) => (!from || iso >= from) && (!to || iso <= to);
   const scoreOk = (t) => {
     const [p, a, b] = (S.st.score || '').split(':');
@@ -1639,15 +1630,6 @@
     if (!who) return '<div class="card hint">Игроков пока нет. Статистика появится после первых игр</div>';
     if (!/^(m:\d{4}-\d\d|all|custom)$/.test(S.st.period)) S.st.period = curMonth();
     return `<div class="st">${stPerson(who, all)}${stRating(who)}${stMedals(who, all)}${stPlayed(who, all)}${stWins(who, all)}${stHead(who, all)}${stSection(who, all)}</div>${themeHtml()}`;
-  }
-
-  // Победа, ничья или поражение стороны матча. Ошибочный счёт не подсвечиваем
-  function sideClass(t, m, side) {
-    if (!E.roundDone({ matches: [m] })) return '';
-    const bad = E.scoreIssue(t.scoring, m.sa, m.sb);
-    if (bad && bad.level === 'error') return '';
-    const f = Number(side === 'a' ? m.sa : m.sb), a = Number(side === 'a' ? m.sb : m.sa);
-    return f > a ? 'won' : f === a ? 'draw' : 'lost';
   }
 
   const wdl = (x) => `<span class="w">${x.wins}</span>-<span class="d">${x.draws}</span>-<span class="l">${x.losses}</span>`;
@@ -2770,7 +2752,6 @@
       const xs = ratingAll().steps, at = xs.findIndex((x) => x.id === S.st.rt), i = (at < 0 ? xs.length - 1 : at) + Number(n);
       if (xs[i]) { S.st.rt = xs[i].id; render(); }
     },
-    rView: (k) => { S.st.rview = k; render(); },
     rSel: (id) => {
       const st = S.st, sel = (st.rsel || []).filter((p) => p !== st.who);
       if (!sel.includes(id) && sel.length >= 3) return toast('Сравнить можно до трёх человек: убери кого-то');
