@@ -17,11 +17,11 @@
   });
 
   const ready = (async () => {
-    await loadScript('../test/fakes.js?' + Date.now());
+    await loadScript('../test/fakes.js');
     const src = await (await fetch('../apps_script/Code.gs', { cache: 'no-store' })).text();
     fake = window.Fakes.create();
     gs = window.Fakes.load(src, fake.globals);
-    Object.assign(fake.props, { BOT_TOKEN: 'test', ADMIN_ID: '1', CHAT_ID: '-1001000', CHAT_TITLE: 'Падел (тест)' });
+    Object.assign(fake.props, { BOT_TOKEN: 'test', ADMIN_ID: '1', CHAT_ID: '-100', CHAT_TITLE: 'Падел (тест)' });
     gs.setup();
     if (q.has('demo') || q.has('as')) demo();
   })();
@@ -31,16 +31,13 @@
     const E = window.Engine, H = (action, data, who) => gs.handle(Object.assign({ action }, data), who || ADMIN);
     // два чата, как у тестовой группы и основного чата: последний /here делает основным «Падел (тест)»
     fake.tg.updates.push({ update_id: 1, message: { text: '/here', chat: { id: -200, type: 'supergroup', title: 'Тестовая группа' }, from: { id: 1 } } });
-    fake.tg.updates.push({ update_id: 2, message: { text: '/here', chat: { id: -1001000, type: 'supergroup', title: 'Падел (тест)' }, from: { id: 1 } } });
+    fake.tg.updates.push({ update_id: 2, message: { text: '/here', chat: { id: -100, type: 'supergroup', title: 'Падел (тест)' }, from: { id: 1 } } });
     // отдельная тема того же чата для напоминаний перед игрой
-    fake.tg.updates.push({ update_id: 3, message: { text: '/remind', chat: { id: -1001000, type: 'supergroup', title: 'Падел (тест)' }, from: { id: 1 }, is_topic_message: true, message_thread_id: 7, reply_to_message: { forum_topic_created: { name: 'Напоминания' } } } });
+    fake.tg.updates.push({ update_id: 3, message: { text: '/remind', chat: { id: -100, type: 'supergroup', title: 'Падел (тест)' }, from: { id: 1 }, is_topic_message: true, message_thread_id: 7, reply_to_message: { forum_topic_created: { name: 'Напоминания' } } } });
     gs.sync();
     const day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
     const ev = H('saveEvent', { event: { date: day(0), time: '09:30', length: '1,5 часа', courts: 2, options: ['Иду', 'Не смогу'] } }).event;
     fakeVotes(H('publishPoll', { eventId: ev.id }).event.poll_id);
-    // анонс через три дня с вариантами формата: Борис (?as=51) идёт на мексиканку, видна синяя карточка «Иду»
-    const ev2 = H('saveEvent', { event: { date: day(-3), time: '19:00', length: '2 часа', courts: 2, third: true, options: ['Иду. Американо', 'Иду. Мексиканка', 'Иду. Фиксированные пары', 'Не иду'], on_card: [0, 1, 2] } }).event;
-    fakeVotes(H('publishPoll', { eventId: ev2.id }).event.poll_id, [[0], [1], [0, 1], [3], [0], [2], [1], [0], [3], [0, 2]]);
     gs.sync();
     // Анна и Борис уже открывали «Падел»: в «Игроках» у них метка «в боте». Вход в демо идёт мимо whoIs, поэтому прямо в лист
     const pl = fake.sheets.players.data, seen = pl[0].indexOf('seen');
@@ -72,10 +69,10 @@
   }
 
   // После публикации опроса «голосуют» десять выдуманных людей: один передумывает, один выбирает два варианта
-  function fakeVotes(pollId, picks) {
+  function fakeVotes(pollId) {
     let id = 1000 + fake.tg.updates.length;
-    PEOPLE.forEach((first, i) => fake.tg.updates.push({ update_id: id++, poll_answer: { poll_id: pollId, user: { id: 50 + i, first_name: first }, option_ids: picks ? picks[i] : i === 2 ? [1] : i === 3 ? [0, 1] : [0] } }));
-    if (!picks) fake.tg.updates.push({ update_id: id++, poll_answer: { poll_id: pollId, user: { id: 50, first_name: PEOPLE[0] }, option_ids: [] } });
+    PEOPLE.forEach((first, i) => fake.tg.updates.push({ update_id: id++, poll_answer: { poll_id: pollId, user: { id: 50 + i, first_name: first }, option_ids: i === 2 ? [1] : i === 3 ? [0, 1] : [0] } }));
+    fake.tg.updates.push({ update_id: id++, poll_answer: { poll_id: pollId, user: { id: 50, first_name: PEOPLE[0] }, option_ids: [] } });
   }
 
   window.MockApi = async (action, data) => {
