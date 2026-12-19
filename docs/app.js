@@ -236,22 +236,24 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
+  // Анонсы организатора таблицей: день, время, сколько записано, опрос в чате или ещё нет. Нажатие открывает анонс
   function gamesView() {
     const list = S.events.slice().sort((a, b) => (a.date < b.date ? 1 : -1));
-    return `
-      <div class="card"><div class="row"><h2 class="grow">Анонсы</h2><button class="btn" data-act="newGame">+ Анонс</button></div>
-        ${S.chats.length ? `<label>Чаты</label>${S.chats.map((c) => `<div class="item"><div class="grow"><input data-chat-label="${esc(c.id)}" value="${esc(c.label)}" placeholder="Название, например Тестовый или Прод">
-            <div class="hint" style="margin-top:2px">${esc(c.title)}${c.main ? ', основной' : ''}${(c.places || []).length > 1 ? '. Темы: ' + esc(c.places.map((t) => t.name).join(', ')) : ''}</div></div>
-          <button class="btn danger" data-act="forgetChat" data-id="${esc(c.id)}">Отвязать</button></div>`).join('')}
-          <div class="hint" style="margin-top:6px">Название видно только тебе: им подписан выбор, куда отправлять</div>` : ''}
-        <div class="hint" style="margin-top:6px">${S.chats.length ? 'Новый анонс по умолчанию идёт в основной. ' : 'Чат не привязан. '}Чтобы добавить чат или тему, добавь туда бота админом и напиши <b>/here@salo_padel_bot</b>: этот чат станет основным.
-          Напоминание перед игрой отправляется кнопкой «Напомнить в чат» в анонсе, в любой из этих чатов и тем. Чтобы добавить тему, напиши в ней <b>/remind@salo_padel_bot</b></div></div>
-      <div class="card">${list.length ? list.map((ev) => {
-        const n = going(ev).length, [need, hi] = C.capacity(ev), [flag] = C.status(n, need, hi);
-        return `<div class="item tap" data-act="openGame" data-id="${esc(ev.id)}">
-          <div class="ava" style="background:${C.eventColor(ev)};width:14px;height:14px"></div>
-          <div class="grow"><div>${esc(evTitle(ev))}</div><div class="hint">${n} записано, ${esc(flag.toLowerCase())}${ev.poll_id ? '' : ', опрос не опубликован'}</div></div></div>`;
-      }).join('') : '<div class="hint">Анонсов пока нет</div>'}</div>`;
+    return `<div class="card"><div class="row"><h3 class="grow">Анонсы</h3><button class="btn small" data-act="newGame">+ Анонс</button></div>
+      ${list.length ? `<div class="st"><div class="tt aev"><span class="h l">День</span><span class="h l">Когда</span><span class="h">Записано</span><span class="h">Опрос</span>
+        ${list.map((ev) => {
+          const n = going(ev).length, [need] = C.capacity(ev), d = C.parseDate(ev.date);
+          return `<button class="trow" data-act="openGame" data-id="${esc(ev.id)}"><span><b>${WD[d.getDay()]}, ${day(ev.date)}</b></span><span>${esc(C.title(ev).split(', ')[1] || ev.time)}</span><span class="r">${n}/${need}</span>
+            <span class="r"><span class="pchip${ev.poll_id ? ' on' : ''}">${ev.poll_id ? 'в чате' : 'нет'}</span></span></button>`;
+        }).join('')}</div></div>` : '<div class="hint">Анонсов пока нет</div>'}</div>`;
+  }
+
+  // Чаты таблицей: как зовут в Telegram, своё название для выбора, отвязать. Как привязать, в «i»
+  function chatsHtml() {
+    return `<div class="card"><div class="row"><h3 class="grow">Чаты</h3>${info('chats')}</div>
+      ${S.chats.length ? `<div class="st"><div class="tt achats"><span class="h l">Чат</span><span class="h l">Название</span><span class="h"></span>
+        ${S.chats.map((c) => `<div class="trow"><span class="tn"><b>${esc(c.title)}</b>${c.main || (c.places || []).length > 1 ? `<small>${[c.main ? 'основной' : '', (c.places || []).length > 1 ? 'темы: ' + esc(c.places.map((t) => t.name).join(', ')) : ''].filter(Boolean).join(', ')}</small>` : ''}</span>
+          <span><input data-chat-label="${esc(c.id)}" value="${esc(c.label)}" placeholder="Тестовый, Прод"></span><span class="r"><button class="icon" data-act="forgetChat" data-id="${esc(c.id)}" aria-label="Отвязать ${esc(c.title)}">✕</button></span></div>`).join('')}</div></div>` : '<div class="hint">Чат не привязан</div>'}</div>`;
   }
 
   /* ---------- вкладка «Анонсы»: ближайшие игры для всех ---------- */
@@ -828,6 +830,7 @@
   const INFO = {
     medals: ['Медаль за 1, 2 и 3 место в турнире, билетик за остальные места', 'По кругу медали дата и формат турнира', 'Стрелками листаешь турниры по порядку, новый падает на доску'].join('\n'),
     rtable: ['Рейтинг: уровень игры по турнирам американо и мексиканки, шкала как в Playtomic', 'Было: рейтинг в начале периода, Сейчас: в конце, Изм.: на сколько сдвинулся', '#: место в рейтинге на конец периода, стрелка: на сколько мест сдвинулся с начала периода, «нов»: первый турнир был в этом периоде', 'Т: сколько турниров сыграно в периоде. Кто не играл, бледный внизу: его рейтинг не менялся', 'WR матчи: доля выигранных матчей, ничья за половину. WR очки: доля набранных очков от всех разыгранных', 'Формат меняет только Т и WR: рейтинг один на оба формата', 'Нажми на заголовок, чтобы отсортировать, на игрока, чтобы открыть его страницу'].join('\n'),
+    chats: ['Чтобы привязать чат или тему, добавь туда бота админом и напиши /here@salo_padel_bot: этот чат станет основным', 'Новый анонс по умолчанию идёт в основной чат', 'Название видно только тебе: им подписан выбор, куда отправлять', 'Напоминание перед игрой отправляется кнопкой «Напомнить в чат» в анонсе, в любой из этих чатов и тем. Чтобы добавить тему, напиши в ней /remind@salo_padel_bot'].join('\n'),
     played: ['Место: медаль за 1-3, дальше «место/сколько было участников»', 'На: на сколько сыгран турнир по шкале рейтинга', 'Изм.: как сдвинулся рейтинг после турнира', 'Нажми на турнир, чтобы увидеть матчи: с кем в паре и против кого'].join('\n'),
     rating: rateInfo,
     units: GLOSS.join('\n'),
@@ -866,7 +869,6 @@
   const hrsTxt = (h) => String(h).replace('.', ',') + ' ' + (h % 1 ? 'часа' : E.plural(h, 'час', 'часа', 'часов'));
   const gameLine = (g) => `${cnt(g.courts, 'корт', 'корта', 'кортов')}, ${hrsTxt(g.hours)}, ${cnt(g.players.length, 'игрок', 'игрока', 'игроков')}`;
   const balWord = (b) => (b < 0 ? `<span class="mminus">долг ${baht(-b)}</span>` : b > 0 ? `<span class="mplus">на балансе ${baht(b)}</span>` : 'в расчёте');
-  const balTag = (b) => (b < 0 ? `<span class="mamt mminus">долг ${baht(-b)}</span>` : b > 0 ? `<span class="mamt mplus">на балансе ${baht(b)}</span>` : '<span class="hint">в расчёте</span>');
   const balBig = (b) => `<div class="mbig${b < 0 ? ' mminus' : b > 0 ? ' mplus' : ''}">${baht(Math.abs(b))} бат</div>`;
   const balHint = (b) => (b < 0 ? 'Долг' : b > 0 ? 'На балансе' : 'В расчёте');
   // целое число бат: пусто null, не число false
@@ -878,7 +880,8 @@
   };
   const inVal = (id) => String((document.getElementById(id) || {}).value || '').trim();
 
-  function moneyHistory(L, id) {
+  function moneyHistory(L, id) { return moneyRows(histRows(L, id)); }
+  function histRows(L, id) {
     const rows = [];
     L.games.forEach((g) => g.shares[id] != null && rows.push({ date: g.ev.date, k: 0, text: 'Игра', sub: `${dateLabel(g.ev.date)}. ${gameLine(g)}${g.own[id] != null ? ', своя цена' : ''}`, amount: -g.shares[id] }));
     moneyAll().filter((m) => m.kind === 'pay' && m.player_id === id).forEach((m) => {
@@ -886,7 +889,7 @@
       rows.push({ date: m.date, k: 1, text: m.event_id ? 'Оплата на корте' : a < 0 ? 'Возврат' : 'Пополнение', sub: dateLabel(m.date) + (m.note ? ', ' + m.note : ''), amount: a, del: m.tmp ? '' : m.id, wait: m.tmp ? m.id : '' });
     });
     rows.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.k - a.k));
-    return moneyRows(rows);
+    return rows;
   }
   const moneyRows = (rows) => (rows.length ? `<div class="mhist">${rows.map((r) => `<div class="item"><div class="grow"><div>${esc(r.text)}</div><div class="hint">${esc(r.sub)}${r.wait ? `<span data-wait="${esc(r.wait)}">, сохраняется</span>` : ''}</div></div>
     <span class="mamt${r.amount > 0 ? ' mplus' : ''}">${r.amount > 0 ? '+' : '−'}${baht(Math.abs(r.amount))}</span>${S.me.admin && r.del ? `<button class="icon mdel" data-act="mPayDel" data-id="${esc(r.del)}" aria-label="Удалить запись">✕</button>` : ''}</div>`).join('')}</div>` : '<div class="hint">Пока ничего</div>');
@@ -898,8 +901,11 @@
     const b = L.bal[me.id];
     return `<div class="card"><div class="row">${avaHtml(me, 48)}<div class="grow"><div class="ttl">${esc(me.name)}</div><div class="hint">${balHint(b)}</div></div>${balBig(b)}</div>
       ${b < 0 ? `<div class="hint" style="margin-top:8px">Отдай на корте или переводом${S.org ? ', ' + esc(name(S.org)) + ' отметит' : ''}. Можно сразу больше: остаток спишется в следующих играх</div>` : ''}
-      <h3 style="margin-top:16px">История</h3>${moneyHistory(L, me.id)}</div>`;
+      <h3 style="margin-top:16px">История</h3>${mHistTable(histRows(L, me.id))}</div>`;
   }
+
+  const mHistTable = (rows) => (rows.length ? `<div class="st"><div class="tt mhist2"><span class="h l">Дата</span><span class="h l">Что</span><span class="h">Сумма</span>
+    ${rows.map((r) => `<div class="trow"><span>${day(r.date)}</span><span class="tn"><b>${esc(r.text)}</b>${r.wait ? `<small data-wait="${esc(r.wait)}">сохраняется</small>` : ''}</span><span class="r ${r.amount > 0 ? 'mplus' : ''}">${r.amount > 0 ? '+' : '−'}${baht(Math.abs(r.amount))}</span></div>`).join('')}</div></div>` : '<div class="hint">Пока ничего</div>');
 
   function moneyView() {
     if (!S.money) return '<div class="card hint">Деньги появятся, когда организатор обновит сервер</div>';
@@ -917,16 +923,16 @@
       ${btns ? `<div class="btns">${btns}</div>` : ''}</div>`;
     h += `<div class="card"><div class="row mhead"><h3 class="grow">Кто кому должен</h3>${info('mPeople')}</div>
       <div class="mtiles"><div class="mtile"><span>Долги</span><b>${baht(owed)}</b></div><div class="mtile"><span>На балансах</span><b>${baht(held)}</b></div></div>
-      ${people.map((p) => `<div class="item tap" data-act="mPerson" data-id="${esc(p.id)}">${avaHtml(p, 36)}<div class="grow mnm">${esc(p.name)}</div>${balTag(L.bal[p.id])}<span class="hint">›</span></div>`).join('') || '<div class="hint">Пока никто не играл и не платил</div>'}
+      ${people.length ? `<div class="st"><div class="tt mppl"><span class="h l">Игрок</span><span class="h">Долг</span><span class="h">На балансе</span>
+        ${people.map((p) => { const b = L.bal[p.id]; return `<button class="trow" data-act="mPerson" data-id="${esc(p.id)}"><span class="tn row" style="gap:8px">${avaHtml(p, 28)}<b>${esc(p.name)}</b></span><span class="r mminus">${b < 0 ? baht(-b) : ''}</span><span class="r mplus">${b > 0 ? baht(b) : ''}</span></button>`; }).join('')}</div></div>` : '<div class="hint">Пока никто не играл и не платил</div>'}
       ${admin ? '<div class="btns"><button class="btn" data-act="mPay">+ Внести деньги</button></div>' : ''}</div>`;
     // анонсы и списания без анонса вместе, новые сверху
-    const rows = L.games.map((g) => ({ at: g.ev.date + ' ' + g.ev.time, html: `<div class="item tap" data-act="mGame" data-id="${esc(g.ev.id)}"><div class="grow"><div class="ttl">${esc(dateLabel(g.ev.date))}, ${esc(g.ev.time)}</div>
-        <div class="hint">${g.players.length ? esc(gameLine(g)) : 'Не отмечено, кто играл'}</div></div>
-        ${g.players.length ? `<div class="mright"><span class="mamt">${baht(g.cost)} бат</span><span class="hint">по ${baht(g.each)}</span></div>` : ''}<span class="hint">›</span></div>` }))
-      .concat(L.spends.map((m) => ({ at: m.date, html: `<div class="item"><div class="grow"><div class="ttl">${esc(dateLabel(m.date))}</div><div class="hint">${esc(m.note || 'Без анонса')}${m.tmp ? ', сохраняется' : ''}</div></div>
-        <div class="mright"><span class="mamt">${baht(-m.amount)} бат</span><span class="hint">с депозита</span></div></div>` })))
+    const rows = L.games.map((g) => ({ at: g.ev.date + ' ' + g.ev.time, html: `<button class="trow" data-act="mGame" data-id="${esc(g.ev.id)}"><span><b>${day(g.ev.date)}</b></span><span class="r">${g.courts}</span><span class="r">${String(g.hours).replace('.', ',')}</span>
+        <span class="r">${g.players.length || '—'}</span><span class="r"><b>${g.players.length ? baht(g.cost) : ''}</b></span><span class="r">${g.players.length ? baht(g.each) : ''}</span></button>` }))
+      .concat(L.spends.map((m) => ({ at: m.date, html: `<div class="trow"><span><b>${day(m.date)}</b></span><span class="tn" style="grid-column:span 3"><small>${esc(m.note || 'Без анонса')}${m.tmp ? ', сохраняется' : ''}</small></span><span class="r"><b>${baht(-m.amount)}</b></span><span class="r hint">депозит</span></div>` })))
       .sort((a, b) => (a.at < b.at ? 1 : -1));
-    if (rows.length) h += `<div class="card"><div class="row mhead"><h3 class="grow">Игры</h3>${info('mGames')}</div>${rows.map((r) => r.html).join('')}</div>`;
+    if (rows.length) h += `<div class="card"><div class="row mhead"><h3 class="grow">Игры</h3>${info('mGames')}</div>
+      <div class="st"><div class="tt mgames"><span class="h l">Дата</span><span class="h">Корты</span><span class="h">Часы</span><span class="h">Игроки</span><span class="h">Всего</span><span class="h"><span class="wr">С<br>каждого</span></span>${rows.map((r) => r.html).join('')}</div></div></div>`;
     return h;
   }
 
@@ -2249,8 +2255,9 @@
   const TAB_ALIAS = { stats: 'me', games: 'admin', players: 'admin' };
 
   function adminView() {
-    const n = S.players.filter(playing).length;
-    return gamesView() + `<div class="card"><div class="item tap" data-act="openPlayers" style="border:0;padding:0"><h3 class="grow" style="margin:0">Игроки</h3><b>${n}</b><span class="hint">›</span></div></div>`;
+    const ps = S.players.filter(playing);
+    return gamesView() + `<div class="card"><div class="row"><h3 class="grow">Игроки <span class="hint">${ps.length}</span></h3><button class="btn small ghost" data-act="openPlayers">+ Игрок</button></div>
+      <button class="avstack" data-act="openPlayers" aria-label="Все игроки">${ps.slice(0, 9).map((p) => avaHtml(p, 32)).join('')}${ps.length > 9 ? `<span class="more">+${ps.length - 9}</span>` : ''}<span class="hint">›</span></button></div>` + chatsHtml();
   }
 
   function render() {

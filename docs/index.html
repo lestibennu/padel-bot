@@ -570,6 +570,20 @@
   .mx .nb.on { background: var(--brand-soft); font-weight: 700; }
   .mx .mc { height: 34px; display: grid; place-items: center; border-radius: 7px; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .mx .mc.dim { opacity: .35; }
+  .st .tt.mgames { grid-template-columns: auto auto auto auto auto auto; column-gap: 4px; }
+  .st .tt.mgames .trow > span:first-child, .st .tt.mhist2 .trow > span:first-child { padding-right: 6px; white-space: nowrap; }
+  .st .tt.mppl { grid-template-columns: minmax(0, 1fr) auto auto; margin-top: 14px; }
+  .st .tt.mhist2 { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .st .tt.mhist2 .trow > span:first-child { padding-right: 10px; }
+  .st .tt.aev { grid-template-columns: auto minmax(0, 1fr) auto auto; margin-top: 8px; }
+  .st .tt.aev .trow > span:first-child { padding-right: 10px; white-space: nowrap; }
+  .pchip { padding: 3px 9px; border-radius: 10px; font-size: 12px; font-weight: 700; background: rgba(250, 116, 45, .16); color: var(--warn); }
+  .pchip.on { background: rgba(14, 126, 37, .14); color: var(--ok); }
+  .st .tt.achats { grid-template-columns: minmax(0, 1fr) minmax(0, 120px) auto; margin-top: 8px; }
+  .st .tt.achats input { min-height: 40px; padding: 0 10px; font-size: 15px; }
+  .avstack { display: flex; align-items: center; width: 100%; min-height: 48px; margin-top: 8px; padding: 0; background: none; }
+  .avstack .ava { margin-left: -8px; box-shadow: 0 0 0 2px var(--card); font-size: 13px; } .avstack .ava:first-child { margin-left: 0; }
+  .avstack .more { margin-left: 8px; font-weight: 600; color: var(--hint); } .avstack .hint { margin-left: auto; }
 </style>
 </head>
 <body>
