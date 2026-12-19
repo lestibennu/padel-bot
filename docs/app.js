@@ -183,12 +183,16 @@
       <text x="60" y="158" text-anchor="middle" font-size="17" font-weight="800" letter-spacing="1.4" fill="${ink}" ${font}>SALO</text>
       <ellipse cx="44" cy="134" rx="15" ry="7" fill="#fff" opacity=".28" transform="rotate(-35 44 134)"/>`;
   }
+  const medalBody = (p, ring) => `<use href="#mrib"/><rect x="46" y="104" width="28" height="10" rx="2.5" fill="url(#mo${p})" stroke="${METAL[p][0]}"/><rect x="55" y="113" width="10" height="5" rx="1.5" fill="${METAL[p][0]}"/>
+      ${discSvg(p, ring)}<use href="#mpin" x="26"/><use href="#mpin" x="94"/>`;
   function medalSvg(p, fmt, iso) {
-    const o3 = METAL[p][0];
-    return `<svg class="mbig" viewBox="0 0 120 198" role="img" aria-label="${esc(medalAria(p, fmt, iso))}"><use href="#mrib"/>
-      <rect x="46" y="104" width="28" height="10" rx="2.5" fill="url(#mo${p})" stroke="${o3}"/><rect x="55" y="113" width="10" height="5" rx="1.5" fill="${o3}"/>
-      ${discSvg(p, medalRing(fmt, iso))}<use href="#mpin" x="26"/><use href="#mpin" x="94"/></svg>`;
+    return `<svg class="mbig" viewBox="0 0 120 198" role="img" aria-label="${esc(medalAria(p, fmt, iso))}">${medalBody(p, medalRing(fmt, iso))}</svg>`;
   }
+
+  // Шапка вкладки: пробковая доска, на ней бумажка с названием и приколотая картинка
+  const HEAD_BALL = `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="35" r="25" fill="#dbe84d" stroke="#a9b72a" stroke-width="1.5"/><path d="M13 19c10 7 10 25 0 32M51 19c-10 7-10 25 0 32" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>
+      <ellipse cx="22" cy="25" rx="7" ry="4" fill="#fff" opacity=".35" transform="rotate(-35 22 25)"/><use href="#mpin" x="32" y="-1"/></svg>`;
+  const boardHead = (title, sub, art) => `<div class="cork bhead"><div class="note"><span class="hpin"></span><h2>${esc(title)}</h2><div>${esc(sub)}</div></div><div class="art ${art}">${art === 'rating' ? `<svg viewBox="0 0 120 198" aria-hidden="true">${medalBody(1, 'SALO ★ PADEL ★ SALO ★ PADEL ★')}</svg>` : HEAD_BALL}</div></div>`;
   // та же медаль без ленты в строке таблицы
   const medalDisc = (p, ring, size, label) => `<svg class="mdisc" width="${size}" height="${size}" viewBox="17 109 86 86" role="img" aria-label="${esc(label || p + '-е место')}">${discSvg(p, ring)}</svg>`;
   // 4-е место и ниже: бумажный билетик
@@ -779,7 +783,8 @@
 
   function toursView() {
     const kind = S.toursKind || 'tour', all = sortTours(S.tournaments), mine = (k) => all.filter((t) => isGame(t) === (k === 'game')), live = kind === 'tour' ? mine('tour').filter(isLive) : [], list = mine(kind).filter((t) => !live.includes(t));
-    return `
+    const nt = mine('tour').length, ng = mine('game').length, last = all.map((t) => t.date).filter((d) => d <= todayIso()).sort().pop();
+    return `${boardHead('Игры', `${cnt(nt, 'турнир', 'турнира', 'турниров')}${ng ? ' и ' + cnt(ng, 'игра', 'игры', 'игр') : ''}${last ? ', последний раз ' + day(last).replace(' ', '\u00a0') : ''}`, 'ball')}
       <div class="card"><div class="row"><div class="seg big grow" style="margin:0">${[['tour', 'Турниры'], ['game', 'Игры']].map(([k, t]) => `<button class="${kind === k ? 'on' : ''}" data-act="toursKind" data-id="${k}">${t}</button>`).join('')}</div>
           ${info(kind === 'game' ? 'Игра: просто играем, без формата турнира. Пары постоянные или меняются, порядок задаёшь сам, матчи добавляются по ходу. Мест и медалей нет' : 'Турнир: американо, мексиканка, круговой парами, король корта. Расписание составляется само, в таблице места')}</div>
         ${mayWrite() ? `<div class="btns">${kind === 'game' ? '<button class="btn" data-act="newPlay">+ Игра</button>' : '<button class="btn" data-act="newTour">+ Турнир</button>'}</div>` : '<div class="hint" style="margin-top:12px">Создавать турниры и игры можно после первой игры с нами</div>'}</div>
@@ -1642,7 +1647,9 @@
       ${rows.map((x) => `<span class="n${x.few ? ' few' : ''}"><b>${endRank[x.p]}</b>${x.mv ? `<small class="mv ${x.mv > 0 ? 'up' : 'dn'}">${x.mv > 0 ? '↑' + x.mv : '↓' + -x.mv}</small>` : ''}</span><button class="trow${x.few ? ' few' : ''}" data-act="rtWho" data-id="${esc(x.p)}">
         <span class="tn row" style="gap:6px">${avaHtml(player(x.p), 24)}<b class="${x.p === me ? 'me' : ''}">${esc(name(x.p))}</b></span><span class="r pc">${n2(x.now)}</span>
         <span class="r ${x.d == null ? '' : toneCls(x.d)}">${x.d == null ? '' : sgn(x.d)}</span><span class="r">${x.n || ''}</span><span class="r">${x.win == null ? '' : pct(x.win)}</span><span class="r">${x.sh == null ? '' : pct(x.sh)}</span></button>`).join('')}</div>`;
-    return `<div class="st">${rtFilters(steps, k1)}<div class="card"><div class="row"><h3 class="grow">Рейтинг</h3>${info('rtable')}</div>${table}</div>${one ? '' : placesGrid(tours, rows, me)}</div>`;
+    const all = ratingAll().R, top = Object.keys(all).sort((a, b) => all[b] - all[a])[0];
+    const head = boardHead('Рейтинг', `${cnt(Object.keys(all).length, 'игрок', 'игрока', 'игроков')}, ${cnt(steps.length, 'турнир', 'турнира', 'турниров')}, лидер ${name(top)}\u00a0${n2(E.levelOf(all[top]))}`, 'rating');
+    return `<div class="st">${head}${rtFilters(steps, k1)}<div class="card"><div class="row"><h3 class="grow">Рейтинг</h3>${info('rtable')}</div>${table}</div>${one ? '' : placesGrid(tours, rows, me)}</div>`;
   }
 
   // Места по турнирам периода: строка на игрока, столбец на турнир, 1-3 медалью
