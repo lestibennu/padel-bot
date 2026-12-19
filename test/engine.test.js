@@ -709,3 +709,10 @@ test('сила за 10 матчей мексиканки: те же «На», ч
   const vk = E.tourStrength(M).vk, on = (p) => (1.91 + 0.2 * vk[p]).toFixed(2);
   assert.deepEqual(['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8'].map(on), ['2.72', '2.56', '2.35', '1.96', '1.86', '1.65', '1.58', '0.59']);
 });
+
+test('номера кортов: в тексте для чата корты клуба, без номеров 1, 2', () => {
+  const t = E.generate(tour('fixed', 8, 2, { roundsPlanned: 3, courtNos: [3, 4] }), 1);
+  assert.deepEqual(E.scheduleText(t, (x) => x).split('\n').filter((l) => /^Корт/.test(l)).map((l) => l.slice(0, 6)), ['Корт 3', 'Корт 4']);
+  assert.equal(E.courtNo({ courts: 2 }, 2), 2);
+  assert.equal(E.courtNo({ courts: 2, courtNos: [7] }, 2), 2, 'номера на второй корт не задали: остаётся 2');
+});

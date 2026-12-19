@@ -443,8 +443,7 @@
   .mplus { color: var(--ok); }
   .mminus { color: var(--danger); }
   .mnm { font-weight: 600; }
-  .mbar { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; margin-top: 10px; }
-  .mbar i { display: block; height: 100%; background: var(--btn); border-radius: 4px; }
+  .safe { display: block; width: 120px; height: 100px; margin: 10px auto 2px; }
   .mtiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 4px; }
   .mtile { display: grid; align-content: space-between; gap: 2px; padding: 12px; border-radius: 12px; background: var(--bg2); }
   .mtile span { font-size: 13px; line-height: 18px; color: var(--hint); }
@@ -486,13 +485,9 @@
   .ann .ah b { font-size: 16px; line-height: 21px; } .ann .sub { color: var(--hint); font-size: 13px; line-height: 17px; }
   .ann .tag { flex: none; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; background: #fff; color: #0c73fe; }
   .ann .rks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 8px; }
-  .ann .rkg { display: flex; gap: 3px; }
-  .ann .rk { width: 16px; height: 32px; flex: none; }
-  .ann .rk .fr { fill: none; stroke: var(--hint2); stroke-width: 1.1; }
-  .ann .rk.on .fr { fill: #fff; stroke: #8e99a8; }
-  .ann .rk .x { fill: none; stroke: #8f9bab; stroke-width: 2.4; }
-  .ann .rk .ho { fill: none; stroke: #c3cad4; stroke-width: 1.1; stroke-linecap: round; }
-  .ann .rk .bt { fill: #3a424d; }
+  .ann .rkg { display: flex; flex-wrap: wrap; gap: 4px; }
+  .ann .rks .ava { font-size: 12px; }
+  .ann .free { width: 28px; height: 28px; flex: none; border-radius: 50%; border: 1.5px dashed var(--hint2); }
   .ann .ab { padding: 2px 14px 10px; border-top: 1px solid var(--line2); }
   .ann .poll { display: grid; margin: 4px 0 6px; }
   .ann .opt { display: grid; grid-template-columns: minmax(0, 46%) minmax(0, 1fr) 22px 14px; align-items: center; gap: 8px; min-height: 30px; padding: 0; background: none; color: inherit; text-align: left; font-weight: 500; }
@@ -507,22 +502,22 @@
   .ann .vote { min-height: 34px; margin-top: 2px; font-size: 14px; }
   .ann.go .ah { background: #0c73fe; color: #fff; }
   .ann.go .dt { background: rgba(255, 255, 255, .18); color: #fff; } .ann.go .sub { color: rgba(255, 255, 255, .82); }
-  .ann.go .rk .fr { stroke: rgba(255, 255, 255, .6); } .ann.go .rk.on .fr { stroke: #cfd9e6; } .ann.go .rk .x { stroke: #8ea4c2; } .ann.go .rk .ho { stroke: #c4d2e6; }
+  .ann.go .free { border-color: rgba(255, 255, 255, .65); } .ann.go .rks .ava { box-shadow: 0 0 0 1.5px #fff; }
   .ann.go .ab { border-top: 0; }
-  .st .tt.rtab { grid-template-columns: auto 28px minmax(72px, 1fr) auto auto auto auto auto auto; }
-  .st .tt.rtab .c, .st .tt.rtab .h[data-id^="rating|g"] { justify-content: center; padding: 0 2px; } .st .tt.rtab .h[data-id^="rating|g"] { padding-bottom: 10px; }
+  .st .tt.rtab { grid-template-columns: auto minmax(72px, 1fr) auto auto auto auto auto; }
+  .st .tt.rtab > .n { flex-direction: column; align-items: flex-start; justify-content: center; padding-right: 5px; } .st .tt.rtab > .n b { font-weight: 400; color: var(--hint); }
   .st .tt.plc .c { display: grid; place-items: center; font-weight: 600; color: var(--hint); font-variant-numeric: tabular-nums; }
   .st .tt.plc .h .link { padding: 0; min-height: 0; font-size: 11px; line-height: 13px; font-weight: 600; text-align: center; }
   .podl .pp small { color: var(--hint); font-size: 13px; line-height: 16px; font-variant-numeric: tabular-nums; }
-  .st .tt.rtab .mv { font-size: 12px; font-weight: 700; color: var(--hint); } .st .tt.rtab .mv.up { color: var(--ok); } .st .tt.rtab .mv.dn { color: var(--danger); } .st .tt.rtab .mv.nw { color: var(--link); }
+  .st .tt.rtab .mv { font-size: 11px; line-height: 13px; font-weight: 700; color: var(--hint); } .st .tt.rtab .mv.up { color: var(--ok); } .st .tt.rtab .mv.dn { color: var(--danger); } .st .tt.rtab .mv.nw { color: var(--link); }
   .st .tt .me { color: var(--link); }
   /* Игры: пьедестал в одну линию, плашка идущего турнира, корты сверху, сетка счёта, кто с кем */
-  .fig { position: relative; display: block; width: 64px; height: 108px; flex: none; color: var(--hint); }
-  .fig svg { position: absolute; left: 0; top: 38px; width: 64px; height: 70px; overflow: visible; }
-  .fig .ava { position: absolute; left: 10px; top: 0; font-size: 17px; }
+  .fig { position: relative; display: block; width: 80px; height: 118px; flex: none; }
+  .fig svg { position: absolute; inset: 0; width: 80px; height: 118px; }
+  .fig .ava { position: absolute; left: 26px; top: 12.5px; font-size: 12px; }
   .mdisc { display: block; flex: none; }
-  .podl { display: flex; justify-content: center; align-items: flex-start; gap: 8px; margin-top: 8px; }
-  .podl .pp { display: grid; justify-items: center; gap: 2px; width: 92px; min-width: 0; text-align: center; }
+  .podl { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 8px 2px; margin-top: 8px; }
+  .podl .pp { display: grid; justify-items: center; gap: 2px; width: 80px; min-width: 0; text-align: center; }
   .podl .pp b { font-size: 14px; line-height: 18px; overflow-wrap: anywhere; }
   .tcard .tn { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .card.live { display: flex; align-items: center; gap: 12px; }
@@ -600,8 +595,8 @@
 <div id="toast"></div>
 <div id="sheet" class="sheet" hidden></div>
 <!-- ?v= меняем при каждой выкладке: иначе телефон может взять старые скрипты из кэша -->
-<script src="engine.js?v=77"></script>
-<script src="cards.js?v=77"></script>
-<script src="app.js?v=77"></script>
+<script src="engine.js?v=78"></script>
+<script src="cards.js?v=78"></script>
+<script src="app.js?v=78"></script>
 </body>
 </html>

@@ -706,14 +706,14 @@
     // фиксированные пары: матчи одинаковые, расписывать каждый незачем
     if (t.format === 'fixed') {
       out.push('', `${t.rounds.length} ${plural(t.rounds.length, 'матч', 'матча', 'матчей')}, соперники не меняются:`);
-      t.rounds[0].matches.forEach((m) => out.push(`Корт ${m.court}: ${teamName(t, m.ta, name)} vs ${teamName(t, m.tb, name)}`));
+      t.rounds[0].matches.forEach((m) => out.push(`Корт ${courtNo(t, m.court)}: ${teamName(t, m.ta, name)} vs ${teamName(t, m.tb, name)}`));
       return out.join('\n').trim();
     }
     t.rounds.forEach((r, i) => {
       if (onlyLast && i !== t.rounds.length - 1) return;
       const time = roundTime(t, i);
       out.push('', `Матч ${i + 1}${time ? ', ' + time : ''}`);
-      for (const m of r.matches) out.push(`Корт ${m.court}: ${m.a.map(name).join(' + ')} vs ${m.b.map(name).join(' + ')}`);
+      for (const m of r.matches) out.push(`Корт ${courtNo(t, m.court)}: ${m.a.map(name).join(' + ')} vs ${m.b.map(name).join(' + ')}`);
       if (r.rest.length) out.push(`Отдыхают: ${r.rest.map(name).join(', ')}`);
     });
     return out.join('\n').trim();
@@ -751,7 +751,7 @@
   function roundText(t, ri, name, title) {
     const r = t.rounds[ri], side = (ids) => ids.map(name).join(' + '), sc = (x) => (filled(x) ? x : '?');
     const out = [`${title || FORMATS[t.format].title}. Матч ${ri + 1}`, rulesText(t), ''];
-    r.matches.forEach((m) => out.push(`Корт ${m.court}: ${side(m.a)} ${sc(m.sa)}:${sc(m.sb)} ${side(m.b)}`));
+    r.matches.forEach((m) => out.push(`Корт ${courtNo(t, m.court)}: ${side(m.a)} ${sc(m.sa)}:${sc(m.sb)} ${side(m.b)}`));
     if (r.rest.length) out.push(`Отдыхали: ${r.rest.map(name).join(', ')}`);
     out.push('', `Таблица после ${ri + 1}-го матча:`, ...tableLines(Object.assign({}, t, { rounds: t.rounds.slice(0, ri + 1) }), name));
     return out.join('\n');
@@ -840,6 +840,9 @@
     Object.keys(vo).forEach((p) => (vk[p] = (1 - RATING.w) * vo[p] + RATING.w * RATING.win * vp[p]));
     return { vo, vp, vk, ms };
   }
+
+  // Номер корта в клубе: из courtNos турнира, если их задали, иначе 1, 2, 3
+  const courtNo = (t, c) => (t.courtNos && t.courtNos[c - 1]) || c;
 
   // tours: турниры из statTour по порядку. Шаг турнира на игрока: before и after (сила до и после), res (сыграл на, в силе),
   // share (вес турнира), n (матчей), exp (прошлых матчей в весе), vo и vp. Новичок начинает со среднего рейтинга
@@ -965,7 +968,7 @@
     return { start, games, bal, clubIn, spends, clubLeft: clubAll - games.reduce((s, g) => s + g.cost, 0) };
   }
 
-  const Engine = { RATING, LEVEL_FORMATS, levelOf, tourStrength, rating, ratingMatches, MONEY, ledger, hoursIn, PACE, raceLen, matchSec, roundsIn, paceOf, FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, rankOf, rankText, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, whist, roman, participation, evenIn, partnerRepeats };
+  const Engine = { RATING, LEVEL_FORMATS, levelOf, tourStrength, rating, courtNo, ratingMatches, MONEY, ledger, hoursIn, PACE, raceLen, matchSec, roundsIn, paceOf, FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, rankOf, rankText, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, whist, roman, participation, evenIn, partnerRepeats };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else root.Engine = Engine;
 })(this);
