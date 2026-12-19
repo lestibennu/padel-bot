@@ -665,7 +665,8 @@ test('сила игры: ВК по очкам и победам, места по
   // второй турнир: вес = матчи / (матчи + прошлые), рейтинг идёт к «сыграл на»
   const two = E.rating([{ id: 'x', date: '2026-12-01', matches: s.ms }, { id: 'y', date: '2026-12-02', matches: s.ms }]), r = two.steps[1].rows.p1;
   assert.equal(r.share, 3 / 6);
-  assert.ok(Math.abs(r.after - (r.before + 0.5 * (r.res - r.before))) < 1e-12);
+  assert.ok(Math.abs(r.after - (r.before + 0.5 * (r.res - r.before) + E.RATING.grow / E.RATING.scale)) < 1e-12, 'плюс рост за сыгранный турнир');
+  assert.equal(two.steps[0].rows.p1.grow, 0, 'новичку за первый турнир роста нет');
   assert.ok(two.steps[0].rows.p1.isNew && !r.isNew);
   // у пар силу не разделить: «по силе игры» там не действует
   assert.equal(E.rankOf({ format: 'roundrobin', rankBy: 'level' }), 'wins');

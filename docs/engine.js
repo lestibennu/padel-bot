@@ -800,7 +800,8 @@
   // до 15.12.2026 так, чтобы сильнейшие были около 2,25, как в Playtomic; круглые 1,79 и 0,2, чтобы расчёт проверялся в уме. Рейтинг: после турнира сдвигается к «сыграл на»
   // на вес турнира = его матчи / (они же + прошлые матчи, не больше 40). Проверено моделью в research/
   // trust: доверие растёт на 10% за турнир; к 10-му рейтинг почти перестаёт уточняться (модель 16.12: ошибка 93-96% от предельной)
-  const RATING = { win: 6.5, w: 0.2, cap: 40, base: 1.79, scale: 0.2, quota: 0.5, trust: 10 };
+  // grow: рост за сыгранный турнир в уровнях. Формула держит средний пришедших на месте и общий рост группы не видит
+  const RATING = { win: 6.5, w: 0.2, cap: 40, base: 1.79, scale: 0.2, quota: 0.5, trust: 10, grow: 0.01 };
   const levelOf = (s) => RATING.base + RATING.scale * s;
 
   // ms: [[своя пара, соперники, разница для своей пары]]
@@ -855,10 +856,10 @@
       const start = (p) => (p in R ? R[p] : avg), field = ids.reduce((x, p) => x + start(p), 0) / ids.length, rows = {};
       ids.forEach((p) => {
         const n = s.ms.filter(([a, b]) => a.includes(p) || b.includes(p)).length, exp = Math.min(N[p] || 0, RATING.cap);
-        const before = start(p), res = s.vk[p] + field, share = n / (n + exp);
-        R[p] = before + share * (res - before);
+        const before = start(p), res = s.vk[p] + field, share = n / (n + exp), grow = p in R ? RATING.grow / RATING.scale : 0;
+        R[p] = before + share * (res - before) + grow;
         N[p] = (N[p] || 0) + n;
-        rows[p] = { isNew: !known.includes(p), before, res, share, n, exp, vo: s.vo[p], vp: s.vp[p], after: R[p] };
+        rows[p] = { isNew: !known.includes(p), before, res, share, grow, n, exp, vo: s.vo[p], vp: s.vp[p], after: R[p] };
       });
       steps.push({ id: t.id, date: t.date, field, rows, s });
     }
