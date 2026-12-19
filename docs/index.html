@@ -125,10 +125,8 @@
   summary { cursor: pointer; color: var(--link); font-weight: 600; padding: 12px 0; }
   details p { margin: 8px 0; color: var(--hint); }
   details p.cur { color: var(--text); }
-  .fair .sum { color: var(--ok); font-weight: 600; margin: 4px 0; }
   details.rights .item { padding: 6px 0; }
-  .fair.uneven .sum { color: var(--warn); }
-  tr.less td { color: var(--warn); }
+  .fair .sum { color: var(--warn); font-weight: 600; }
   tr.few td { color: var(--hint); }
   tr.few .w, tr.few .d, tr.few .l { color: inherit; font-weight: 400; }
   /* переключатель как сегмент Сало: выбранный светлый на серой дорожке. «Турниры / Игры» (.big) выбранный синим */
@@ -520,7 +518,7 @@
   .podl { display: flex; justify-content: center; align-items: flex-start; gap: 8px; margin-top: 8px; }
   .podl .pp { display: grid; justify-items: center; gap: 2px; width: 92px; min-width: 0; text-align: center; }
   .podl .pp b { font-size: 14px; line-height: 18px; overflow-wrap: anywhere; }
-  .tcard .fchip { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 9px; border-radius: 10px; font-size: 12px; font-weight: 700; background: var(--brand-soft); color: var(--link); }
+  .tcard .tn { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .card.live { display: flex; align-items: center; gap: 12px; }
   .live .dot { width: 8px; height: 8px; flex: none; margin: 0 4px; border-radius: 50%; background: #e5484d; box-shadow: 0 0 0 4px rgba(229, 72, 77, .18); }
   .live b { font-size: 17px; line-height: 22px; }
@@ -546,10 +544,9 @@
   .sgrid button.on { background: var(--btn); box-shadow: none; color: #fff; }
   .mxc { display: grid; gap: 3px; padding: 12px 10px; }
   .mx { display: grid; gap: 3px; align-items: center; }
-  .mx .mh { display: flex; justify-content: center; } .mx .mh .ava { font-size: 11px; } .mx .mh.on .ava { box-shadow: 0 0 0 2px var(--btn); }
-  .mx .nb { min-height: 34px; padding: 0 6px; border-radius: 8px; background: none; color: var(--text); font-size: 13px; font-weight: 500; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .mx .nb.on { background: var(--brand-soft); font-weight: 700; }
-  .mx .mc { height: 34px; display: grid; place-items: center; border-radius: 7px; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .mxn { min-height: 22px; font-size: 14px; font-weight: 700; } .mxn.hint { font-weight: 400; }
+  .mx .mh { display: grid; place-items: center; min-height: 40px; padding: 0; background: none; border-radius: 50%; } .mx .mh .ava { font-size: 12px; } .mx .mh.on .ava { box-shadow: 0 0 0 2px var(--btn); }
+  .mx .mc { height: 40px; display: grid; place-items: center; border-radius: 7px; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .mx .mc.dim { opacity: .35; }
   .st .tt.mgames { grid-template-columns: auto auto auto auto auto auto; column-gap: 4px; }
   .st .tt.mgames .trow > span:first-child, .st .tt.mhist2 .trow > span:first-child { padding-right: 6px; white-space: nowrap; }

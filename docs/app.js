@@ -763,7 +763,7 @@
           ${info(kind === 'game' ? 'Игра: просто играем, без формата турнира. Пары постоянные или меняются, порядок задаёшь сам, матчи добавляются по ходу. Мест и медалей нет' : 'Турнир: американо, мексиканка, круговой парами, король корта. Расписание составляется само, в таблице места')}</div>
         ${mayWrite() ? `<div class="btns">${kind === 'game' ? '<button class="btn" data-act="newPlay">+ Игра</button>' : '<button class="btn" data-act="newTour">+ Турнир</button>'}${sheetBtn()}</div>` : '<div class="hint" style="margin-top:12px">Создавать турниры и игры можно после первой игры с нами</div>'}</div>
       ${live.map((t) => `<div class="card live tap" data-act="openTour" data-id="${esc(t.id)}"><span class="dot"></span><div class="grow"><b>${esc(E.FORMATS[t.format].title)} идёт</b><div class="hint">Матч ${curRound(t) + 1} из ${t.rounds.length}</div></div><span class="pill">Корты</span></div>`).join('')}
-      ${kind === 'tour' ? (list.length ? list.map((t) => `<div class="card tcard tap" data-act="openTour" data-id="${esc(t.id)}"><div class="row"><b class="grow">${esc(dateLabel(t.date))}</b><span class="fchip">${esc(numbered(t, t.name || E.FORMATS[t.format].title))}</span><span class="hint">›</span></div>
+      ${kind === 'tour' ? (list.length ? list.map((t) => `<div class="card tcard tap" data-act="openTour" data-id="${esc(t.id)}"><div class="row"><b class="tn">${esc(numbered(t, t.name || E.FORMATS[t.format].title))}</b><span class="hint grow">${esc(dateLabel(t.date))}</span><span class="hint">›</span></div>
           ${(t.finished || t.date < todayIso()) && t.rounds.some(scored) ? podLine(t) : `<div class="hint">${esc(progress(t))}${canEdit(t) ? '' : ', только смотреть'}</div>`}</div>`).join('') : '<div class="card hint">Турниров пока нет</div>')
       : `<div class="card">${list.length ? list.map((t) => `<div class="item tap" data-act="openTour" data-id="${esc(t.id)}"><div class="grow"><div class="ttl">${esc(numbered(t, tourTitle(t)))}</div>
           <div class="hint">${esc(dateLabel(t.date))}. ${esc(E.rulesText(t))}</div>
@@ -1747,7 +1747,7 @@
     return manage ? '<div class="card"><button class="btn ghost wide" data-act="unfinishTour">Вернуть турнир</button></div>' : '';
   }
 
-  // Кто сколько играет и отдыхает, когда будет поровну, плюс повторы напарников. Отдельной карточкой под матчами, перед таблицей
+  // Кто-то играет меньше: одна строка предупреждения под матчами и когда станет поровну. Поровну: ничего
   function fairnessHtml(t) {
     const f = E.FORMATS[t.format], part = E.participation(t);
     const most = Math.max(...part.map((x) => x.played)), least = Math.min(...part.map((x) => x.played));
@@ -1766,12 +1766,7 @@
           : m ? `Поровну будет после матча ${n + m}, это ещё ${cnt(m, 'матч', 'матча', 'матчей')}. Дальше поровну каждые ${cnt(cycle, 'матч', 'матча', 'матчей')}`
           : `Следующий раз поровну после матча ${n + cycle}`);
     }
-    const reps = f.pairs ? [] : E.partnerRepeats(t);
-    return `<div class="card fair${even ? '' : ' uneven'}"><h3>Кто сколько играет</h3><div class="sum">${esc(summary)}</div>
-      ${plan ? `<div class="hint">${esc(plan)}</div>` : ''}
-      <table style="margin-top:8px"><tr><th>Игрок</th><th class="r">Игр</th><th class="r">Отдых</th></tr>
-        ${part.slice().sort((a, b) => b.played - a.played).map((x) => `<tr${x.played < most ? ' class="less"' : ''}><td>${esc(name(x.id))}</td><td class="r">${x.played}</td><td class="r">${x.rested}</td></tr>`).join('')}</table>
-      ${f.pairs ? '' : `<div class="hint" style="margin-top:6px">${reps.length ? 'Напарники повторяются: ' + reps.map(([a, b, n]) => `${esc(name(a))} + ${esc(name(b))} ${cnt(n, 'раз', 'раза', 'раз')}`).join(', ') : 'Напарники ни у кого не повторяются'}</div>`}</div>`;
+    return even ? '' : `<div class="card fair uneven"><div class="sum">${esc(summary)}</div>${plan ? `<div class="hint">${esc(plan)}</div>` : ''}</div>`;
   }
 
   // Игрок в матче. У кого есть право, нажимает на двух игроков одного матча и меняет их местами
@@ -1821,9 +1816,11 @@
   function matesHtml(t) {
     const ids = t.players, n = {}, key = (a, b) => (a < b ? a + '|' + b : b + '|' + a), sel = S.mx && S.mx.id === t.id ? S.mx.p : '';
     t.rounds.forEach((r) => r.matches.forEach((m) => [m.a, m.b].forEach((x) => x.length === 2 && (n[key(x[0], x[1])] = (n[key(x[0], x[1])] || 0) + 1))));
-    const cols = `grid-template-columns:72px repeat(${ids.length}, minmax(0, 1fr))`;
-    return `<div class="card mxc"><div class="mx" style="${cols}"><span></span>${ids.map((id) => `<span class="mh${id === sel ? ' on' : ''}">${avaHtml(player(id), 24)}</span>`).join('')}</div>
-      ${ids.map((a) => `<div class="mx" style="${cols}"><button class="nb${a === sel ? ' on' : ''}" data-act="mxSel" data-id="${esc(a)}">${esc(name(a))}</button>${ids.map((b) => {
+    const cols = `grid-template-columns:40px repeat(${ids.length}, minmax(0, 1fr))`;
+    const av = (id) => `<button class="mh${id === sel ? ' on' : ''}" data-act="mxSel" data-id="${esc(id)}" aria-label="${esc(name(id))}">${avaHtml(player(id), 30)}</button>`;
+    return `<div class="card mxc"><div class="mxn${sel ? '' : ' hint'}">${sel ? `${esc(name(sel))}: сколько раз в паре с каждым` : 'Нажми на аватарку: покажу имя и с кем он играл'}</div>
+      <div class="mx" style="${cols}"><span></span>${ids.map(av).join('')}</div>
+      ${ids.map((a) => `<div class="mx" style="${cols}">${av(a)}${ids.map((b) => {
         const c = a === b ? 0 : n[key(a, b)] || 0, lit = !sel || a === sel || b === sel;
         return a === b ? '<span></span>' : `<span class="mc${lit ? '' : ' dim'}" style="background:${MX[Math.min(c, 4)]};color:${c >= 3 ? '#fff' : '#0c131d'}">${c || ''}</span>`;
       }).join('')}</div>`).join('')}</div>`;
