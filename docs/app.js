@@ -761,7 +761,7 @@
     return `
       <div class="card"><div class="row"><div class="seg big grow" style="margin:0">${[['tour', 'Турниры'], ['game', 'Игры']].map(([k, t]) => `<button class="${kind === k ? 'on' : ''}" data-act="toursKind" data-id="${k}">${t}</button>`).join('')}</div>
           ${info(kind === 'game' ? 'Игра: просто играем, без формата турнира. Пары постоянные или меняются, порядок задаёшь сам, матчи добавляются по ходу. Мест и медалей нет' : 'Турнир: американо, мексиканка, круговой парами, король корта. Расписание составляется само, в таблице места')}</div>
-        ${mayWrite() ? `<div class="btns">${kind === 'game' ? '<button class="btn" data-act="newPlay">+ Игра</button>' : '<button class="btn" data-act="newTour">+ Турнир</button>'}${sheetBtn()}</div>` : '<div class="hint" style="margin-top:12px">Создавать турниры и игры можно после первой игры с нами</div>'}</div>
+        ${mayWrite() ? `<div class="btns">${kind === 'game' ? '<button class="btn" data-act="newPlay">+ Игра</button>' : '<button class="btn" data-act="newTour">+ Турнир</button>'}</div>` : '<div class="hint" style="margin-top:12px">Создавать турниры и игры можно после первой игры с нами</div>'}</div>
       ${live.map((t) => `<div class="card live tap" data-act="openTour" data-id="${esc(t.id)}"><span class="dot"></span><div class="grow"><b>${esc(E.FORMATS[t.format].title)} идёт</b><div class="hint">Матч ${curRound(t) + 1} из ${t.rounds.length}</div></div><span class="pill">Корты</span></div>`).join('')}
       ${kind === 'tour' ? (list.length ? list.map((t) => `<div class="card tcard tap" data-act="openTour" data-id="${esc(t.id)}"><div class="row"><b class="tn">${esc(numbered(t, t.name || E.FORMATS[t.format].title))}</b><span class="hint grow">${esc(dateLabel(t.date))}</span><span class="hint">›</span></div>
           ${(t.finished || t.date < todayIso()) && t.rounds.some(scored) ? podLine(t) : `<div class="hint">${esc(progress(t))}${canEdit(t) ? '' : ', только смотреть'}</div>`}</div>`).join('') : '<div class="card hint">Турниров пока нет</div>')
@@ -827,8 +827,9 @@
   const SORT = 'Сортировка: нажми на заголовок столбца, ещё раз, чтобы перевернуть';
   const INFO = {
     medals: ['Медаль за 1, 2 и 3 место в турнире, билетик за остальные места', 'По кругу медали дата и формат турнира', 'Стрелками листаешь турниры по порядку, новый падает на доску'].join('\n'),
-    rtable: ['Рейтинг: уровень игры по турнирам американо и мексиканки, шкала как в Playtomic', 'Сейчас: рейтинг на конец периода. Изм.: на сколько он сдвинулся от первого рейтинга в периоде, то есть перед первым турниром периода. Новичок начинает со среднего рейтинга', '#: место на конец периода, стрелка: на сколько мест сдвинулся с начала периода. Если до периода рейтинга ещё не было, с первого турнира периода', 'Медали: сколько раз был первым, вторым и третьим в турнирах периода', 'Т: сколько турниров сыграно в периоде. Кто не играл, бледный внизу: его рейтинг не менялся', 'WR матчи: доля выигранных матчей, ничья за половину. WR очки: доля набранных очков от всех разыгранных', 'По турнирам: то же за один турнир, стрелка и Изм. показывают, что он изменил', 'Нажми на заголовок столбца, чтобы отсортировать, на игрока, чтобы открыть его статистику'].join('\n'),
+    rtable: ['Рейтинг: уровень игры по турнирам американо и мексиканки, шкала как в Playtomic', 'Сейчас: рейтинг на конец периода. Изм.: на сколько он сдвинулся от первого рейтинга в периоде, то есть перед первым турниром периода. Новичок начинает со среднего рейтинга', '#: место на конец периода, стрелка: на сколько мест сдвинулся с начала периода. Если до периода рейтинга ещё не было, с первого турнира периода', 'Медали: сколько раз был первым, вторым и третьим в турнирах периода', 'Т: сколько турниров сыграно в периоде. Кто не играл, бледный внизу: его рейтинг не менялся', 'По турнирам: то же за один турнир, стрелка и Изм. показывают, что он изменил', 'Нажми на заголовок столбца, чтобы отсортировать, на игрока, чтобы открыть его статистику: там и доля побед'].join('\n'),
     rplaces: 'Какое место каждый занял в каждом турнире периода: 1-3 медалью, дальше номером. Пусто: не играл. Нажми на дату, чтобы открыть турнир',
+    admins: 'Админ может всё, что организатор: анонсы, деньги, игроки, чаты, правка любых турниров. Не может только назначать админов и писать команды боту в чате. Назначает организатор, из тех, у кого в таблице есть Telegram',
     chats: ['Чтобы привязать чат или тему, добавь туда бота админом и напиши /here@salo_padel_bot: этот чат станет основным', 'Новый анонс по умолчанию идёт в основной чат', 'Название видно только тебе: им подписан выбор, куда отправлять', 'Напоминание перед игрой отправляется кнопкой «Напомнить в чат» в анонсе, в любой из этих чатов и тем. Чтобы добавить тему, напиши в ней /remind@salo_padel_bot'].join('\n'),
     wins: 'Турниры синим, игры рыжим, всё вместе серым. Нажми на строку: когда это было и с кем',
     played: ['Место: медаль за 1-3, дальше «место/сколько было участников»', 'На: на сколько сыгран турнир по шкале рейтинга', 'Изм.: как сдвинулся рейтинг после турнира', 'Нажми на турнир, чтобы увидеть матчи: с кем в паре и против кого'].join('\n'),
@@ -914,18 +915,18 @@
     const key = (b) => (b < 0 ? b : b > 0 ? 1e9 - b : 2e9);
     people.sort((a, b) => key(L.bal[a.id]) - key(L.bal[b.id]) || a.name.localeCompare(b.name, 'ru'));
     const owed = people.reduce((s, p) => s + Math.max(0, -L.bal[p.id]), 0), held = people.reduce((s, p) => s + Math.max(0, L.bal[p.id]), 0);
-    const btns = (admin ? '<button class="btn" data-act="mClubAdd">Пополнить</button>' + (L.clubIn ? '<button class="btn ghost" data-act="mClubSpend">Списать</button>' : '') : '') + (L.clubIn ? '<button class="btn ghost" data-act="mClub">История</button>' : '');
+    const btns = L.clubIn ? '<button class="btn ghost" data-act="mClub">История</button>' : '';
     let h = moneyFailHtml() + (admin ? '' : moneyMe(L));
     h += `<div class="card"><div class="row mhead"><h3 class="grow">Депозит в клубе</h3>${info('mClub')}</div>
       ${L.clubIn ? `<div class="row"><div class="mbig grow${L.clubLeft < 0 ? ' mminus' : ''}">${baht(L.clubLeft)} бат</div><span class="hint">из ${baht(L.clubIn)}</span></div>
         <div class="mbar"><i style="width:${Math.max(0, Math.min(100, (L.clubLeft / L.clubIn) * 100))}%"></i></div>`
-        : `<div class="hint">${admin ? 'Внеси депозит: игры начнут считаться с его даты' : 'Пока не внесён'}</div>`}
+        : `<div class="hint">${admin ? 'Внеси депозит в «Управлении»: игры начнут считаться с его даты' : 'Пока не внесён'}</div>`}
       ${btns ? `<div class="btns">${btns}</div>` : ''}</div>`;
     h += `<div class="card"><div class="row mhead"><h3 class="grow">Кто кому должен</h3>${info('mPeople')}</div>
       <div class="mtiles"><div class="mtile"><span>Долги</span><b>${baht(owed)}</b></div><div class="mtile"><span>На балансах</span><b>${baht(held)}</b></div></div>
       ${people.length ? `<div class="st"><div class="tt mppl"><span class="h l">Игрок</span><span class="h">Долг</span><span class="h">На балансе</span>
         ${people.map((p) => { const b = L.bal[p.id]; return `<button class="trow" data-act="mPerson" data-id="${esc(p.id)}"><span class="tn row" style="gap:8px">${avaHtml(p, 28)}<b>${esc(p.name)}</b></span><span class="r mminus">${b < 0 ? baht(-b) : ''}</span><span class="r mplus">${b > 0 ? baht(b) : ''}</span></button>`; }).join('')}</div></div>` : '<div class="hint">Пока никто не играл и не платил</div>'}
-      ${admin ? '<div class="btns"><button class="btn" data-act="mPay">+ Внести деньги</button></div>' : ''}</div>`;
+</div>`;
     // анонсы и списания без анонса вместе, новые сверху
     const rows = L.games.map((g) => ({ at: g.ev.date + ' ' + g.ev.time, html: `<button class="trow" data-act="mGame" data-id="${esc(g.ev.id)}"><span><b>${day(g.ev.date)}</b></span><span class="r">${g.courts}</span><span class="r">${String(g.hours).replace('.', ',')}</span>
         <span class="r">${g.players.length || '—'}</span><span class="r"><b>${g.players.length ? baht(g.cost) : ''}</b></span><span class="r">${g.players.length ? baht(g.each) : ''}</span></button>` }))
@@ -1593,22 +1594,20 @@
     const tours = S.tournaments.map(E.statTour).filter((t) => t && t.kind === 'tour' && (one ? t.id === rt.tour : inRange(t.date, r))).sort((a, b) => (a.date < b.date ? -1 : 1));
     const med = {};
     tours.filter(over).forEach((t) => Object.entries(t.places).forEach(([p, k]) => { if (k <= 3) (med[p] = med[p] || [0, 0, 0])[k - 1]++; }));
-    const msOf = (p) => tours.flatMap((t) => E.sideMatches(t, p)), allMs = tours.flatMap((t) => t.matches.map(([a, b, f, g]) => ({ t, f, g })));
-    const share = unitsOf(allMs).filter(isShare)[0], win = winUnit(allMs), cur = S.st.psort.rating || (S.st.psort.rating = { k: 'now', dir: -1 });
-    if (cur.k === 'was') cur.k = 'now';
+    const cur = S.st.psort.rating || (S.st.psort.rating = { k: 'now', dir: -1 });
+    if (!['now', 'd', 'n', 'med'].includes(cur.k)) cur.k = 'now';
     const rows = sortRows(ids.map((p) => {
-      const ms = msOf(p), m = med[p] || [0, 0, 0];
-      return { p, n: T[p] || 0, few: !T[p], now: lv(now[p]), d: p in first ? lv(now[p]) - lv(first[p]) : null, mv: p in baseRank ? baseRank[p] - endRank[p] : null,
-        m, med: m[0] * 1e4 + m[1] * 100 + m[2], win: ms.length ? unitOf(ms, win).rate : null, sh: share && ms.length ? unitOf(ms, share).rate : null };
+      const m = med[p] || [0, 0, 0];
+      return { p, n: T[p] || 0, few: !T[p], now: lv(now[p]), d: p in first ? lv(now[p]) - lv(first[p]) : null, mv: p in baseRank ? baseRank[p] - endRank[p] : null, m, med: m[0] * 1e4 + m[1] * 100 + m[2] };
     }), cur);
     const me = (tgPlayer(S.me.id) || {}).id, mo = !one && rt.period.startsWith('m:') ? rt.period.slice(2) : '';
     const ring = one ? medalRing((byId(S.tournaments, rt.tour) || {}).format, steps[k1].date) : mo ? `${MON_EN[Number(mo.slice(5)) - 1]} ${mo.slice(0, 4)} ★ RATING ★ SALO ★` : 'RATING ★ SALO ★ RATING ★';
     const podium = ids.filter((p) => T[p]).sort((a, b) => endRank[a] - endRank[b]).slice(0, 3);
     const medCell = (m) => m.map((c, i) => (c ? `<span class="md">${medalDisc(i + 1, 'SALO ★ SALO ★', 18, `${i + 1}-е места: ${c}`)}${c > 1 ? `<small>${c}</small>` : ''}</span>` : '')).join('');
-    const table = `<div class="tt rtab"><span class="h l">#</span><span class="h"></span><span class="h l">Игрок</span>${sortHead('rating', 'med', 'Медали', cur)}${sortHead('rating', 'now', 'Сейчас', cur)}${sortHead('rating', 'd', 'Изм.', cur)}${sortHead('rating', 'n', 'Т', cur)}${sortHead('rating', 'win', wrHead(win), cur)}${share ? sortHead('rating', 'sh', wrHead(share), cur) : '<span class="h"></span>'}
+    const table = `<div class="tt rtab"><span class="h l">#</span><span class="h"></span><span class="h l">Игрок</span>${sortHead('rating', 'med', 'Медали', cur)}${sortHead('rating', 'now', 'Сейчас', cur)}${sortHead('rating', 'd', 'Изм.', cur)}${sortHead('rating', 'n', 'Т', cur)}
       ${rows.map((x) => `<span class="n${x.few ? ' few' : ''}">${endRank[x.p]}</span><button class="trow${x.few ? ' few' : ''}" data-act="rtWho" data-id="${esc(x.p)}"><span class="mv ${x.mv > 0 ? 'up' : x.mv < 0 ? 'dn' : ''}">${x.mv > 0 ? '↑' + x.mv : x.mv < 0 ? '↓' + -x.mv : ''}</span>
         <span class="tn row" style="gap:6px">${avaHtml(player(x.p), 24)}<b class="${x.p === me ? 'me' : ''}">${esc(name(x.p))}</b></span><span class="r meds">${medCell(x.m)}</span><span class="r pc">${n2(x.now)}</span>
-        <span class="r ${x.d == null ? '' : toneCls(x.d)}">${x.d == null ? '' : sgn(x.d)}</span><span class="r">${x.n || ''}</span><span class="r">${x.win == null ? '' : pct(x.win)}</span><span class="r">${x.sh == null ? '' : pct(x.sh)}</span></button>`).join('')}</div>`;
+        <span class="r ${x.d == null ? '' : toneCls(x.d)}">${x.d == null ? '' : sgn(x.d)}</span><span class="r">${x.n || ''}</span></button>`).join('')}</div>`;
     const pod = podium.length ? `<div class="card"><div class="podl">${podium.map((p, i) => `<div class="pp">${avaMedal(p, i + 1, ring)}<b>${esc(name(p))}</b><small>${n2(lv(now[p]))}</small></div>`).join('')}</div></div>` : '';
     return `<div class="st">${rtFilters(steps, k1)}${pod}<div class="card"><div class="row"><h3 class="grow">Рейтинг</h3>${info('rtable')}</div>${table}</div>${one ? '' : placesGrid(tours, rows, me)}</div>`;
   }
@@ -2268,10 +2267,22 @@
   const TAB_ALIAS = { stats: 'me', games: 'admin', players: 'admin' };
 
   function adminView() {
-    const ps = S.players.filter(playing);
-    return gamesView() + `<div class="card"><div class="row"><h3 class="grow">Игроки <span class="hint">${ps.length}</span></h3><button class="btn small ghost" data-act="openPlayers">+ Игрок</button></div>
-      <button class="avstack" data-act="openPlayers" aria-label="Все игроки">${ps.slice(0, 9).map((p) => avaHtml(p, 32)).join('')}${ps.length > 9 ? `<span class="more">+${ps.length - 9}</span>` : ''}<span class="hint">›</span></button></div>` + chatsHtml();
+    const ps = S.players.filter(playing), L = S.money ? ledgerNow() : null;
+    const money = L ? `<div class="card"><h3>Деньги</h3><div class="btns"><button class="btn" data-act="mPay">+ Внести деньги</button><button class="btn ghost" data-act="mClubAdd">Пополнить депозит</button>${L.clubIn ? '<button class="btn ghost" data-act="mClubSpend">Списать с депозита</button>' : ''}</div></div>` : '';
+    return gamesView() + money + `<div class="card"><div class="row"><h3 class="grow">Игроки <span class="hint">${ps.length}</span></h3><button class="btn small ghost" data-act="openPlayers">+ Игрок</button></div>
+      <button class="avstack" data-act="openPlayers" aria-label="Все игроки">${ps.slice(0, 9).map((p) => avaHtml(p, 32)).join('')}${ps.length > 9 ? `<span class="more">+${ps.length - 9}</span>` : ''}<span class="hint">›</span></button></div>` + adminsHtml() + chatsHtml() + (S.sheet ? `<div class="card">${sheetBtn()}</div>` : '');
   }
+
+  // Админы: могут всё, что организатор, кроме назначения админов. Назначает только организатор, из тех, у кого есть Telegram в таблице
+  function adminsHtml() {
+    const ids = S.admins || [], me = tgPlayer(S.me.id), own = S.me.owner;
+    const cands = S.players.filter((p) => playing(p) && p.tg_id && !ids.includes(p.id) && p !== me);
+    return `<div class="card"><div class="row"><h3 class="grow">Админы</h3>${info('admins')}</div>
+      ${ids.length ? ids.map((id) => `<div class="item">${avaHtml(player(id), 28)}<span class="grow">${esc(name(id))}</span>${own ? `<button class="btn danger" data-act="setAdmin" data-id="${esc(id)}|0">Убрать</button>` : ''}</div>`).join('') : '<div class="hint">Пока только организатор</div>'}
+      ${own && cands.length ? `<div class="row" style="margin-top:8px"><select id="admin-add" class="grow"><option value="">Сделать админом…</option>${cands.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>
+        <button class="btn ghost" data-act="setAdmin">Назначить</button></div>` : ''}</div>`;
+  }
+
 
   function render() {
     const v = S.view;
@@ -2817,6 +2828,12 @@
     info: (k) => showInfo(INFO[k] || k),
     stRmode: (k) => { S.st.rmode = k; render(); },
     stPmode: (k) => { S.st.pmode = k; render(); },
+    setAdmin: (arg) => run(async () => {
+      const [id, off] = arg ? arg.split('|') : [document.getElementById('admin-add').value];
+      if (!id) throw new Error('Выбери, кого сделать админом');
+      S.admins = (await api('setAdmin', { id, on: off !== '0' })).admins;
+      render();
+    }, 'Готово'),
     addEditor: () => run(async () => {
       const id = document.getElementById('t-editor').value, t = S.view.t;
       if (!id) throw new Error('Выбери, кому дать право');

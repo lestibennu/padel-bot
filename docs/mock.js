@@ -4,8 +4,8 @@
 (function () {
   'use strict';
   const PEOPLE = ['Анна', 'Борис', 'Вера', 'Глеб', 'Дина', 'Егор', 'Жанна', 'Зоя', 'Илья', 'Кира'];
-  const q = new URLSearchParams(location.search), ADMIN = { id: '1', admin: true };
-  const WHO = q.get('as') ? { id: q.get('as'), admin: false } : ADMIN;
+  const q = new URLSearchParams(location.search), ADMIN = { id: '1', admin: true, owner: true };
+  const WHO = q.get('as') ? { id: q.get('as'), admin: false, owner: false } : ADMIN;
   let gs, fake;
 
   const loadScript = (src) => new Promise((ok, fail) => {
