@@ -31,23 +31,31 @@
     --danger: #c12c3c; --danger-bg: #d83b4c; --ok: #0e7e25; --warn: #ab5600;
     --tour-soft: rgba(146, 192, 255, .28); --game-soft: rgba(252, 179, 139, .28);
     --toast: rgba(12, 19, 29, .95);
-    --pod-top: #f8dc8e; --pod-front: #f0c866; --pod-side: #e2b34c; /* тумбы пьедестала */
+    --dock: rgba(255, 255, 255, .94); --tab-ink: #5f6875;
   }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
     --page: #141414; --card: #1d1e20; --sheet: #2e3035; --bg2: rgba(255, 255, 255, .08); --text: #eeefef; --hint: #8a8f94; --hint2: #8a8f94; --tab: rgba(138, 143, 148, .6);
     --line: #3d3f43; --line2: #2e3035; --link: #74b2f5; --btn: #1781f3; --brand-soft: rgba(23, 129, 243, .16); --btn2: rgba(255, 255, 255, .12); --track: rgba(255, 255, 255, .12); --seg-on: #3d3f43;
-    --danger: #f66a78; --ok: #4ec165; --warn: #faaf2e; --tour-soft: rgba(23, 129, 243, .16); --game-soft: rgba(250, 116, 45, .16); --toast: #3d3f43; --pod-top: #e7c873; --pod-front: #d9ad4b; --pod-side: #c39837; color-scheme: dark; } }
+    --danger: #f66a78; --ok: #4ec165; --warn: #faaf2e; --tour-soft: rgba(23, 129, 243, .16); --game-soft: rgba(250, 116, 45, .16); --toast: #3d3f43; --dock: rgba(46, 48, 53, .92); --tab-ink: #a2a7ad; color-scheme: dark; } }
   :root[data-theme="dark"] {
     --page: #141414; --card: #1d1e20; --sheet: #2e3035; --bg2: rgba(255, 255, 255, .08); --text: #eeefef; --hint: #8a8f94; --hint2: #8a8f94; --tab: rgba(138, 143, 148, .6);
     --line: #3d3f43; --line2: #2e3035; --link: #74b2f5; --btn: #1781f3; --brand-soft: rgba(23, 129, 243, .16); --btn2: rgba(255, 255, 255, .12); --track: rgba(255, 255, 255, .12); --seg-on: #3d3f43;
-    --danger: #f66a78; --ok: #4ec165; --warn: #faaf2e; --tour-soft: rgba(23, 129, 243, .16); --game-soft: rgba(250, 116, 45, .16); --toast: #3d3f43; --pod-top: #e7c873; --pod-front: #d9ad4b; --pod-side: #c39837; color-scheme: dark; }
+    --danger: #f66a78; --ok: #4ec165; --warn: #faaf2e; --tour-soft: rgba(23, 129, 243, .16); --game-soft: rgba(250, 116, 45, .16); --toast: #3d3f43; --dock: rgba(46, 48, 53, .92); --tab-ink: #a2a7ad; color-scheme: dark; }
   * { box-sizing: border-box; }
   /* Шрифт: 23 большие цифры и заголовок экрана, 17 заголовки и поля ввода (меньше 16 iPhone увеличивает экран), 15 текст, 13 подписи */
-  body { margin: 0; background: var(--page); color: var(--text); font: 15px/20px var(--font); -webkit-font-smoothing: antialiased; padding-bottom: 40px; }
-  /* вкладки подчёркиваются, а не заливаются: так они не путаются с переключателями ниже */
-  header { position: sticky; top: 0; z-index: 2; display: flex; padding: 0 8px; background: var(--card); border-bottom: 1px solid var(--line2); }
-  header button { flex: 1; min-height: 46px; padding: 0 4px; background: none; color: var(--tab); font-weight: 600; box-shadow: inset 0 -2px 0 transparent; }
-  header button.on { color: var(--text); box-shadow: inset 0 -2px 0 var(--btn); }
+  /* во весь экран Telegram кладёт свои кнопки поверх страницы: отступы сверху и снизу от него */
+  body { margin: 0; background: var(--page); color: var(--text); font: 15px/20px var(--font); -webkit-font-smoothing: antialiased;
+    padding: calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)) 0 calc(104px + var(--tg-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))); }
+  .dock { position: fixed; z-index: 3; left: 8px; right: 8px; bottom: calc(10px + var(--tg-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))); max-width: 560px; margin: 0 auto;
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; padding: 5px; border-radius: 32px; background: var(--dock);
+    -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 8px 26px rgba(12, 19, 29, .16), 0 0 0 .5px rgba(12, 19, 29, .06); overflow: hidden; }
+  .dock[hidden] { display: none; }
+  .dock button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 54px; padding: 0; border-radius: 26px; background: none; color: var(--tab-ink); font-size: 10px; line-height: 12px; font-weight: 500; letter-spacing: -.2px; white-space: nowrap; }
+  .dock button[hidden] { display: none; }
+  .dock button.on { color: var(--btn); background: var(--brand-soft); font-weight: 600; }
+  .dock svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .dock .on svg { stroke-width: 2; }
+  .dock .on svg path:not(.nofill) { fill: currentColor; fill-opacity: .16; }
   main { padding: 16px; max-width: 720px; margin: 0 auto; }
   .card { background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 12px; }
   .row { display: flex; align-items: center; gap: 12px; }
@@ -85,10 +93,6 @@
   .previews { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
   .previews img { width: 100%; border-radius: 8px; display: block; box-shadow: 0 0 0 1px var(--line2); }
   .court { font-size: 13px; line-height: 18px; color: var(--hint); margin-top: 12px; }
-  .match { display: grid; grid-template-columns: 1fr 48px 8px 48px 1fr; align-items: center; gap: 6px; padding: 4px 0; }
-  .match input { text-align: center; padding: 0; height: 44px; font-size: 19px; font-weight: 600; }
-  .match input.bad { border-color: var(--danger); color: var(--danger); }
-  .match input[readonly] { background: none; border-color: var(--line2); }
   /* варианты опроса: текст, галочка «на карточку», ✕ */
   .opt { margin-top: 8px; gap: 8px; }
   .opt .oc { margin: 0; gap: 6px; flex: none; min-height: 44px; font-size: 13px; color: var(--text); }
@@ -172,7 +176,6 @@
   .pick { padding: 6px 12px; border-radius: 12px; background: var(--bg2); }
   .pick.sel { outline: 2px solid var(--btn); }
   /* Экран загрузки: мяч прыгает, пока сервер узнаёт, кто открыл, и отдаёт данные. Вкладки появляются уже под роль */
-  header[hidden] { display: none; }
   .boot { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; color: var(--hint); font-size: 13px; line-height: 18px; }
   .boot .ball { width: 36px; height: 36px; animation: bounce .6s cubic-bezier(.4, 0, .6, 1) infinite alternate; }
   .boot .shadow { width: 30px; height: 6px; margin-bottom: 8px; border-radius: 50%; background: var(--track); animation: squash .6s cubic-bezier(.4, 0, .6, 1) infinite alternate; }
@@ -187,32 +190,12 @@
   .sortnote .link { min-height: 36px; padding: 0; background: none; color: var(--link); font-weight: 600; font-size: 13px; white-space: nowrap; }
   .tplace { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 13px; font-weight: 700; }
   .tplace.m1 { background: #ffaa18; color: #0c131d; } .tplace.m2 { background: #bdc5d0; color: #0c131d; } .tplace.m3 { background: #bb4506; color: #fff; }
-  /* Пьедестал после «Завершить турнир»: объёмные золотые тумбы 2-1-3, на них аватарки с кольцом цвета медали */
-  .pod { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 6px; margin-top: 6px; }
-  .pod .col { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
-  .pod .who { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-bottom: 6px; }
-  .pod .ava { font-size: 20px; box-shadow: 0 0 0 3px var(--card), 0 0 0 6px var(--ring); }
-  .pod .who.many { gap: 10px; }
-  .pod .who.many .ava { font-size: 14px; box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ring); }
-  .pod .p1 { --ring: #ffaa18; } .pod .p2 { --ring: #bdc5d0; } .pod .p3 { --ring: #bb4506; }
-  .pod .nm { margin-top: 4px; font-weight: 600; line-height: 18px; overflow-wrap: anywhere; }
-  .pod .val { margin-bottom: 8px; color: var(--hint); font-size: 13px; line-height: 18px; white-space: nowrap; }
-  .pod .step { position: relative; width: 100%; display: grid; place-items: center; margin-top: 10px; border-radius: 2px; background: var(--pod-front); color: #fff; font-size: 34px; font-weight: 800; line-height: 1; text-shadow: 0 1px 2px rgba(0, 0, 0, .12); transform-origin: bottom; animation: podrise .55s cubic-bezier(.2, .8, .2, 1) both; }
-  .pod .step::before { content: ""; position: absolute; left: -4px; right: -4px; top: -10px; height: 10px; border-radius: 3px 3px 0 0; background: var(--pod-top); }
-  .pod .p1 .step { height: 112px; font-size: 44px; animation-delay: .3s; } .pod .p2 .step { height: 80px; animation-delay: .15s; } .pod .p3 .step { height: 60px; }
-  .pod .p1 > :not(.step) { animation: podfade .4s .7s both; } .pod .p2 > :not(.step) { animation: podfade .4s .55s both; } .pod .p3 > :not(.step) { animation: podfade .4s .4s both; }
-  .podbase { height: 10px; border-radius: 3px; background: var(--pod-side); box-shadow: 0 8px 14px -6px rgba(12, 19, 29, .1); }
-  .podwrap.still .pod * { animation: none; }
-  @keyframes podrise { from { transform: scaleY(0); } to { transform: scaleY(1); } }
-  @keyframes podfade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-  @media (prefers-reduced-motion: reduce) { .pod * { animation: none !important; } }
   @keyframes bounce { from { transform: translateY(-40px) rotate(-90deg); } to { transform: translateY(0) rotate(0); } }
   @keyframes squash { from { transform: scaleX(.45); opacity: .5; } to { transform: scaleX(1); opacity: 1; } }
   /* показаны данные прошлого входа: под вкладками бежит полоска, пока сервер отдаёт свежие */
-  body.stale header { overflow: hidden; }
-  body.stale header::after { content: ''; position: absolute; left: 0; bottom: 0; width: 30%; height: 2px; background: var(--btn); animation: slide 1s ease-in-out infinite; }
+  body.stale .dock::after { content: ''; position: absolute; left: 0; bottom: 0; width: 30%; height: 2px; background: var(--btn); animation: slide 1s ease-in-out infinite; }
   @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
-  @media (prefers-reduced-motion: reduce) { .boot .ball, .boot .shadow, body.stale header::after { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .boot .ball, .boot .shadow, body.stale .dock::after { animation: none; } }
   #toast { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 30; background: var(--toast); color: #fff; border-radius: 12px; padding: 12px 16px; display: none; }
   #toast.err { background: var(--danger-bg); }
   /* Вкладка «Статистика». Четыре размера шрифта: 23 большие цифры, 17 заголовки, 15 текст, 13 подписи.
@@ -340,7 +323,6 @@
   /* Таблицы статистики: шапка и строки в одной сетке, строка нажимается целиком. Столбцы по ширине содержимого.
      Скролл вбок остаётся запасным, названия столбцов короткие, чтобы на 375 px он не понадобился */
   .st .tt { display: grid; align-items: stretch; overflow-x: auto; overscroll-behavior-x: contain; }
-  .st .tt.tours { grid-template-columns: auto minmax(0, 1fr) auto auto auto; }
   .up { color: var(--ok); } .dn { color: var(--danger); }
   /* рейтинг: большое число, график до четырёх линий, выбор людей сеткой, по турнирам с расчётом */
   .rt .rbig { display: flex; align-items: center; gap: 12px; }
@@ -365,12 +347,7 @@
   .rrow .rd { display: grid; justify-items: end; font-variant-numeric: tabular-nums; } .rrow .rd b { font-size: 17px; line-height: 22px; } .rrow .rd small { color: var(--hint); font-size: 12px; line-height: 16px; }
   .rrow.off .rd b { color: var(--hint); font-size: 15px; font-weight: 600; } .rrow.off { padding-right: 22px; }
   .rrow .caret { color: var(--hint); } .rrow.on .caret { transform: rotate(180deg); }
-  .rpl { display: grid; grid-template-columns: 22px 44px minmax(0, 1fr) auto auto; column-gap: 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
-  .rpl > * { display: flex; align-items: center; min-height: 40px; border-top: 1px solid var(--line2); min-width: 0; }
-  .rpl > .h { min-height: 0; border-top: 0; padding-bottom: 6px; align-items: flex-end; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--hint); }
-  .rpl .r { justify-content: flex-end; } .rpl .n, .rpl .off { color: var(--hint); } .rpl .mv { font-size: 12px; font-weight: 700; color: var(--hint); } .rpl .mv.up { color: var(--ok); } .rpl .mv.dn { color: var(--danger); }
-  .rpl .nm { display: block; line-height: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rpl .me { font-weight: 700; }
-  .rbody + .hint, .rpl + .hint { margin-top: 8px; }
+  .rbody + .hint { margin-top: 8px; }
   .fi { display: grid; gap: 10px; font-size: 14px; line-height: 20px; }
   .fi h3 { margin: 0; }
   .fi .blk { display: grid; gap: 10px; padding: 14px; border-radius: 14px; background: var(--bg2); }
@@ -437,7 +414,6 @@
   .st .tt .pc { font-weight: 700; }
   .st .tt .rtc, .st .tt .h[data-id$="|rt"] { padding-right: 14px; } .st .tt .h[data-id$="|rt"] .ar { right: 14px; }
   .st .tt .n { padding-right: 8px; color: var(--hint2); font-variant-numeric: tabular-nums; }
-  .st .tt.tours .trow > span:first-child, .st .tt.tours .h:first-child, .st .tt.board .h:first-child { padding-right: 8px; }
   .st .tn { display: flex; flex-direction: column; justify-content: center; align-items: flex-start !important; min-width: 0; }
   .st .tn.row { flex-direction: row; align-items: center !important; justify-content: flex-start; gap: 8px; }
   .st .tn > * { max-width: 100%; }
@@ -469,27 +445,143 @@
   .mtile { display: grid; align-content: space-between; gap: 2px; padding: 12px; border-radius: 12px; background: var(--bg2); }
   .mtile span { font-size: 13px; line-height: 18px; color: var(--hint); }
   .mtile b { font-size: 23px; line-height: 28px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .mright { display: grid; justify-items: end; flex: none; text-align: right; }
   .mpaid { width: 44px; flex: none; display: flex; justify-content: center; }
   .mcols { text-align: right; font-size: 13px; line-height: 18px; color: var(--hint); margin-top: 8px; }
   .mhist .item { min-height: 0; padding: 10px 0; align-items: flex-start; }
   .mhist .mdel { min-width: 36px; min-height: 32px; font-size: 16px; }
+  /* Медали: пробковая доска, медаль на ленте, мини-медаль в таблицах, билетик за 4-е место и ниже */
+  .cork { position: relative; margin: 12px 0 4px; border-radius: 14px; border: 10px solid #8a5a2b; background-color: #c9965f; overflow: hidden; isolation: isolate;
+    background-image: radial-gradient(rgba(92, 54, 18, .28) 1px, transparent 1.6px), radial-gradient(rgba(255, 236, 200, .3) 1px, transparent 1.6px), radial-gradient(rgba(92, 54, 18, .18) 1.5px, transparent 2px);
+    background-size: 9px 9px, 13px 13px, 17px 17px; background-position: 0 0, 4px 6px, 8px 3px; box-shadow: inset 0 2px 8px rgba(0, 0, 0, .3); }
+  .cork .it { position: absolute; width: 96px; transform: rotate(var(--r)); transform-origin: 48px 8px; filter: drop-shadow(0 4px 3px rgba(40, 20, 0, .35)); }
+  .cork .it svg { display: block; width: 96px; height: auto; }
+  .cork .it.tk svg { width: 62px; margin-left: 17px; }
+  .cork .drop { animation: drop .6s cubic-bezier(.3, 1.4, .5, 1); }
+  @keyframes drop { from { opacity: 0; transform: translateY(-40px) rotate(0deg); } }
+  @media (prefers-reduced-motion: reduce) { .cork .drop { animation: none; } }
+  .bnav { border-top: 0; padding-top: 4px; }
+  .bnav .grow { justify-items: center; gap: 2px; } .rnav.bnav .grow b { font-size: 15px; line-height: 20px; }
+  .ticks { display: flex; flex-wrap: wrap; justify-content: center; }
+  .tick { width: 24px; min-height: 30px; padding: 0; background: none; display: grid; place-items: center; }
+  .tick i { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line); }
+  .tick.on i { width: 14px; height: 14px; box-shadow: inset 0 0 0 1px rgba(12, 19, 29, .18), 0 0 0 3px rgba(12, 115, 254, .35); }
+  .st .row > .seg.small { flex: none; margin: 0; } .st .row > .seg.small button { flex: none; padding: 0 10px; }
+  .mmini { display: block; flex: none; }
+  .st .tt.played { grid-template-columns: auto minmax(0, 1fr) auto auto auto; }
+  .st .tt.played .trow > span:first-child { padding-right: 10px; }
+  .st .tt .frac { color: var(--hint); font-weight: 600; }
+  /* Анонсы: карточка игры, ракетки по числу записавшихся, опрос полосками. Иду: карточка синяя */
+  .ann { --rk-ring: var(--card); }
+  .ann .ah { display: flex; align-items: center; gap: 12px; }
+  .ann .dt { width: 50px; height: 54px; flex: none; display: grid; place-content: center; text-align: center; border-radius: 12px; background: var(--brand-soft); color: var(--link); line-height: 16px; }
+  .ann .dt span { font-size: 11px; font-weight: 700; } .ann .dt b { font-size: 20px; line-height: 22px; }
+  .ann .ah b { font-size: 17px; line-height: 22px; } .ann .sub { color: var(--hint); font-size: 13px; line-height: 18px; }
+  .ann .tag { flex: none; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; background: #fff; color: #0c73fe; }
+  .ann .rks { display: flex; align-items: center; min-height: 52px; margin: 12px 0 4px; padding-left: 4px; }
+  .ann .rk { width: 28px; height: 48px; flex: none; margin-left: -8px; transform: rotate(var(--t)); }
+  .ann .rk:first-child { margin-left: 0; }
+  .ann .rn { margin-left: 10px; font-weight: 600; }
+  .ann .poll { display: grid; gap: 2px; margin: 8px 0 12px; }
+  .ann .opt { display: grid; grid-template-columns: minmax(0, 50%) minmax(0, 1fr) 24px; align-items: center; gap: 10px; min-height: 40px; padding: 0; background: none; color: inherit; text-align: left; font-weight: 500; }
+  .ann .opt:disabled { opacity: 1; cursor: default; }
+  .ann .opt .ot { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ann .opt.me .ot { font-weight: 700; }
+  .ann .opt .bar { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
+  .ann .opt .bar i { display: block; height: 100%; border-radius: 4px; background: var(--btn); }
+  .ann .opt.no .bar i { background: var(--hint2); }
+  .ann .opt b { text-align: right; font-variant-numeric: tabular-nums; }
+  .ann .whos { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 8px; }
+  .ann.go { --rk-ring: #0c73fe; background: #0c73fe; color: #fff;
+    background-image: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .14)), linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, .14));
+    background-size: 2px 100%, 100% 2px; background-position: 72% 0, 0 62%; background-repeat: no-repeat; }
+  .ann.go .dt { background: rgba(255, 255, 255, .18); color: #fff; } .ann.go .sub { color: rgba(255, 255, 255, .8); }
+  .ann.go .opt .bar { background: rgba(255, 255, 255, .22); } .ann.go .opt .bar i { background: #fff; } .ann.go .opt.no .bar i { background: rgba(255, 255, 255, .55); }
+  .ann.go .chip { background: rgba(255, 255, 255, .18); color: #fff; }
+  .ann.go .btn.light { background: #fff; color: #0c73fe; }
+  .st .tt.rtab { grid-template-columns: auto 34px minmax(84px, 1fr) auto auto auto auto auto auto; }
+  .st .tt.rtab .mv { font-size: 12px; font-weight: 700; color: var(--hint); } .st .tt.rtab .mv.up { color: var(--ok); } .st .tt.rtab .mv.dn { color: var(--danger); } .st .tt.rtab .mv.nw { color: var(--link); }
+  .st .tt .me { color: var(--link); }
+  /* Игры: пьедестал в одну линию, плашка идущего турнира, корты сверху, сетка счёта, кто с кем */
+  .am { position: relative; display: block; width: 80px; height: 104px; flex: none; }
+  .am svg { position: absolute; inset: 0; width: 80px; height: 104px; }
+  .am .ava { position: absolute; left: 12px; top: 6px; font-size: 22px; box-shadow: 0 0 0 2px var(--card); }
+  .podl { display: flex; justify-content: center; align-items: flex-start; gap: 8px; margin-top: 8px; }
+  .podl .pp { display: grid; justify-items: center; gap: 2px; width: 92px; min-width: 0; text-align: center; }
+  .podl .pp b { font-size: 14px; line-height: 18px; overflow-wrap: anywhere; }
+  .tcard .fchip { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 9px; border-radius: 10px; font-size: 12px; font-weight: 700; background: var(--brand-soft); color: var(--link); }
+  .card.live { display: flex; align-items: center; gap: 12px; }
+  .live .dot { width: 8px; height: 8px; flex: none; margin: 0 4px; border-radius: 50%; background: #e5484d; box-shadow: 0 0 0 4px rgba(229, 72, 77, .18); }
+  .live b { font-size: 17px; line-height: 22px; }
+  .live .pill { flex: none; padding: 8px 14px; border-radius: 18px; background: var(--btn); color: #fff; font-weight: 600; font-size: 14px; }
+  .tvseg { margin: 0 0 12px; }
+  .ctw + .ctw { margin-top: 12px; }
+  .ctw .msg { border-bottom: 0; padding: 4px 0 0; } .ctw .msg:empty { display: none; }
+  .card > .rnav:first-child { border-top: 0; padding-top: 0; }
+  .ctw:first-of-type { margin-top: 12px; }
+  .ct { position: relative; aspect-ratio: 408 / 232; border-radius: 14px; overflow: hidden; container-type: inline-size; }
+  .ct svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .ct .no { position: absolute; inset: 0; display: grid; place-items: center; font-size: 46cqw; line-height: 1; font-weight: 900; color: #fff; opacity: .13; letter-spacing: -4px; pointer-events: none; }
+  .ct .cp { position: absolute; display: grid; justify-items: center; gap: 2px; width: 30%; padding: 0; transform: translate(-50%, -50%); background: none; }
+  .ct .cp .ava { font-size: 14px; box-shadow: 0 0 0 2px #fff; }
+  .ct .cp.sel .ava { box-shadow: 0 0 0 3px #ffc531; }
+  .ct .nm { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; font-size: 12px; line-height: 15px; font-weight: 700; text-shadow: 0 1px 2px rgba(0, 0, 0, .45); }
+  .ct .sc { position: absolute; top: 50%; width: 46px; height: 54px; padding: 0; transform: translate(-50%, -50%); border-radius: 12px; font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; background: #fff; color: #0c131d; box-shadow: 0 2px 8px rgba(0, 0, 0, .28); }
+  .ct .sc.a { left: 9.6%; } .ct .sc.b { left: 90.4%; }
+  .ct .sc.none { color: #848f9d; } .ct .sc.lost { background: #dfe6ef; color: #3c4654; } .ct .sc.bad { box-shadow: 0 0 0 3px var(--danger); }
+  .ct .sc:disabled { opacity: 1; cursor: default; }
+  .sgrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 14px 0; }
+  .sgrid button { min-height: 48px; padding: 0; border-radius: 12px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); color: var(--text); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .sgrid button.on { background: var(--btn); box-shadow: none; color: #fff; }
+  .mxc { display: grid; gap: 3px; padding: 12px 10px; }
+  .mx { display: grid; gap: 3px; align-items: center; }
+  .mx .mh { display: flex; justify-content: center; } .mx .mh .ava { font-size: 11px; } .mx .mh.on .ava { box-shadow: 0 0 0 2px var(--btn); }
+  .mx .nb { min-height: 34px; padding: 0 6px; border-radius: 8px; background: none; color: var(--text); font-size: 13px; font-weight: 500; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mx .nb.on { background: var(--brand-soft); font-weight: 700; }
+  .mx .mc { height: 34px; display: grid; place-items: center; border-radius: 7px; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .mx .mc.dim { opacity: .35; }
+  .st .tt.mgames { grid-template-columns: auto auto auto auto auto auto; column-gap: 4px; }
+  .st .tt.mgames .trow > span:first-child, .st .tt.mhist2 .trow > span:first-child { padding-right: 6px; white-space: nowrap; }
+  .st .tt.mppl { grid-template-columns: minmax(0, 1fr) auto auto; margin-top: 14px; }
+  .st .tt.mhist2 { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .st .tt.mhist2 .trow > span:first-child { padding-right: 10px; }
+  .st .tt.aev { grid-template-columns: auto minmax(0, 1fr) auto auto; margin-top: 8px; }
+  .st .tt.aev .trow > span:first-child { padding-right: 10px; white-space: nowrap; }
+  .pchip { padding: 3px 9px; border-radius: 10px; font-size: 12px; font-weight: 700; background: rgba(250, 116, 45, .16); color: var(--warn); }
+  .pchip.on { background: rgba(14, 126, 37, .14); color: var(--ok); }
+  .st .tt.achats { grid-template-columns: minmax(0, 1fr) minmax(0, 120px) auto; margin-top: 8px; }
+  .st .tt.achats input { min-height: 40px; padding: 0 10px; font-size: 15px; }
+  .avstack { display: flex; align-items: center; width: 100%; min-height: 48px; margin-top: 8px; padding: 0; background: none; }
+  .avstack .ava { margin-left: -8px; box-shadow: 0 0 0 2px var(--card); font-size: 13px; } .avstack .ava:first-child { margin-left: 0; }
+  .avstack .more { margin-left: 8px; font-weight: 600; color: var(--hint); } .avstack .hint { margin-left: auto; }
 </style>
 </head>
 <body>
-<header hidden>
-  <button data-tab="stats">Статистика</button>
-  <button data-tab="games">Анонсы</button>
-  <button data-tab="tours">Игры</button>
-  <button data-tab="players">Игроки</button>
-  <button data-tab="money">Деньги</button>
-</header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <radialGradient id="mo1" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff1b8"/><stop offset=".55" stop-color="#f0c23f"/><stop offset="1" stop-color="#a97a06"/></radialGradient>
+  <radialGradient id="mo2" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#c9d1d9"/><stop offset="1" stop-color="#7d8792"/></radialGradient>
+  <radialGradient id="mo3" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffd9b5"/><stop offset=".55" stop-color="#d68a4c"/><stop offset="1" stop-color="#8a4718"/></radialGradient>
+  <radialGradient id="mi1" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#fbe28a"/><stop offset="1" stop-color="#e2ad2c"/></radialGradient>
+  <radialGradient id="mi2" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#f3f6f8"/><stop offset="1" stop-color="#bcc5ce"/></radialGradient>
+  <radialGradient id="mi3" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#f2bb8a"/><stop offset="1" stop-color="#c97a3d"/></radialGradient>
+  <path id="mring" d="M27.5 152a32.5 32.5 0 1 1 65 0a32.5 32.5 0 1 1 -65 0"/>
+  <g id="mrib"><polygon points="14,6 38,6 72,112 50,112" fill="#5c7699"/><polygon points="21.2,6 23.1,6 58.4,112 56.6,112" fill="#e3eaf3" opacity=".8"/><polygon points="28.9,6 30.8,6 65.4,112 63.6,112" fill="#e3eaf3" opacity=".8"/><polygon points="14,6 18,6 53,112 50,112" fill="#fff" opacity=".14"/>
+    <polygon points="82,6 106,6 70,112 48,112" fill="#4b6386"/><polygon points="89.2,6 91.1,6 56.4,112 54.6,112" fill="#d5dee9" opacity=".75"/><polygon points="96.9,6 98.8,6 63.4,112 61.6,112" fill="#d5dee9" opacity=".75"/></g>
+  <g id="mribs"><polygon points="3.5,0 9,0 14.2,13 10,13" fill="#5c7699"/><polygon points="5.6,0 6.6,0 12,13 11.2,13" fill="#e3eaf3" opacity=".8"/><polygon points="20.5,0 15,0 9.8,13 14,13" fill="#4b6386"/><polygon points="17.4,0 18.4,0 12.8,13 12,13" fill="#d5dee9" opacity=".75"/></g>
+  <g id="mpin"><circle cy="9" r="7" fill="#b3261e"/><circle cy="9" r="5.6" fill="#e04a3f"/><circle cx="-2" cy="7" r="2" fill="#fff" opacity=".65"/></g>
+</defs></svg>
+<nav class="dock" hidden aria-label="Вкладки">
+  <button data-tab="me"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5z"/></svg>Я</button>
+  <button data-tab="ann"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 6.5h15v13.5h-15zM4.5 10.5h15M8.5 4v4.5M15.5 4v4.5"/></svg>Анонсы</button>
+  <button data-tab="rating"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 20.5h17M5 20.5v-7h4.5v7zM9.5 20.5v-14h5v14zM14.5 20.5v-10h4.5v10z"/></svg>Рейтинг</button>
+  <button data-tab="tours"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="nofill" d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM5.6 6.4c2.9 2.6 2.9 8.6 0 11.2M18.4 6.4c-2.9 2.6-2.9 8.6 0 11.2"/></svg>Игры</button>
+  <button data-tab="money"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h15a2.5 2.5 0 0 1 2.5 2.5v8a2.5 2.5 0 0 1-2.5 2.5h-13a2 2 0 0 1-2-2zM3.5 7.5l11.5-3.5v3.5M16.5 14.5h1"/></svg>Деньги</button>
+  <button data-tab="admin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"/></svg>Управление</button>
+</nav>
 <main id="app"><div class="boot" role="status"><svg class="ball" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#ffaa18"/><path d="M5.5 5.2c3 2.6 3 11 0 13.6M18.5 5.2c-3 2.6-3 11 0 13.6" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg><i class="shadow"></i><span>Загружаю</span></div></main>
 <div id="toast"></div>
 <div id="sheet" class="sheet" hidden></div>
 <!-- ?v= меняем при каждой выкладке: иначе телефон может взять старые скрипты из кэша -->
-<script src="engine.js?v=74"></script>
-<script src="cards.js?v=74"></script>
-<script src="app.js?v=74"></script>
+<script src="engine.js?v=75"></script>
+<script src="cards.js?v=75"></script>
+<script src="app.js?v=75"></script>
 </body>
 </html>
