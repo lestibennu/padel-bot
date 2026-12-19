@@ -204,23 +204,28 @@
   }
 
   // Медаль надета на аватарку: ленты идут по ней сверху вниз, диск с доски висит внизу и заходит на аватарку
-  // Качок с синей квадратной головой: в иллюминаторе на лице аватарка, на груди медаль как на пробковой доске. Без примет пола
+  // Авиаслав по плюшевой игрушке: квадратная голова, в иллюминаторе аватарка, руки кулаками в талию, медаль на груди.
+  // Тело полупрозрачное, чтобы не забирало внимание у аватарки и медали
+  const mir = (d) => d.replace(/(-?[\d.]+) (-?[\d.]+)/g, (m, x, y) => ` ${100 - x} ${y}`);
+  const ARM = 'M14 62C4 66-1 80 1 92C2 100 8 106 16 108C24 110 30 111 36 111L36 102C28 102 20 100 15 96C12 92 12 86 16 82C19 79 23 78 27 78Z', ARM_LN = 'M3 84C6 90 11 92 16 91M9 100Q13 99 16 96M8 75Q14 81 25 78';
+  const FIG_BODY = (() => {
+    const B = '#3f88ee', A = '#3479d6', D = '#1d5fc6', W = '#eef4fc', ln = (d) => `<path d="${d}" fill="none" stroke="${D}" stroke-width="1.2" stroke-linecap="round"/>`;
+    return `<g opacity=".8"><path d="M33 126h13v9H33zM54 126h13v9H54z" fill="${A}"/><path d="M28 138c0-5 5-7 11-7s11 2 11 7zM50 138c0-5 5-7 11-7s11 2 11 7z" fill="${B}"/>
+      <path d="M34 134v4M39 133v5M44 134v4M56 134v4M61 133v5M66 134v4" stroke="${D}" stroke-linecap="round"/>
+      <path d="${ARM}" fill="${A}"/><path d="${mir(ARM)}" fill="${A}"/><path d="M22 60C32 55 68 55 78 60L75 84C73 97 67 106 65 114H35C33 106 27 97 25 84Z" fill="${B}"/>
+      <circle cx="19" cy="69" r="12.5" fill="${B}"/><circle cx="81" cy="69" r="12.5" fill="${B}"/>${ln(ARM_LN)}${ln(mir(ARM_LN))}
+      ${ln('M27 78C33 86 43 87 49.5 81M50.5 81C57 87 67 86 73 78M50 70V113M42 99q3.5 1.6 7 0M51 99q3.5 1.6 7 0M42.5 104.5q3 1.4 6.5 0M51 104.5q3 1.4 6.5 0M43 110q3 1.2 6 0M51 110q3 1.2 6 0')}
+      <path d="M34 112H66L71 131H53L50 125L47 131H29Z" fill="#1d3f8c"/><path d="M34.5 115H65.5" stroke="#2c56ad" stroke-width="1.6"/>
+      <rect x="13" y="2" width="74" height="58" rx="13" fill="${B}"/><rect x="19" y="8" width="62" height="46" rx="8" fill="${W}"/>
+      <rect x="15.5" y="19" width="8" height="24" rx="4" fill="${B}"/><rect x="76.5" y="19" width="8" height="24" rx="4" fill="${B}"/>
+      <circle cx="50" cy="31" r="21" fill="${D}"/><circle cx="50" cy="31" r="19.5" fill="${W}"/></g>`;
+  })();
   function figMedal(id, p, ring) {
-    const B = '#3f88ee', D = '#1d5fc6';
-    return `<span class="fig"><svg viewBox="0 0 80 118" aria-hidden="true">
-      <path d="M12 64Q1 74 5 84q5 8 17 10M68 64q11 10 7 20-5 8-17 10" fill="none" stroke="${B}" stroke-width="11" stroke-linecap="round"/>
-      <path d="M7 77q3-6 8-7M73 77q-3-6-8-7" fill="none" stroke="${D}" stroke-width="1.3" stroke-linecap="round"/>
-      <rect x="33" y="48" width="14" height="10" fill="${B}"/>
-      <path d="M10 63q0-6 9-7h42q9 1 9 7l-8 33q-2 5-10 5H28q-8 0-10-5z" fill="${B}"/><circle cx="14" cy="64" r="8" fill="${B}"/><circle cx="66" cy="64" r="8" fill="${B}"/>
-      <circle cx="23" cy="94" r="5.5" fill="${B}" stroke="${D}" stroke-width="1"/><circle cx="57" cy="94" r="5.5" fill="${B}" stroke="${D}" stroke-width="1"/>
-      <path d="M21 69q9 7 18 1M41 70q9 6 18-1M40 64v31M33 92h5M42 92h5M34 97h4M42 97h4" fill="none" stroke="${D}" stroke-width="1.2" stroke-linecap="round"/>
-      <path d="M20 99h40l3 15H45l-5-6-5 6H17z" fill="#1d3f8c"/><path d="M20 101.5h40" stroke="#2c56ad" stroke-width="1.4"/>
-      <rect x="14" y="2" width="52" height="49" rx="11" fill="#1b66e0"/><rect x="19" y="7" width="42" height="39" rx="7" fill="#eef4fc"/>
-      <rect x="16.5" y="18" width="7" height="17" rx="3.5" fill="#1b66e0"/><rect x="56.5" y="18" width="7" height="17" rx="3.5" fill="#1b66e0"/>
-      <circle cx="40" cy="26.5" r="16" fill="#1b66e0"/>
-      <path d="M35 51l4 18M45 51l-4 18" stroke="#5c7699" stroke-width="3.2"/><rect x="37.5" y="67.5" width="5" height="3.5" rx="1" fill="${METAL[p][0]}"/>
-      <g transform="translate(40 80) scale(.25) translate(-60 -152)">${discSvg(p, ring || 'PADEL ★ SALO ★ PADEL ★')}</g></svg>${avaHtml(player(id), 28)}</span>`;
+    return `<span class="fig"><svg viewBox="0 0 100 142" aria-hidden="true">${FIG_BODY}
+      <path d="M45 60l3.5 12M55 60l-3.5 12" stroke="#5c7699" stroke-width="3.4"/><rect x="47.5" y="66.5" width="5" height="3.5" rx="1" fill="${METAL[p][0]}"/>
+      <g transform="translate(50 84) scale(.36) translate(-60 -152)">${discSvg(p, ring || 'PADEL ★ SALO ★ PADEL ★')}</g></svg>${avaHtml(player(id), 28)}</span>`;
   }
+
 
 
 
@@ -848,7 +853,6 @@
     admins: 'Админ может всё, что организатор: анонсы, деньги, игроки, чаты, правка любых турниров. Не может только назначать админов и писать команды боту в чате. Назначает организатор, из тех, у кого в таблице есть Telegram',
     chats: ['Чтобы привязать чат или тему, добавь туда бота админом и напиши /here@salo_padel_bot: этот чат станет основным', 'Новый анонс по умолчанию идёт в основной чат', 'Название видно только тебе: им подписан выбор, куда отправлять', 'Напоминание перед игрой отправляется кнопкой «Напомнить в чат» в анонсе, в любой из этих чатов и тем. Чтобы добавить тему, напиши в ней /remind@salo_padel_bot'].join('\n'),
     wins: 'Только турниры. Нажми на плитку: когда это было и с кем',
-    played: ['Место: медаль за 1-3, дальше «место/сколько было участников»', 'На: на сколько сыгран турнир по шкале рейтинга', 'Изм.: как сдвинулся рейтинг после турнира', 'Нажми на турнир, чтобы увидеть матчи: с кем в паре и против кого'].join('\n'),
     rating: rateInfo,
     units: GLOSS.join('\n'),
     players: ['Голосующие в опросе и открывшие «Падел» появляются сами, с именем из Telegram. Фото из Telegram подтягивается само в течение минуты',
@@ -924,15 +928,34 @@
   const mHistTable = (rows) => (rows.length ? `<div class="st"><div class="tt mhist2"><span class="h l">Дата</span><span class="h l">Что</span><span class="h">Сумма</span>
     ${rows.map((r) => `<div class="trow"><span>${day(r.date)}</span><span class="tn"><b>${esc(r.text)}</b>${r.wait ? `<small data-wait="${esc(r.wait)}">сохраняется</small>` : ''}</span><span class="r ${r.amount > 0 ? 'mplus' : ''}">${r.amount > 0 ? '+' : '−'}${baht(Math.abs(r.amount))}</span></div>`).join('')}</div></div>` : '<div class="hint">Пока ничего</div>');
 
-  // Сейф с монетами: четыре столбика худеют вместе с депозитом
-  function safeSvg(share) {
-    const n = Math.max(0, Math.min(16, Math.round(share * 16))), coin = (x, i) => `<rect x="${x}" y="${83 - 3 * i}" width="13" height="3" rx="1.5" fill="#e9b949" stroke="#a87721" stroke-width=".6"/>`;
-    const stacks = [17, 32, 47, 62].map((x, k) => Array.from({ length: Math.max(0, n - (k % 2)) }, (_, i) => coin(x, i)).join('')).join('');
-    return `<svg class="safe" viewBox="0 0 120 100" role="img" aria-label="В депозите осталось ${Math.max(0, Math.round(share * 100))}%">
-      <rect x="8" y="92" width="10" height="5" rx="1" fill="#3a424d"/><rect x="74" y="92" width="10" height="5" rx="1" fill="#3a424d"/>
-      <rect x="2" y="4" width="88" height="90" rx="7" fill="#5f6b7a"/><rect x="10" y="12" width="72" height="74" rx="3" fill="#262c35"/>${stacks}
-      <path d="M90 8l24 9v64l-24 9z" fill="#76828f" stroke="#4f5965"/><circle cx="103" cy="49" r="7" fill="#aab4c0" stroke="#4f5965"/><path d="M103 44v10M98 49h10" stroke="#4f5965" stroke-width="1.4"/></svg>`;
+  // Золотой пончик: до 30 укусов, примерно укус за турнир. Укусы парами в одном месте (край, потом насквозь), места вразброс.
+  // Сколько укусов показать, решает съеденная площадь: она равна потраченной доле денег
+  const BITES = Array.from({ length: 15 }, (_, i) => ((i * 7) % 15) * 24 - 66).flatMap((g, i) => {
+    const a = (g * Math.PI) / 180, at = (d) => [Math.round((80 + d * Math.cos(a)) * 10) / 10, Math.round((80 + d * Math.sin(a)) * 10) / 10];
+    return [[...at(74), 21], [...at(40), 21]];
+  });
+  const BITE_AREA = (() => {
+    const pts = [];
+    for (let x = 11; x < 150; x += 2) for (let y = 11; y < 150; y += 2) { const d = (x - 80) ** 2 + (y - 80) ** 2; if (d >= 576 && d <= 4900) pts.push([x, y]); }
+    let left = pts;
+    return BITES.map(([bx, by, r]) => { left = left.filter(([x, y]) => (x - bx) ** 2 + (y - by) ** 2 > r * r); return 1 - left.length / pts.length; });
+  })();
+  function donutSvg(share) {
+    const eat = 1 - share, near = BITE_AREA.reduce((b, v, i) => (Math.abs(v - eat) < Math.abs(BITE_AREA[b] - eat) ? i : b), 0) + 1;
+    const k = share <= 0 ? 30 : share >= 1 ? 0 : Math.max(1, Math.min(29, eat < BITE_AREA[0] / 2 ? 1 : near)), bs = BITES.slice(0, k);
+    const ring = 'M10 80a70 70 0 1 0 140 0a70 70 0 1 0-140 0ZM56 80a24 24 0 1 0 48 0a24 24 0 1 0-48 0Z';
+    const label = `Депозит как пончик: съедено ${k} ${E.plural(k, 'укус', 'укуса', 'укусов')} из 30`;
+    if (k >= 30) return `<svg class="donut" viewBox="0 0 160 160" role="img" aria-label="${label}"><g fill="#e2b245">${[[52, 96, 3], [70, 104, 2], [96, 92, 2.5], [110, 104, 2], [84, 110, 3]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g></svg>`;
+    return `<svg class="donut" viewBox="0 0 160 160" role="img" aria-label="${label}"><defs>
+      <radialGradient id="dn-g" cx="42%" cy="36%" r="70%"><stop offset="0" stop-color="#fde79c"/><stop offset=".5" stop-color="#f2c04a"/><stop offset="1" stop-color="#c88a1b"/></radialGradient>
+      <mask id="dn-m"><rect width="160" height="160" fill="#fff"/>${bs.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</mask>
+      <clipPath id="dn-c"><path d="${ring}" clip-rule="evenodd"/></clipPath><path id="dn-t" d="M33 80a47 47 0 1 1 94 0a47 47 0 1 1-94 0"/></defs>
+      <g mask="url(#dn-m)"><path d="${ring}" fill="url(#dn-g)" fill-rule="evenodd" stroke="#b07a17" stroke-width="1.5"/>
+        <path d="M27 62A58 58 0 0 1 58 27" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".35"/>
+        <text font-size="10.5" font-weight="800" fill="#a46c12" opacity=".75"><textPath href="#dn-t" textLength="292" lengthAdjust="spacing">${'SALO ★ '.repeat(6)}</textPath></text>
+        <g clip-path="url(#dn-c)" fill="none" stroke="#ecd7a4" stroke-width="3.4">${bs.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r + 1.7}"/>`).join('')}</g></g></svg>`;
   }
+
 
   function moneyView() {
     if (!S.money) return '<div class="card hint">Деньги появятся, когда организатор обновит сервер</div>';
@@ -942,16 +965,17 @@
     people.sort((a, b) => key(L.bal[a.id]) - key(L.bal[b.id]) || a.name.localeCompare(b.name, 'ru'));
     const owed = people.reduce((s, p) => s + Math.max(0, -L.bal[p.id]), 0), held = people.reduce((s, p) => s + Math.max(0, L.bal[p.id]), 0);
     const btns = L.clubIn ? '<button class="btn ghost" data-act="mClub">История</button>' : '';
+    const paid = L.games.filter((g) => g.players.length), left = paid.length && L.clubLeft > 0 ? Math.floor(L.clubLeft / (paid.reduce((x, g) => x + g.cost, 0) / paid.length)) : 0;
     let h = moneyFailHtml() + (admin ? '' : moneyMe(L));
     h += `<div class="card"><div class="row mhead"><h3 class="grow">Депозит в клубе</h3>${info('mClub')}</div>
-      ${L.clubIn ? `<div class="row"><div class="mbig grow${L.clubLeft < 0 ? ' mminus' : ''}">${baht(L.clubLeft)} бат</div><span class="hint">из ${baht(L.clubIn)}</span></div>
-        ${safeSvg(L.clubLeft / L.clubIn)}`
+      ${L.clubIn ? `<div class="mbig${L.clubLeft < 0 ? ' mminus' : ''}">${baht(L.clubLeft)} бат</div><div class="hint">осталось из ${baht(L.clubIn)}${left ? `, хватит примерно на ${left} ${E.plural(left, 'игру', 'игры', 'игр')}` : ''}</div>
+        ${donutSvg(L.clubLeft / L.clubIn)}`
         : `<div class="hint">${admin ? 'Внеси депозит в «Управлении»: игры начнут считаться с его даты' : 'Пока не внесён'}</div>`}
       ${btns ? `<div class="btns">${btns}</div>` : ''}</div>`;
     h += `<div class="card"><div class="row mhead"><h3 class="grow">Кто кому должен</h3>${info('mPeople')}</div>
       <div class="mtiles"><div class="mtile"><span>Долги</span><b>${baht(owed)}</b></div><div class="mtile"><span>На балансах</span><b>${baht(held)}</b></div></div>
       ${people.length ? `<div class="st"><div class="tt mppl"><span class="h l">Игрок</span><span class="h">Долг</span><span class="h">На балансе</span>
-        ${people.map((p) => { const b = L.bal[p.id]; return `<button class="trow" data-act="mPerson" data-id="${esc(p.id)}"><span class="tn row" style="gap:8px">${avaHtml(p, 28)}<b>${esc(p.name)}</b></span><span class="r mminus">${b < 0 ? baht(-b) : ''}</span><span class="r mplus">${b > 0 ? baht(b) : ''}</span></button>`; }).join('')}</div></div>` : '<div class="hint">Пока никто не играл и не платил</div>'}
+        ${people.map((p) => { const b = L.bal[p.id]; return `<button class="trow" data-act="mPerson" data-id="${esc(p.id)}"><span class="tn row" style="gap:8px">${avaHtml(p, 28)}<b>${esc(p.name)}</b></span><span class="r ${b < 0 ? 'mminus' : 'zero'}">${b < 0 ? baht(-b) : 0}</span><span class="r ${b > 0 ? 'mplus' : 'zero'}">${b > 0 ? baht(b) : 0}</span></button>`; }).join('')}</div></div>` : '<div class="hint">Пока никто не играл и не платил</div>'}
 </div>`;
     // анонсы и списания без анонса вместе, новые сверху
     const rows = L.games.map((g) => ({ at: g.ev.date + ' ' + g.ev.time, html: `<button class="trow" data-act="mGame" data-id="${esc(g.ev.id)}"><span><b>${day(g.ev.date)}</b></span><span class="r">${g.courts}</span><span class="r">${String(g.hours).replace('.', ',')}</span>
@@ -1265,23 +1289,6 @@
   }
 
   // Сыгранные турниры: место медалью или «4/8», на сколько сыграл и как сдвинулся рейтинг. Нажатие раскрывает матчи
-  function stPlayed(who, all) {
-    const list = all.filter((t) => t.kind === 'tour' && t.places[who] != null).reverse();
-    if (!list.length) return '';
-    const shown = S.st.all.played ? list : list.slice(0, 5), steps = ratingAll().steps;
-    return `<div class="card"><div class="row"><h3 class="grow">Сыгранные</h3>${info('played')}</div>
-      <div class="tt played"><span class="h l">Дата</span><span class="h l">Турнир</span><span class="h c">Место</span><span class="h">На</span><span class="h">Изм.</span>
-      ${shown.map((t) => {
-        const p = t.places[who], open = S.st.open === t.id, rs = steps.find((z) => z.id === t.id), rq = rs && rs.rows[who];
-        const rd = rq ? r2(E.levelOf(rq.after)) - r2(E.levelOf(rq.before)) : 0;
-        return `<button class="trow" data-act="stOpen" data-id="${esc(t.id)}" aria-expanded="${open}"><span><b>${day(t.date)}</b></span><span class="tn"><b>${esc(t.name || E.FORMATS[t.format].title)}</b></span>
-          <span class="c">${p <= 3 && over(t) ? medalDisc(p, medalRing(t.format, t.date), 36, medalAria(p, t.format, t.date)) : `<span class="frac">${p}/${t.n}</span>`}</span><span class="r"><b>${rq ? n2(E.levelOf(rq.res)) : ''}</b></span>
-          <span class="r ${rq && !rq.isNew ? toneCls(rd) : ''}">${rq && !rq.isNew ? sgn(rd) : ''}</span></button>
-          ${open ? `<div class="tfull">${stMatches(t, E.sideMatches(t, who), who)}</div>` : ''}`;
-      }).join('')}</div>
-      ${list.length > 5 ? `<button class="link" data-act="stAll" data-id="played">${S.st.all.played ? 'Свернуть' : `Все ${list.length}`}</button>` : ''}</div>`;
-  }
-
   // Лучшие моменты за всё время, только турниры: маленькие плитки, по нажатию подробности под ними
   function stWins(who, list) {
     const r = ['', ''];
@@ -1549,11 +1556,14 @@
     const yOf = (v) => Math.round((Y1 - ((v - lo) / (hi - lo)) * (Y1 - Y0)) * 10) / 10;
     const tick = hi - lo < 0.3 ? 0.05 : [0.1, 0.2, 0.5, 1].find((x) => (hi - lo) / x <= 10), ticks = [], tl = (v) => (tick < 0.1 ? n2(v) : (Math.round(v * 10) / 10).toFixed(1).replace('.', ','));
     for (let v = Math.ceil(lo / tick) * tick; v <= hi + 1e-9; v += tick) ticks.push(v);
-    const xl = [...new Set(nT <= 5 ? steps.map((_, i) => i) : [0, 1, 2, 3, 4].map((k) => Math.round((k * (nT - 1)) / 4)))];
+    // подпись на каждом турнире, пока помещается (40 по ширине на дату), иначе через одну от последнего
+    const every = Math.ceil(40 / ((X1 - X0) / Math.max(1, nT - 1))), xl = steps.map((_, i) => i).filter((i) => (nT - 1 - i) % every === 0);
+    const tById = Object.fromEntries(S.tournaments.map(E.statTour).filter((t) => t && over(t)).map((t) => [t.id, t]));
+    const medal = (k, p) => { const t = tById[steps[k].id], pl = t && t.places[p]; return pl && pl <= 3 ? [pl, t] : null; };
     const lines = shown.slice().reverse().map((p) => {
       const i = shown.indexOf(p), me = p === who, pts = series[i].map((v, k) => (v == null ? null : [xOf(k), yOf(v), k])).filter(Boolean);
       return `<path d="${pts.map(([x, y], k) => (k ? 'L' : 'M') + x + ' ' + y).join(' ')}" fill="none" stroke="${color(p)}" stroke-width="${me ? 4.5 : 2}" stroke-linejoin="round" stroke-linecap="round"/>`
-        + pts.filter((x) => steps[x[2]].rows[p]).map(([x, y, k]) => `<circle cx="${x}" cy="${y}" r="${(me ? 5 : 3.5) + (k === ti ? 2 : 0)}" fill="${color(p)}" stroke="var(--card)" stroke-width="2"/>`).join('');
+        + pts.filter((x) => steps[x[2]].rows[p]).map(([x, y, k]) => { const m = medal(k, p); return `<circle cx="${x}" cy="${y}" r="${(me ? 5 : 3.5) + (m ? 1.5 : 0) + (k === ti ? 2 : 0)}" fill="${m ? `url(#mo${m[0]})` : color(p)}" stroke="${m ? METAL[m[0]][0] : 'var(--card)'}" stroke-width="${m ? 1.5 : 2}"/>`; }).join('');
     }).join('');
     // нажимать можно по всей высоте столбца турнира, а не только в точку
     const hw = nT < 2 ? 24 : Math.min(24, (X1 - X0) / (nT - 1) / 2);
@@ -1572,7 +1582,8 @@
     {
       const was = (p) => { for (let k = ti; k >= 0; k--) if (steps[k].rows[p]) return E.levelOf(steps[k].rows[p].after); return null; };
       body = shown.map((p) => {
-        const q = cur.rows[p], key = cur.id + '|' + p, open = !!q && st.ropen === key, lead = `<i style="background:${color(p)}"></i><span class="grow">${esc(name(p))}</span>`, me = p === who ? ' me' : '';
+        const q = cur.rows[p], key = cur.id + '|' + p, open = !!q && st.ropen === key, m = medal(ti, p), me = p === who ? ' me' : '';
+        const lead = `<i style="background:${color(p)}"></i><span class="grow">${esc(name(p))}${m ? medalDisc(m[0], medalRing(m[1].format, m[1].date), 22, medalAria(m[0], m[1].format, m[1].date)) : ''}</span>`;
         if (!q) { const v = was(p); return `<div class="rrow off${me}">${lead}<span class="rd"><b>не был</b><small>${v == null ? 'ещё не играл' : 'рейтинг ' + n2(v)}</small></span></div>`; }
         const b = E.levelOf(q.before), a = E.levelOf(q.after), d = r2(a) - r2(b);
         return `<button class="rrow${me}${open ? ' on' : ''}" data-act="rOpen" data-id="${esc(key)}" aria-expanded="${open}">${lead}<span class="rd">${q.isNew ? `<small>первый рейтинг ${n2(a)}</small>` : `<b class="${toneCls(d)}">${sgn(d)}</b><small>${n2(b)} → ${n2(a)}</small>`}</span>${caret}</button>${open ? rateExplain(cur, p) : ''}`;
@@ -1665,7 +1676,7 @@
     if (!subs.some(([k]) => k === st.sub)) st.sub = 'partners';
     const body = st.sub === 'results' ? stResults(who, mine) : stPeople(who, mine.flatMap((t) => E.sideMatches(t, who)), st.sub === 'rivals');
     const tip = st.sub === 'results' ? INFO.units : st.sub === 'partners' ? (st.pmode === 'one' ? 'partners' : 'partners' + st.pmode) : 'rivals' + st.rmode;
-    return `<div class="card"><h3>${tour ? 'С кем и против кого' : 'Игры: результаты, с кем и против кого'}</h3><div class="bar2"><div class="seg">${subs.map(([k, t]) => `<button class="${st.sub === k ? 'on' : ''}" data-act="stSub" data-id="${k}">${t}</button>`).join('')}</div>${info(tip)}</div>
+    return `<div class="card"><div class="row"><h3 class="grow">${tour ? 'С кем и против кого' : 'Игры: результаты, с кем и против кого'}</h3>${info(tip)}</div><div class="seg">${subs.map(([k, t]) => `<button class="${st.sub === k ? 'on' : ''}" data-act="stSub" data-id="${k}">${t}</button>`).join('')}</div>
       ${body}</div>`;
   }
 
@@ -1684,7 +1695,7 @@
     if (!who && mine && S.players.some(played)) return stPick();
     if (!who) return '<div class="card hint">Игроков пока нет. Статистика появится после первых игр</div>';
     if (!/^(m:\d{4}-\d\d|all|custom)$/.test(S.st.period)) S.st.period = curMonth();
-    return `<div class="st">${stPerson(who, all)}${stRating(who)}${stMedals(who, all)}${stPlayed(who, all)}${stWins(who, all.filter((t) => t.kind === 'tour'))}${stHead(who, all)}${stSection(who, all)}</div>${themeHtml()}`;
+    return `<div class="st">${stPerson(who, all)}${stRating(who)}${stMedals(who, all)}${stWins(who, all.filter((t) => t.kind === 'tour'))}${stHead(who, all)}${stSection(who, all)}</div>${themeHtml()}`;
   }
 
   const wdl = (x) => `<span class="w">${x.wins}</span>-<span class="d">${x.draws}</span>-<span class="l">${x.losses}</span>`;
