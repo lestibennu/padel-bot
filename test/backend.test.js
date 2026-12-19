@@ -312,7 +312,7 @@ function tour4(id, ids) {
 test('участник чата: видит турниры без таблицы с данными, становится игроком, членство спрашивается один раз', () => {
   const { f, gs, as } = chatReady();
   const s = as(MISHA, 'state');
-  assert.deepEqual(s.me, { id: '5', admin: false, played: true });
+  assert.deepEqual(s.me, { id: '5', admin: false, owner: false, played: true });
   assert.equal(s.sheet, '', 'ссылку на таблицу с данными видит только организатор');
   assert.ok(s.players.find((p) => p.tg_id === '5' && p.name === 'Миша'));
   as(MISHA, 'state');
@@ -928,4 +928,39 @@ test('деньги: пишет только организатор, видят �
   const after = H('state');
   assert.equal(after.money.find((m) => m.event_id === event.id).player_id, seva2.id, 'платёж ушёл к объединённому');
   assert.deepEqual(after.events.find((e) => e.id === event.id).money.own, { [seva2.id]: 100 }, 'своя цена тоже');
+});
+
+test('админы: назначает только организатор, админ может всё, кроме назначения; снять можно', () => {
+  const { f, as } = chatReady();
+  as(GLEB, 'state');
+  assert.match(as(MISHA, 'savePlayer', { player: { id: 'tg6', name: 'Глеб' } }).error, /только организатор/);
+  assert.deepEqual(as(ADMIN, 'setAdmin', { id: 'tg5', on: true }).admins, ['tg5']);
+  assert.equal(f.props.ADMINS, '5');
+  const s = as(MISHA, 'state');
+  assert.equal(s.me.admin, true);
+  assert.equal(s.me.owner, false);
+  assert.deepEqual(s.admins, ['tg5']);
+  assert.equal(as(MISHA, 'savePlayer', { player: { id: 'tg6', name: 'Глеб Б' } }).player.name, 'Глеб Б');
+  assert.match(as(MISHA, 'setAdmin', { id: 'tg6', on: true }).error, /только организатор/);
+  assert.deepEqual(as(GLEB, 'state').admins, [], 'не админ списка админов не видит');
+  assert.deepEqual(as(ADMIN, 'setAdmin', { id: 'tg5', on: false }).admins, []);
+  assert.equal(as(MISHA, 'state').me.admin, false);
+  assert.match(as(MISHA, 'savePlayer', { player: { id: 'tg6', name: 'Глеб' } }).error, /только организатор/);
+});
+
+test('своё имя и фото: меняет сам, чужое имя занять нельзя, даже кто ещё не играл', () => {
+  const { f, as } = chatReady();
+  as(GLEB, 'state');
+  assert.equal(as(MISHA, 'saveMe', { name: '  Миша   К ' }).player.name, 'Миша К');
+  assert.match(as(MISHA, 'saveMe', { name: 'глеб' }).error, /уже занято/);
+  assert.match(as(MISHA, 'saveMe', { name: ' ' }).error, /пустое/);
+  as(MISHA, 'saveMe', { avatar: 'data:image/jpeg;base64,AAAA' });
+  const me = as(MISHA, 'state').players.find((p) => p.tg_id === '5');
+  assert.equal(me.avatar, 'data:image/jpeg;base64,AAAA');
+  assert.equal(me.name, 'Миша К', 'фото имя не трогает');
+  f.tg.members[10] = 'member';
+  const NEW = { id: 10, first_name: 'Новичок' };
+  as(NEW, 'state');
+  assert.equal(as(NEW, 'saveMe', { name: 'Новичок Н' }).player.name, 'Новичок Н', 'ещё не играл, а имя менять можно');
+  assert.match(as(NEW, 'saveTournament', { tournament: tour4('x', ['tg5', 'tg6', 'tg10', 'tg5']) }).error, /после первой/);
 });

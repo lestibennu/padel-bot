@@ -172,8 +172,11 @@ function checkKey(key) {
 // вышедший из чата теряет доступ не сразу, а в пределах этих 6 часов.
 // write(): встать в очередь на запись. Нужна, только если человека ещё нет в «Игроках»: проверка раз в 6 часов
 // у всех истекает к утру, и без этого вся компания перед турниром снова стояла бы в очереди
+// Админы кроме организатора: tg_id через запятую в свойстве ADMINS. Им можно всё, что организатору, кроме назначения админов и команд бота
+const adminIds = () => prop('ADMINS').split(',').filter(Boolean);
+
 function whoIs(user, write) {
-  const id = String(user.id), admin = id === prop('ADMIN_ID'), cache = CacheService.getScriptCache();
+  const id = String(user.id), owner = id === prop('ADMIN_ID'), admin = owner || adminIds().indexOf(id) >= 0, cache = CacheService.getScriptCache();
   if (!cache.get('u' + id)) {
     if (!admin && !inList(user) && !isChatMember(id)) throw new Error(prop('ADMIN_ID') ? 'Нет доступа: «Падел» открыт только участникам чата падела' : 'Нет доступа. Если ты организатор, напиши боту /start');
     const p = rows('players').find((x) => x.tg_id === id);
@@ -187,7 +190,7 @@ function whoIs(user, write) {
     }
     cache.put('u' + id, '1', 21600);
   }
-  return { id, admin };
+  return { id, admin, owner };
 }
 
 // Есть в «Игроках»: уже привязан по Telegram или организатор заранее вписал его @ник. Таких пускаем и без чата.
@@ -562,7 +565,37 @@ const ACTIONS = {
       chat: prop('CHAT_TITLE') || (prop('CHAT_ID') ? 'привязан' : ''),
       chats: who.admin ? chatList() : [],
       sheet: who.admin ? sheetUrl() : '',
+      admins: who.admin ? players.filter((p) => p.tg_id && adminIds().indexOf(p.tg_id) >= 0).map((p) => p.id) : [],
     };
+  },
+
+  setAdmin: ({ id, on }, who) => {
+    if (!who.owner) throw new Error('Назначает админов только организатор');
+    const p = findPlayer(id);
+    if (!p.tg_id) throw new Error('Админом можно сделать только того, кто открывал «Падел» в Telegram');
+    if (p.tg_id === prop('ADMIN_ID')) throw new Error('Организатор и так админ');
+    setProp('ADMINS', adminIds().filter((x) => x !== p.tg_id).concat(on ? [p.tg_id] : []).join(','));
+    return { admins: rows('players').filter((x) => x.tg_id && adminIds().indexOf(x.tg_id) >= 0).map((x) => x.id) };
+  },
+
+  // Своё имя и фото меняет каждый, кто есть в «Игроках». Имя не должно совпасть с чужим: иначе в таблицах не различить
+  saveMe: ({ name, avatar }, who) => {
+    const all = rows('players'), p = all.find((x) => x.tg_id === who.id);
+    if (!p) throw new Error('Тебя ещё нет в «Игроках»: открой «Падел» заново');
+    if (name != null) {
+      const n = String(name).trim().replace(/\s+/g, ' ');
+      if (!n) throw new Error('Имя пустое');
+      if (n.length > 30) throw new Error('Имя длиннее 30 букв');
+      const twin = all.find((x) => x.id !== p.id && String(x.name).trim().toLowerCase() === n.toLowerCase());
+      if (twin) throw new Error('Имя «' + n + '» уже занято, выбери другое');
+      p.name = n;
+    }
+    if (avatar != null) {
+      if (String(avatar).length >= CELL_MAX) throw new Error('Фото слишком большое');
+      p.avatar = String(avatar);
+    }
+    upsert('players', p);
+    return { player: p };
   },
 
   getTournament: ({ id }) => ({ tournament: findTour(id) }),
@@ -1083,7 +1116,7 @@ function botName() {
 
 // Участнику чата можно только это, остальное только организатору
 // Писать в чаты (расписания, итоги, опросы, карточки) может только организатор
-const MEMBER_ACTIONS = ['state', 'getTournament', 'addPlayers', 'saveTournament', 'setScore', 'finishTour', 'setTimes', 'renameTour', 'deleteTournament'];
+const MEMBER_ACTIONS = ['state', 'getTournament', 'saveMe', 'addPlayers', 'saveTournament', 'setScore', 'finishTour', 'setTimes', 'renameTour', 'deleteTournament'];
 const READ_ACTIONS = ['state', 'getTournament'];
 
 // Сыграл хотя бы в одном турнире или игре: только такие участники создают турниры и вносят счёт
@@ -1097,6 +1130,6 @@ function handle(req, who) {
   if (!f) throw new Error('Неизвестное действие ' + req.action);
   if (!who || (!who.admin && MEMBER_ACTIONS.indexOf(req.action) < 0)) throw new Error('Это может только организатор');
   // кто ещё ни разу не играл, только смотрит: ничего не создаёт и не правит
-  if (!who.admin && READ_ACTIONS.indexOf(req.action) < 0 && !played(who)) throw new Error('Смотреть можно, а создавать турниры и вносить счёт можно после первой игры');
+  if (!who.admin && READ_ACTIONS.concat('saveMe').indexOf(req.action) < 0 && !played(who)) throw new Error('Смотреть можно, а создавать турниры и вносить счёт можно после первой игры');
   return f(req, who);
 }

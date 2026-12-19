@@ -235,14 +235,15 @@
   .st .tile span { font-size: 13px; line-height: 18px; color: var(--hint); }
   .st .tile b { font-size: 23px; line-height: 28px; font-variant-numeric: tabular-nums; }
   /* «Лучшие моменты» как информеры: цвет у подложки, подписи цветом текста */
-  .st .wins { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .st .win { display: grid; align-content: start; gap: 2px; min-width: 0; padding: 12px; border-radius: 12px; background: var(--tour-soft); }
-  .st .win .k { font-size: 13px; line-height: 18px; font-weight: 600; }
-  .st .win b { font-size: 17px; line-height: 22px; font-variant-numeric: tabular-nums; }
-  .st .win b small, .st .win span { font-size: 13px; line-height: 18px; color: var(--hint); }
-  .st .win b small { display: block; font-weight: 400; }
-  .st .win.game { background: var(--game-soft); }
-  .st .win.all { background: var(--bg2); }
+  .st .wins { display: grid; }
+  .st .win { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0; border-top: 1px solid var(--line2); background: none; color: var(--text); text-align: left; font-weight: 400; }
+  .st .win:first-child { border-top: 0; }
+  .st .win i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--btn); }
+  .st .win.game i { background: #fa742d; } .st .win.all i { background: var(--hint2); }
+  .st .win .k { flex: 1; min-width: 0; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .st .win b { flex: none; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .st .win .caret { color: var(--hint); } .st .win.on .caret { transform: rotate(180deg); }
+  .st .wdet { padding: 0 0 10px 18px; color: var(--hint); font-size: 13px; line-height: 18px; }
   .st .medal { width: 26px; height: 26px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--bg2); color: var(--hint); }
   .st .medal.m1 { background: var(--gold); color: #0c131d; } .st .medal.m2 { background: var(--silver); color: #0c131d; } .st .medal.m3 { background: var(--bronze); color: #fff; }
   .st .medal.zero { opacity: .35; }
@@ -325,10 +326,13 @@
   .st .tt { display: grid; align-items: stretch; overflow-x: auto; overscroll-behavior-x: contain; }
   .up { color: var(--ok); } .dn { color: var(--danger); }
   /* рейтинг: большое число, график до четырёх линий, выбор людей сеткой, по турнирам с расчётом */
-  .rt .rbig { display: flex; align-items: center; gap: 12px; }
-  .rt .rbig > b { font-size: 34px; line-height: 40px; font-variant-numeric: tabular-nums; }
-  .rt .rbig .dd { flex: none; width: auto; min-height: 40px; }
-  .rt .tr { margin-top: -6px; color: var(--hint); font-size: 13px; line-height: 18px; } .rt .tr b { color: var(--text); font-weight: 600; }
+  .rt .rhead { gap: 8px; margin-bottom: 4px; } .rt .rhead h3 { margin: 0; }
+  .rt .rnum { font-size: 23px; line-height: 28px; font-variant-numeric: tabular-nums; }
+  .rt .tr { margin: -4px 0 2px; color: var(--hint); font-size: 13px; line-height: 18px; }
+  .rt .rhead { margin-bottom: 0; }
+  .rt .rhead .dd { flex: none; width: auto; min-height: 36px; padding: 0 10px 0 12px; font-size: 14px; }
+  .rt .rnav { padding-top: 6px; } .rt .rnav .grow b { font-size: 15px; line-height: 20px; } .rt .rnav .grow small { font-size: 12px; line-height: 16px; }
+  .rt .rrow { min-height: 44px; padding: 0; } .rt .rrow .rd { display: flex; align-items: baseline; gap: 8px; } .rt .rrow .rd b { font-size: 15px; }
   .rleg { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; line-height: 18px; }
   .rleg .lg { display: inline-flex; align-items: center; gap: 6px; }
   .rleg i { width: 18px; height: 2px; border-radius: 2px; flex: none; }
@@ -501,9 +505,10 @@
   .st .tt.rtab .mv { font-size: 12px; font-weight: 700; color: var(--hint); } .st .tt.rtab .mv.up { color: var(--ok); } .st .tt.rtab .mv.dn { color: var(--danger); } .st .tt.rtab .mv.nw { color: var(--link); }
   .st .tt .me { color: var(--link); }
   /* Игры: пьедестал в одну линию, плашка идущего турнира, корты сверху, сетка счёта, кто с кем */
-  .am { position: relative; display: block; width: 80px; height: 104px; flex: none; }
-  .am svg { position: absolute; inset: 0; width: 80px; height: 104px; }
-  .am .ava { position: absolute; left: 12px; top: 6px; font-size: 22px; box-shadow: 0 0 0 2px var(--card); }
+  .am { position: relative; display: block; width: 72px; height: 92px; flex: none; }
+  .am svg { position: absolute; inset: 0; width: 72px; height: 92px; overflow: visible; }
+  .am .ava { position: absolute; left: 8px; top: 0; font-size: 22px; box-shadow: 0 0 0 2px var(--card); }
+  .mdisc { display: block; flex: none; }
   .podl { display: flex; justify-content: center; align-items: flex-start; gap: 8px; margin-top: 8px; }
   .podl .pp { display: grid; justify-items: center; gap: 2px; width: 92px; min-width: 0; text-align: center; }
   .podl .pp b { font-size: 14px; line-height: 18px; overflow-wrap: anywhere; }
@@ -552,6 +557,10 @@
   .avstack { display: flex; align-items: center; width: 100%; min-height: 48px; margin-top: 8px; padding: 0; background: none; }
   .avstack .ava { margin-left: -8px; box-shadow: 0 0 0 2px var(--card); font-size: 13px; } .avstack .ava:first-child { margin-left: 0; }
   .avstack .more { margin-left: 8px; font-weight: 600; color: var(--hint); } .avstack .hint { margin-left: auto; }
+  .pedit { display: grid; gap: 6px; margin-top: 8px; }
+  .pedit .pava { display: grid; justify-items: center; gap: 6px; margin-bottom: 8px; cursor: pointer; }
+  .pedit .pava .ava { font-size: 34px; }
+  .st .head .icon { flex: none; }
 </style>
 </head>
 <body>
