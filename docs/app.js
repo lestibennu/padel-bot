@@ -208,11 +208,10 @@
   }
 
   // Медаль надета на аватарку: ленты идут по ней сверху вниз, диск с доски висит внизу и заходит на аватарку
-  // Авиаслав по рисунку Кости (символы avs-* в index.html). Лента выходит из-под головы широко, как с массивной шеи, медаль маленькая между грудными
+  // Авиаслав по рисунку Кости (символы avs-* в index.html). Лента выходит из-под головы широко, как с массивной шеи, медаль маленькая между грудными. Фигура полупрозрачная одним слоем, медаль и аватарка нет: на них фокус
   function figMedal(id, p, ring) {
-    return `<span class="fig"><svg viewBox="0 0 900 1320" aria-hidden="true"><use href="#avs-body"/><use href="#avs-rib"/>
-      <g transform="translate(450 735) scale(1.6) translate(-60 -152)"><rect x="46" y="104" width="28" height="10" rx="2.5" fill="url(#mo${p})" stroke="${METAL[p][0]}"/>${discSvg(p, ring || 'PADEL ★ SALO ★ PADEL ★')}</g>
-      <use href="#avs-head"/></svg>${avaHtml(player(id), 26)}</span>`;
+    return `<span class="fig"><svg viewBox="0 0 900 1320" aria-hidden="true"><g opacity=".75"><use href="#avs-body"/><use href="#avs-rib"/><use href="#avs-head"/></g>
+      <g transform="translate(450 735) scale(1.6) translate(-60 -152)"><rect x="46" y="104" width="28" height="10" rx="2.5" fill="url(#mo${p})" stroke="${METAL[p][0]}"/>${discSvg(p, ring || 'PADEL ★ SALO ★ PADEL ★')}</g></svg>${avaHtml(player(id), 26)}</span>`;
   }
 
 
