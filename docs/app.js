@@ -1699,7 +1699,8 @@
     if (!who && mine && S.players.some(played)) return stPick();
     if (!who) return '<div class="card hint">Игроков пока нет. Статистика появится после первых игр</div>';
     if (!/^(m:\d{4}-\d\d|all|custom)$/.test(S.st.period)) S.st.period = curMonth();
-    return `<div class="st">${stPerson(who, all)}${stWins(who, all.filter((t) => t.kind === 'tour'))}${stRating(who)}${stMedals(who, all)}${stHead(who, all)}${stSection(who, all)}</div>${themeHtml()}`;
+    // «Лучшие моменты» (stWins) скрыты, пока Костя не решит, где их показывать и какие три в приоритете
+    return `<div class="st">${stPerson(who, all)}${stRating(who)}${stMedals(who, all)}${stHead(who, all)}${stSection(who, all)}</div>${themeHtml()}`;
   }
 
   const wdl = (x) => `<span class="w">${x.wins}</span>-<span class="d">${x.draws}</span>-<span class="l">${x.losses}</span>`;
