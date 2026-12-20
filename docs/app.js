@@ -1215,8 +1215,6 @@
   // своя пара: сначала сам игрок, потом напарник
   const stTeam = (ids, who, right) => `<span class="team${right ? ' r' : ''}">${ids.slice().sort((x, y) => (y === who) - (x === who)).map((id) => stPl(id, who)).join('')}</span>`;
 
-  // Шапка: чья статистика, часы и все фильтры в одном месте. Переключатель и фильтры действуют на всё, что ниже
-  // Шапка: чей профиль и часы за всё время. Фильтры отдельно, под рейтингом: действуют только на то, что ниже них
   // Профиль доской: на бумажке ник и часы, карандаш правит своё имя и фото; полароид с аватаркой выбирает, чью статистику смотреть
   function stPerson(who, all) {
     const p = player(who) || { name: '?' }, mine = tgPlayer(S.me.id), own = mine && who === mine.id, hours = Math.round(hoursOf(who, all.filter((t) => t.places[who] != null)) * 10) / 10;
@@ -1239,9 +1237,27 @@
     el.onclick = (e) => e.target === el && ACTIONS.scoreClose();
   }
 
+  const stPerLabel = () => { const st = S.st; return st.period === 'custom' ? `С ${st.from ? day(st.from) : '…'} по ${day(st.to || todayIso())}` : st.period.startsWith('m:') ? periodOf(st.period).title : periodLabel(st.period); };
+  const lc = (x) => x.charAt(0).toLowerCase() + x.slice(1);
+  // Сводка фильтров под заголовком «С кем и против кого» и сколько из них не по умолчанию: число на кнопке
+  function stSummary(all) {
+    const st = S.st, tc = st.tour && all.find((t) => t.id === st.tour), fmt = st.kind === 'tour' && st.format;
+    const per = tc ? `${st.kind === 'game' ? 'игра' : 'турнир'} ${day(tc.date)}` : lc(stPerLabel());
+    const text = [st.kind === 'game' ? 'Игры' : 'Турниры', per, fmt ? lc(E.FORMATS[fmt].title) : '', st.score ? lc(scoreLabel(st.score)) : ''].filter(Boolean).join(', ');
+    return { text, n: (st.kind !== 'tour') + !!(tc || st.period !== curMonth()) + !!fmt + !!st.score };
+  }
+  // Фильтры в шторке снизу. Шторка вне render(), поэтому render() перерисовывает её, пока открыта
+  function stFilterSheet() {
+    const el = document.getElementById('sheet');
+    el.innerHTML = `<div class="panel" role="dialog" aria-label="Фильтры"><h3>Фильтры</h3><div class="st">${stHead(S.st.who, statAll())}</div><div class="btns"><button class="btn" data-act="stFiltersClose">Готово</button></div></div>`;
+    el.hidden = false;
+    el.onclick = (e) => e.target === el && ACTIONS.stFiltersClose();
+  }
+  const FUNNEL = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+
   function stHead(who, all) {
     const st = S.st, r = stRange(), today = todayIso(), month = st.period.startsWith('m:');
-    const label = st.period === 'custom' ? `С ${st.from ? day(st.from) : '…'} по ${day(st.to || today)}` : month ? periodOf(st.period).title : periodLabel(st.period);
+    const label = stPerLabel();
     const played = all.filter((t) => t.places[who] != null && inRange(t.date, r));
     // счёт только тот, что есть за период: фильтр подстраивается под сыгранное
     const fmts = [...new Set(all.filter((t) => t.kind === 'tour').map((t) => t.format))];
@@ -1256,13 +1272,12 @@
     const tn = (t) => `${day(t.date)}, ${t.name || (t.kind === 'game' ? 'игра' : E.FORMATS[t.format].title.toLowerCase())}`;
     const next = tc ? ti < tours.length - 1 : month && monthShift(st.period, 1) <= curMonth(), arrs = tc || month, act = tc ? 'stTour' : 'stMonth', what = tc ? (st.kind === 'game' ? 'Игра' : 'Турнир') : 'Месяц';
     const sel = (k) => (!tc && st.period === k ? ' selected' : '');
-    return `<div class="card">
-      <div class="seg big">${[['tour', 'Турниры'], ['game', 'Игры']].map(([k, t]) => `<button class="${st.kind === k ? 'on' : ''}" data-act="stKind" data-id="${k}">${t} <span>${played.filter((x) => x.kind === k).length}</span></button>`).join('')}</div>
+    return `<div class="seg big">${[['tour', 'Турниры'], ['game', 'Игры']].map(([k, t]) => `<button class="${st.kind === k ? 'on' : ''}" data-act="stKind" data-id="${k}">${t} <span>${played.filter((x) => x.kind === k).length}</span></button>`).join('')}</div>
       <div class="filters"><div class="per">${arrs ? `<button class="arr" data-act="${act}" data-id="-1" aria-label="${what} раньше"${tc && ti === 0 ? ' disabled' : ''}>‹</button>` : ''}<label class="dd${tc || st.period !== curMonth() ? ' on' : ''}">${tc ? esc(tn(tc)) : label} ${caret}<select id="st-period" aria-label="Период или ${st.kind === 'game' ? 'игра' : 'турнир'}">${periodGroups(all).replace(/ selected/g, tc ? '' : ' selected')}${PERIODS.map(([k, t]) => `<option value="${k}"${sel(k)}>${t}</option>`).join('')}
         ${tours.length ? `<optgroup label="${st.kind === 'game' ? 'Одна игра' : 'Один турнир'}">${tours.slice().reverse().map((t) => `<option value="t:${esc(t.id)}"${t === tc ? ' selected' : ''}>${esc(tn(t))}</option>`).join('')}</optgroup>` : ''}</select></label>${arrs ? `<button class="arr" data-act="${act}" data-id="1" aria-label="${what} позже"${next ? '' : ' disabled'}>›</button>` : ''}</div>
         ${st.kind === 'tour' ? `<label class="dd${st.format ? ' on' : ''}">${st.format ? E.FORMATS[st.format].title : 'Все форматы'} ${caret}<select id="st-format" aria-label="Формат"><option value="">Все форматы</option>${fmts.map((f) => `<option value="${f}"${st.format === f ? ' selected' : ''}>${E.FORMATS[f].title}</option>`).join('')}</select></label>` : ''}
         <label class="dd${st.score ? ' on' : ''}">${esc(scoreLabel(st.score))} ${caret}<select id="st-score" aria-label="Как считали счёт">${opt('')}${group('points', 'Очки')}${group('games', 'Геймы')}</select></label></div>
-      ${st.period === 'custom' ? `<div class="grid2"><div><label for="st-from">С</label><input type="date" id="st-from" value="${esc(st.from)}"></div><div><label for="st-to">По</label><input type="date" id="st-to" value="${esc(st.to)}"></div></div>` : ''}</div>`;
+      ${st.period === 'custom' ? `<div class="grid2"><div><label for="st-from">С</label><input type="date" id="st-from" value="${esc(st.from)}"></div><div><label for="st-to">По</label><input type="date" id="st-to" value="${esc(st.to)}"></div></div>` : ''}`;
   }
 
   // Турнир закончен или прошёл: только тогда медаль на доске
@@ -1675,12 +1690,12 @@
 
   // Своя статистика по вкладкам и ниже отдельной карточкой все игроки, с теми же фильтрами из шапки
   function stSection(who, all) {
-    const st = S.st, list = all.filter(inSection), mine = list.filter((t) => t.places[who] != null), tour = st.kind === 'tour';
+    const st = S.st, list = all.filter(inSection), mine = list.filter((t) => t.places[who] != null), tour = st.kind === 'tour', sm = stSummary(all);
     const subs = tour ? [['partners', 'Напарники'], ['rivals', 'Соперники']] : [['results', 'Результаты'], ['partners', 'Напарники'], ['rivals', 'Соперники']];
     if (!subs.some(([k]) => k === st.sub)) st.sub = 'partners';
     const body = st.sub === 'results' ? stResults(who, mine) : stPeople(who, mine.flatMap((t) => E.sideMatches(t, who)), st.sub === 'rivals');
     const tip = st.sub === 'results' ? INFO.units : st.sub === 'partners' ? (st.pmode === 'one' ? 'partners' : 'partners' + st.pmode) : 'rivals' + st.rmode;
-    return `<div class="card"><div class="row"><h3 class="grow">${tour ? 'С кем и против кого' : 'Игры: результаты, с кем и против кого'}</h3>${info(tip)}</div><div class="seg">${subs.map(([k, t]) => `<button class="${st.sub === k ? 'on' : ''}" data-act="stSub" data-id="${k}">${t}</button>`).join('')}</div>
+    return `<div class="card"><div class="row"><h3 class="grow">${tour ? 'С кем и против кого' : 'Игры: результаты, с кем и против кого'}</h3><button class="i${sm.n ? ' on' : ''}" data-act="stFilters" aria-label="Фильтры${sm.n ? ', изменено ' + sm.n : ''}">${FUNNEL}${sm.n ? `<span class="bdg">${sm.n}</span>` : ''}</button>${info(tip)}</div><div class="hint fsum">${esc(sm.text)}</div><div class="seg">${subs.map(([k, t]) => `<button class="${st.sub === k ? 'on' : ''}" data-act="stSub" data-id="${k}">${t}</button>`).join('')}</div>
       ${body}</div>`;
   }
 
@@ -1689,9 +1704,10 @@
       <div class="hint">Своей статистики пока нет, она появится после первой игры с нами. А пока можно посмотреть любого игрока</div></div></div>${themeHtml()}`;
   }
 
+  const statAll = () => S.tournaments.map(E.statTour).filter(Boolean).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   function statsView() {
     // по дате: списки идут от старых к новым, новые показываем первыми
-    const all = S.tournaments.map(E.statTour).filter(Boolean).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    const all = statAll();
     const mine = tgPlayer(S.me.id), played = (p) => all.some((t) => t.places[p.id] != null);
     // кто ни разу не играл, своей статистики не имеет: сначала выбирает, чью смотреть
     if (!player(S.st.who)) S.st.who = mine ? (played(mine) ? mine.id : '') : ((S.players.find(played) || S.players[0] || {}).id || '');
@@ -1700,7 +1716,7 @@
     if (!who) return '<div class="card hint">Игроков пока нет. Статистика появится после первых игр</div>';
     if (!/^(m:\d{4}-\d\d|all|custom)$/.test(S.st.period)) S.st.period = curMonth();
     // «Лучшие моменты» (stWins) скрыты, пока Костя не решит, где их показывать и какие три в приоритете
-    return `<div class="st">${stPerson(who, all)}${stRating(who)}${stMedals(who, all)}${stHead(who, all)}${stSection(who, all)}</div>${themeHtml()}`;
+    return `<div class="st">${stPerson(who, all)}${stRating(who)}${stMedals(who, all)}${stSection(who, all)}</div>${themeHtml()}`;
   }
 
   const wdl = (x) => `<span class="w">${x.wins}</span>-<span class="d">${x.draws}</span>-<span class="l">${x.losses}</span>`;
@@ -2343,6 +2359,7 @@
     else html = ({ me: statsView, ann: annView, rating: ratingView, tours: toursView, money: moneyView, admin: adminView }[S.tab] || statsView)();
     $app.innerHTML = (API ? '' : '<div class="card hint">Тестовый режим: данные выдуманные, в Telegram ничего не уходит</div>') + html;
     decorate();
+    if (S.st.fsheet) stFilterSheet();
     if (v && v.type === 'game') drawPreviews(v.ev).catch((e) => toast(e.message, true));
   }
 
@@ -2475,8 +2492,7 @@
     },
     winOpen: (i) => { S.st.wopen = S.st.wopen === Number(i) ? null : Number(i); render(); },
     stTour: (n) => {
-      const all = S.tournaments.map(E.statTour).filter(Boolean).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-      const xs = all.filter((t) => t.kind === S.st.kind && t.places[S.st.who] != null), i = xs.findIndex((t) => t.id === S.st.tour) + Number(n);
+      const xs = statAll().filter((t) => t.kind === S.st.kind && t.places[S.st.who] != null), i = xs.findIndex((t) => t.id === S.st.tour) + Number(n);
       if (xs[i]) { S.st.tour = xs[i].id; S.st.open = ''; render(); }
     },
     tvSeg: (k) => { S.tv[S.view.t.id] = k; render(); },
@@ -2847,6 +2863,8 @@
     stOpen: (id) => { S.st.open = S.st.open === id ? '' : id; render(); },
     stWho: (id) => { S.st.who = id; S.st.open = ''; render(); window.scrollTo(0, 0); },
     stPeople: () => openPeople(),
+    stFilters: () => { S.st.fsheet = true; stFilterSheet(); },
+    stFiltersClose: () => { S.st.fsheet = false; mClose(); },
     stWhoPick: (id) => { closePeople(); ACTIONS.stWho(id); },
     closePeople: () => closePeople(),
     stHome: () => ACTIONS.stWho((tgPlayer(S.me.id) || {}).id || ''),
