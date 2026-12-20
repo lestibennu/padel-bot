@@ -591,7 +591,29 @@
   // Номера кортов, которые забронировали: «3, 4» значит корт 1 турнира это корт 3 клуба
   const nosOf = (x) => (String(x).match(/\d+/g) || []).map(Number).filter((n) => n > 0 && n < 100).slice(0, 8);
 
+  // Рейтинг для пар: как во вкладке «Рейтинг». Новичка движок считает средним, здесь так же, со знаком ≈
+  function pairLevels() {
+    const R = ratingAll().R, xs = Object.values(R), avg = xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
+    return (id) => ({ v: E.levelOf(id in R ? R[id] : avg), guess: !(id in R) });
+  }
+  // Сильный со слабым: соседние в списке и есть пары, 1 и N, 2 и N−1
+  function pairByRating(ids) {
+    const lv = pairLevels(), s = ids.slice().sort((a, b) => lv(b).v - lv(a).v), out = [];
+    while (s.length > 1) out.push(s.shift(), s.pop());
+    return out.concat(s);
+  }
+  function pairsHtml(t) {
+    const lv = pairLevels(), avg = (team) => team.reduce((x, id) => x + lv(id).v, 0) / team.length, avgs = t.teams.map(avg);
+    const lo = Math.min(...avgs), hi = Math.max(...avgs);
+    return `<div class="card pairs"><div class="row"><h3 class="grow">Пары</h3>${info('pairs')}</div>
+      ${t.teams.map((team, i) => `<div class="item"><div class="num">${i + 1}</div><div class="row wrap grow">${team.map((id) => `<button class="pick${S.swap === id ? ' sel' : ''}" data-act="swapPick" data-id="${esc(id)}" aria-pressed="${S.swap === id}">${avaHtml(player(id), 24)}<span><b>${esc(name(id))}</b> <span class="hint">${lv(id).guess ? '≈' : ''}${n2(lv(id).v)}</span></span></button>`).join('')}</div><b class="pavg">${n2(avgs[i])}</b></div>`).join('')}
+      ${avgs.length > 1 ? `<div class="spread">Разброс ${n2(hi - lo)}: пары от ${n2(lo)} до ${n2(hi)}</div>` : ''}</div>`;
+  }
+
   function draftTour(d) {
+    // состав сменился: пары заново по рейтингу. Ручные перестановки живут, пока состав тот же
+    const sig = d.players.slice().sort().join();
+    if (E.FORMATS[d.format].pairs && d.pairSig !== sig) { d.players = pairByRating(d.players); d.pairSig = sig; }
     const t = { name: (d.name || '').trim(), format: d.format, courts: d.courts, courtNos: (d.courtNos || []).slice(0, d.courts), players: d.players.slice(), rounds: [], scoring: d.scoring, double: d.double, date: d.date, event: d.fromEvent || '', rankBy: (d.rankBy === 'level' && !E.LEVEL_FORMATS[d.format] ? '' : d.rankBy) || (E.LEVEL_FORMATS[d.format] ? 'level' : '') };
     if (E.FORMATS[d.format].pairs) t.teams = E.makeTeams(d.players);
     if (d.format === 'americano') t.roundsPlanned = d.roundsPlanned || E.defaultRounds(t.players.length, E.courtsUsed(t));
@@ -720,9 +742,7 @@
         ${d.format === 'roundrobin' ? `<label class="row"><input type="checkbox" id="d-double"${d.double ? ' checked' : ''}> <span>Двойной круг: каждая пара с каждой дважды</span></label>` : ''}
       </div>
       ${calcHtml(d, t)}
-      ${f.pairs && N >= 4 ? `<div class="card"><h3>Пары</h3><div class="hint">Нажми на двух игроков, чтобы поменять их местами</div>
-        ${t.teams.map((team, i) => `<div class="item"><div class="num">${i + 1}</div><div class="row wrap grow">${team.map((id) => `<span class="pick tap${S.swap === id ? ' sel' : ''}" data-act="swapPick" data-id="${esc(id)}">${esc(name(id))}</span>`).join('')}</div></div>`).join('')}
-        <div class="btns"><button class="btn ghost" data-act="shufflePairs">Перемешать</button></div></div>` : ''}
+      ${f.pairs && N >= 4 ? pairsHtml(t) : ''}
       <div class="card"><h3>Как пройдёт ${d.format === 'fixed' ? 'игра' : 'турнир'}</h3>${planHtml(t)}
         <div class="btns"><button class="btn wide" data-act="createTour"${N >= 4 ? '' : ' disabled'}>Составить расписание</button></div></div>`;
   }
@@ -853,6 +873,7 @@
     admins: 'Админ может всё, что организатор: анонсы, деньги, игроки, чаты, правка любых турниров. Не может только назначать админов и писать команды боту в чате. Назначает организатор, из тех, у кого в таблице есть Telegram',
     chats: ['Чтобы привязать чат или тему, добавь туда бота админом и напиши /here@salo_padel_bot: этот чат станет основным', 'Новый анонс по умолчанию идёт в основной чат', 'Название видно только тебе: им подписан выбор, куда отправлять', 'Напоминание перед игрой отправляется кнопкой «Напомнить в чат» в анонсе, в любой из этих чатов и тем. Чтобы добавить тему, напиши в ней /remind@salo_padel_bot'].join('\n'),
     wins: 'Только турниры. Нажми на плитку: когда это было и с кем',
+    pairs: ['Пары собраны по рейтингу: сильнейший со слабейшим, второй с предпоследним и так далее. Рейтинг как во вкладке «Рейтинг»', 'Нажми на двух игроков, чтобы поменять их местами. Справа средний рейтинг пары, внизу разница между самой сильной и самой слабой парой', 'У новичка рейтинга ещё нет: считаем его средним по группе, рядом знак ≈. Если состав поменять, пары соберутся по рейтингу заново'],
     rating: rateInfo,
     units: GLOSS.join('\n'),
     players: ['Голосующие в опросе и открывшие «Падел» появляются сами, с именем из Telegram. Фото из Telegram подтягивается само в течение минуты',
@@ -2679,7 +2700,6 @@
       }
       render();
     },
-    shufflePairs: () => { readDraft(); S.draft.players.sort(() => Math.random() - 0.5); render(); },
     setRounds: (n) => { readDraft(); S.draft.roundsPlanned = Number(n); render(); },
     minStep: (k) => {
       const d = readDraft();
