@@ -185,10 +185,9 @@
   .ttour th .h .ar.dn { border-top: 5px solid currentColor; border-bottom: 0; }
   .ttour th .h .ar.up { border-bottom: 5px solid currentColor; border-top: 0; }
   .ttour td.r { white-space: nowrap; }
+  .ttour tr > :first-child { text-align: center; } .ttour .mdisc { margin: 0 auto; }
   .sortnote { display: flex; align-items: center; gap: 8px; background: var(--bg2); border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; }
   .sortnote .link { min-height: 36px; padding: 0; background: none; color: var(--link); font-weight: 600; font-size: 13px; white-space: nowrap; }
-  .tplace { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 13px; font-weight: 700; }
-  .tplace.m1 { background: #ffaa18; color: #0c131d; } .tplace.m2 { background: #bdc5d0; color: #0c131d; } .tplace.m3 { background: #bb4506; color: #fff; }
   @keyframes bounce { from { transform: translateY(-40px) rotate(-90deg); } to { transform: translateY(0) rotate(0); } }
   @keyframes squash { from { transform: scaleX(.45); opacity: .5; } to { transform: scaleX(1); opacity: 1; } }
   /* показаны данные прошлого входа: под вкладками бежит полоска, пока сервер отдаёт свежие */
@@ -427,10 +426,12 @@
   .st .tt .medals .medal { width: 22px; height: 22px; box-shadow: 0 0 0 2px var(--card); }
   .st .tt .medals .medal + .medal { margin-left: -5px; }
   .st .avas { display: flex; gap: 2px; margin-bottom: 2px; }
-  .mct { position: relative; display: block; width: 112px; aspect-ratio: 408 / 232; flex: none; border-radius: 8px; overflow: hidden; background: #1f5fb8; }
-  .mct svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .mct .mp { position: absolute; line-height: 0; transform: translate(-50%, -50%); }
-  .mct .mp .ava { font-size: 9px; box-shadow: 0 0 0 1.5px #fff; }
+  .mct { position: relative; display: block; width: 123px; aspect-ratio: 408 / 232; flex: none; border-radius: 8px; background: #1f5fb8; }
+  .mct svg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 8px; }
+  .mct .mp { position: absolute; display: grid; place-items: center; width: 38px; height: 32px; padding: 0; background: none; transform: translate(-50%, -50%); }
+  .mct .mp .ava { font-size: 10px; box-shadow: 0 0 0 1.5px #fff; }
+  .mct .nm { position: absolute; z-index: 2; left: 50%; top: calc(50% + 14px); transform: translateX(-50%); padding: 1px 6px; border-radius: 6px; background: rgba(12, 19, 29, .85); color: #fff; font-size: 12px; line-height: 16px; font-weight: 700; white-space: nowrap; }
+  .mct .mp.lo .nm { top: auto; bottom: calc(50% + 14px); } .mct .mp.on { z-index: 3; }
   .st .tt .ava { font-size: 11px; }
   /* заголовок процентов в две строки: «WR» над словом */
   .st .tt .h .wr { display: block; text-align: right; }
@@ -604,8 +605,8 @@
 <div id="toast"></div>
 <div id="sheet" class="sheet" hidden></div>
 <!-- ?v= меняем при каждой выкладке: иначе телефон может взять старые скрипты из кэша -->
-<script src="engine.js?v=81"></script>
-<script src="cards.js?v=81"></script>
-<script src="app.js?v=81"></script>
+<script src="engine.js?v=82"></script>
+<script src="cards.js?v=82"></script>
+<script src="app.js?v=82"></script>
 </body>
 </html>

@@ -210,7 +210,7 @@
   // Медаль надета на аватарку: ленты идут по ней сверху вниз, диск с доски висит внизу и заходит на аватарку
   // Авиаслав по рисунку Кости (символы avs-* в index.html). Лента выходит из-под головы широко, как с массивной шеи, медаль маленькая между грудными. Фигура полупрозрачная одним слоем, медаль и аватарка нет: на них фокус
   function figMedal(id, p, ring) {
-    return `<span class="fig"><svg viewBox="0 0 900 1320" aria-hidden="true"><g opacity=".75"><use href="#avs-body"/><use href="#avs-rib"/><use href="#avs-head"/></g>
+    return `<span class="fig"><svg viewBox="0 0 900 1320" aria-hidden="true"><g opacity=".67"><use href="#avs-body"/><use href="#avs-rib"/><use href="#avs-head"/></g>
       <g transform="translate(450 735) scale(1.6) translate(-60 -152)"><rect x="46" y="104" width="28" height="10" rx="2.5" fill="url(#mo${p})" stroke="${METAL[p][0]}"/>${discSvg(p, ring || 'PADEL ★ SALO ★ PADEL ★')}</g></svg>${avaHtml(player(id), 26)}</span>`;
   }
 
@@ -1729,7 +1729,7 @@
     const rows = so ? table.slice().sort((a, b) => (by[3](b) - by[3](a)) * so.dir || place[a.id] - place[b.id]) : table;
     const th = (k, label, cls) => (compact ? `<th class="${cls}">${label}</th>`
       : `<th class="${cls}${so && so.k === k ? ' on' : ''}"><button class="h" data-act="tSort" data-id="${k}">${label}${so && so.k === k ? `<i class="ar ${so.dir > 0 ? 'dn' : 'up'}"></i>` : ''}</button></th>`);
-    const num = (x) => (t.finished && place[x.id] <= 3 ? `<span class="tplace m${place[x.id]}">${place[x.id]}</span>` : place[x.id]);
+    const num = (x) => (t.finished && place[x.id] <= 3 ? medalDisc(place[x.id], medalRing(t.format, t.date), 22, medalAria(place[x.id], t.format, t.date)) : place[x.id]);
     const avgNote = `Матчей сыграно не поровну, поэтому места ${wins ? 'по доле побед, WR матчи' : 'по среднему за матч'}`;
     const notes = [`Места ${E.rankText(t)}${wins ? ', ничья за половину победы' : ''}`, 'В-Н-П: победы, ничьи, поражения', 'WR матчи: доля выигранных матчей, ничья за половину', wrNote, (wins ? `При равных победах выше тот, у кого больше WR ${UNITS[unit].head}, а при равном WR тот, кто выиграл личные встречи` : 'При равных очках выше тот, у кого больше WR матчи, а при равном WR тот, кто выиграл личные встречи') + '. Личные встречи: матчи друг против друга. Не встречались или поровну: место общее', 'Нажми на заголовок, чтобы отсортировать: места от этого не меняются'];
     if (lvl) notes.splice(0, 1, 'Места по уровню игры. «На»: на сколько сыгран турнир по шкале рейтинга, как в Playtomic: средний на турнире плюс результат по очкам и победам с поправкой на напарников и соперников. Расчёт каждого ниже, в «Рейтинг за турнир»', 'Изм.: как сдвинулся рейтинг после турнира', 'Место только у сыгравших хотя бы половину матчей от медианы: остальные ниже, бледные');
@@ -1810,8 +1810,12 @@
   // Корт сверху: сетка, большой номер, четверо на своих местах, по бокам таблички счёта. Нажатие на табличку открывает сетку чисел
   const COURT_BG = ['#1f5fb8', '#2a6fc4', '#1b6e8f', '#5b4bc4'], SPOT = [[30.4, 26.7], [30.4, 73.3], [69.6, 26.7], [69.6, 73.3]];
   const COURT_SVG = '<svg viewBox="0 0 408 232" preserveAspectRatio="none" aria-hidden="true"><g stroke="#fff" stroke-opacity=".9" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"><rect x="6" y="6" width="396" height="220"/><path d="M72 6v220M336 6v220M72 116h264"/></g><rect x="201" width="6" height="232" fill="#e9edf2"/><rect x="207" width="3" height="232" fill="#000" fill-opacity=".18"/></svg>';
-  // Маленький корт для таблиц пара на пару: я с напарником слева, соперники справа, без счёта и имён
-  const miniCourt = (left, right) => `<span class="mct" role="img" aria-label="${esc(left.map(name).join(' и '))} против ${esc(right.map(name).join(' и '))}">${COURT_SVG}${[left[0], left[1], right[0], right[1]].map((id, k) => (id ? `<span class="mp" style="left:${SPOT[k][0]}%;top:${SPOT[k][1]}%">${avaHtml(player(id), 22)}</span>` : '')).join('')}</span>`;
+  // Маленький корт для таблиц пара на пару: я с напарником слева, соперники справа, каждый в середине квадрата у сетки. Имя по нажатию на аватарку
+  const MSPOT = [[33.5, 26.3], [33.5, 73.7], [66.9, 26.3], [66.9, 73.7]];
+  const miniCourt = (left, right) => {
+    const four = [left[0], left[1], right[0], right[1]], key = four.join(',');
+    return `<span class="mct">${COURT_SVG}${four.map((id, k) => (id ? `<button class="mp${k % 2 ? ' lo' : ''}${S.mctWho === key + ':' + k ? ' on' : ''}" style="left:${MSPOT[k][0]}%;top:${MSPOT[k][1]}%" data-act="mctWho" data-id="${esc(key + ':' + k)}" aria-label="${esc(name(id))}">${avaHtml(player(id), 24)}${S.mctWho === key + ':' + k ? `<span class="nm">${esc(name(id))}</span>` : ''}</button>` : '')).join('')}</span>`;
+  };
   function courtHtml(t, m, ri, mi, edit) {
     const bad = E.scoreIssue(t.scoring, m.sa, m.sb), sel = (id) => S.pick && S.pick.ri === ri && (S.pick.id === id || S.pick.id2 === id);
     const who = (id, k) => (id ? `<${edit ? 'button' : 'span'} class="cp${sel(id) ? ' sel' : ''}" style="left:${SPOT[k][0]}%;top:${SPOT[k][1]}%"${edit ? ` data-act="pickSwap" data-id="${ri}|${esc(id)}"` : ''}>${avaHtml(player(id), 34)}<span class="nm">${esc(name(id))}</span></${edit ? 'button' : 'span'}>` : '');
@@ -2857,6 +2861,7 @@
     info: (k) => showInfo(INFO[k] || k),
     stRmode: (k) => { S.st.rmode = k; render(); },
     stPmode: (k) => { S.st.pmode = k; render(); },
+    mctWho: (id) => { S.mctWho = S.mctWho === id ? null : id; render(); },
     setAdmin: (arg) => run(async () => {
       const [id, off] = arg ? arg.split('|') : [document.getElementById('admin-add').value];
       if (!id) throw new Error('Выбери, кого сделать админом');
