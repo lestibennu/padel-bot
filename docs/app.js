@@ -848,7 +848,7 @@
   const SORT = 'Сортировка: нажми на заголовок столбца, ещё раз, чтобы перевернуть';
   const INFO = {
     medals: ['Медаль за 1, 2 и 3 место в турнире, билетик за остальные места', 'По кругу медали дата и формат турнира', 'Стрелками листаешь турниры по порядку, новый падает на доску'].join('\n'),
-    rtable: ['Рейтинг: уровень игры по турнирам американо и мексиканки, шкала как в Playtomic', 'Сейчас: рейтинг на конец периода. Изм.: на сколько он сдвинулся от первого рейтинга в периоде. У новичка первый рейтинг тот, что получился после его первого турнира', '#: место на конец периода, под ним стрелка: на сколько мест сдвинулся с начала периода. Если до периода рейтинга ещё не было, с первого турнира периода', 'Т: сколько турниров сыграно в периоде. Кто не играл, бледный внизу: его рейтинг не менялся', 'Каждый сыгранный турнир, кроме первого, добавляет к рейтингу 0,01: так он растёт вместе с группой. Подробно в «Я», в расчёте рейтинга', 'WR матчи: доля выигранных матчей, ничья за половину. WR очки: доля набранных очков от всех разыгранных', 'По турнирам: то же за один турнир, стрелка и Изм. показывают, что он изменил', 'Нажми на заголовок столбца, чтобы отсортировать, на игрока, чтобы открыть его статистику'].join('\n'),
+    rtable: ['Рейтинг: уровень игры по турнирам американо и мексиканки, шкала как в Playtomic', 'Сейчас: рейтинг на конец периода. Изм.: на сколько он сдвинулся от первого рейтинга в периоде. У новичка первый рейтинг тот, что получился после его первого турнира', '#: место на конец периода. «По турнирам»: под местом стрелка, на сколько мест сдвинул этот турнир. За период стрелок нет: у кого не было первого турнира периода, сдвиг не с чем сравнить', 'Т: сколько турниров сыграно в периоде. Кто не играл, бледный внизу: его рейтинг не менялся', 'Каждый сыгранный турнир, кроме первого, добавляет к рейтингу 0,01: так он растёт вместе с группой. Подробно в «Я», в расчёте рейтинга', 'WR матчи: доля выигранных матчей, ничья за половину. WR очки: доля набранных очков от всех разыгранных', 'По турнирам: то же за один турнир, стрелка и Изм. показывают, что он изменил', 'Нажми на заголовок столбца, чтобы отсортировать, на игрока, чтобы открыть его статистику'].join('\n'),
     rplaces: 'Какое место каждый занял в каждом турнире периода: 1-3 медалью, дальше номером. Пусто: не играл. Нажми на дату, чтобы открыть турнир',
     admins: 'Админ может всё, что организатор: анонсы, деньги, игроки, чаты, правка любых турниров. Не может только назначать админов и писать команды боту в чате. Назначает организатор, из тех, у кого в таблице есть Telegram',
     chats: ['Чтобы привязать чат или тему, добавь туда бота админом и напиши /here@salo_padel_bot: этот чат станет основным', 'Новый анонс по умолчанию идёт в основной чат', 'Название видно только тебе: им подписан выбор, куда отправлять', 'Напоминание перед игрой отправляется кнопкой «Напомнить в чат» в анонсе, в любой из этих чатов и тем. Чтобы добавить тему, напиши в ней /remind@salo_padel_bot'].join('\n'),
@@ -1549,7 +1549,7 @@
     const sel = (st.rsel || []).filter((p) => p !== who && p in R).slice(0, 3), shown = [who].concat(sel), color = (p) => RCOL[shown.indexOf(p)];
     const nT = steps.length, found = steps.findIndex((x) => x.id === st.rt), ti = found < 0 ? nT - 1 : found, cur = steps[ti];
     // ось по видимым линиям и среднему: от минимума до максимума плюс 10% размаха
-    const X0 = 40, X1 = 330, Y0 = 14, Y1 = 204, xOf = (i) => (nT < 2 ? (X0 + X1) / 2 : X0 + (i * (X1 - X0)) / (nT - 1));
+    const X0 = 40, X1 = 330, Y0 = 14, Y1 = 181, xOf = (i) => (nT < 2 ? (X0 + X1) / 2 : X0 + (i * (X1 - X0)) / (nT - 1));
     const series = shown.map((p) => { let cur = null; return steps.map((x) => (x.rows[p] ? (cur = E.levelOf(x.rows[p].after)) : cur)); });
     const vals = series.flat().filter((v) => v != null).concat(avg);
     let lo = Math.min(...vals), hi = Math.max(...vals);
@@ -1569,10 +1569,10 @@
     }).join('');
     // нажимать можно по всей высоте столбца турнира, а не только в точку
     const hw = nT < 2 ? 24 : Math.min(24, (X1 - X0) / (nT - 1) / 2);
-    const hits = steps.map((x, i) => `<rect class="hit" x="${xOf(i) - hw}" y="0" width="${2 * hw}" height="234" data-act="rT" data-id="${esc(x.id)}"/>`).join('');
-    const svg = `<svg class="rchart" viewBox="0 0 340 234" role="img" aria-label="Рейтинг по турнирам: ${esc(shown.map((p) => name(p) + ' ' + n2(lv(p))).join(', '))}, среднее у всех ${n2(avg)}">
+    const hits = steps.map((x, i) => `<rect class="hit" x="${xOf(i) - hw}" y="0" width="${2 * hw}" height="211" data-act="rT" data-id="${esc(x.id)}"/>`).join('');
+    const svg = `<svg class="rchart" viewBox="0 0 340 211" role="img" aria-label="Рейтинг по турнирам: ${esc(shown.map((p) => name(p) + ' ' + n2(lv(p))).join(', '))}, среднее у всех ${n2(avg)}">
       ${ticks.map((v) => `<line x1="${X0 - 6}" x2="${X1}" y1="${yOf(v)}" y2="${yOf(v)}" stroke="var(--line2)"/><text x="${X0 - 10}" y="${yOf(v) + 4}" text-anchor="end">${tl(v)}</text>`).join('')}
-      ${xl.map((i) => `<text x="${xOf(i)}" y="226" text-anchor="middle"${i === ti ? ' class="on"' : ''}>${day(steps[i].date)}</text>`).join('')}
+      ${xl.map((i) => `<text x="${xOf(i)}" y="203" text-anchor="middle"${i === ti ? ' class="on"' : ''}>${day(steps[i].date)}</text>`).join('')}
       <line class="rsel" x1="${xOf(ti)}" x2="${xOf(ti)}" y1="${Y0 - 8}" y2="${Y1 + 6}"/>
       <line x1="${X0 - 6}" x2="${X1}" y1="${yOf(avg)}" y2="${yOf(avg)}" stroke="var(--hint)" stroke-width="2" stroke-dasharray="6 5"/>${lines}${hits}</svg>`;
     const legend = sel.length ? shown.map((p) => `<span class="lg${p === who ? ' me' : ''}"><i style="background:${color(p)}"></i>${esc(name(p))} ${n2(lv(p))}</span>`).join('') : '';
@@ -1636,7 +1636,7 @@
     if (!['now', 'd', 'n', 'win', 'sh'].includes(cur.k)) cur.k = 'now';
     const rows = sortRows(ids.map((p) => {
       const ms = msOf(p), d = p in first && !(fresh[p] && T[p] === 1) ? lv(now[p]) - lv(first[p]) : null;
-      return { p, n: T[p] || 0, few: !T[p], now: lv(now[p]), d, mv: p in baseRank ? baseRank[p] - endRank[p] : null,
+      return { p, n: T[p] || 0, few: !T[p], now: lv(now[p]), d, mv: one && p in baseRank ? baseRank[p] - endRank[p] : null,
         win: ms.length ? unitOf(ms, win).rate : null, sh: share && ms.length ? unitOf(ms, share).rate : null };
     }), cur);
     const me = (tgPlayer(S.me.id) || {}).id;
@@ -1699,7 +1699,7 @@
     if (!who && mine && S.players.some(played)) return stPick();
     if (!who) return '<div class="card hint">Игроков пока нет. Статистика появится после первых игр</div>';
     if (!/^(m:\d{4}-\d\d|all|custom)$/.test(S.st.period)) S.st.period = curMonth();
-    return `<div class="st">${stPerson(who, all)}${stRating(who)}${stMedals(who, all)}${stWins(who, all.filter((t) => t.kind === 'tour'))}${stHead(who, all)}${stSection(who, all)}</div>${themeHtml()}`;
+    return `<div class="st">${stPerson(who, all)}${stWins(who, all.filter((t) => t.kind === 'tour'))}${stRating(who)}${stMedals(who, all)}${stHead(who, all)}${stSection(who, all)}</div>${themeHtml()}`;
   }
 
   const wdl = (x) => `<span class="w">${x.wins}</span>-<span class="d">${x.draws}</span>-<span class="l">${x.losses}</span>`;
