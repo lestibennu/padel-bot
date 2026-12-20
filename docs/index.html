@@ -466,6 +466,14 @@
   .bhead .hpin { position: absolute; left: 50%; top: -5px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ff8a8a, #c81e1e 60%, #7d0d0d); box-shadow: 0 2px 2px rgba(0, 0, 0, .35); }
   .bhead .art { position: absolute; right: 16px; top: 2px; transform: rotate(6deg); filter: drop-shadow(0 4px 3px rgba(40, 20, 0, .35)); }
   .bhead .art svg { display: block; width: 52px; height: 86px; } .bhead .art.ball svg { width: 62px; height: 62px; margin-top: 12px; }
+  .bhead .art.cash { right: 8px; transform: rotate(-7deg); } .bhead .art.cash svg { width: 80px; height: 50px; margin-top: 22px; }
+  .bhead .art.cal svg { width: 58px; height: 64px; margin-top: 10px; }
+  .bhead.prof .note { top: 8px; width: calc(100% - 104px); }
+  .bhead .pen { position: absolute; right: 2px; top: 2px; width: 40px; height: 40px; padding: 0; border-radius: 10px; background: none; color: #5a6472; font-size: 20px; }
+  .bhead .art.polar { right: 10px; top: 1px; display: grid; justify-items: center; gap: 2px; width: 74px; padding: 6px 7px 3px; border-radius: 2px; background: #fff; transform: rotate(4deg); }
+  .bhead .polar .ava { width: 60px; height: 60px; border-radius: 2px; font-size: 24px; }
+  .bhead .polar .pn { display: flex; align-items: center; gap: 2px; max-width: 100%; color: #0c131d; font-size: 12px; line-height: 16px; font-weight: 700; }
+  .bhead .polar .pn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bhead .polar .caret { flex: none; width: 10px; height: 10px; }
   .cork .it { position: absolute; width: 96px; transform: rotate(var(--r)); transform-origin: 48px 8px; filter: drop-shadow(0 4px 3px rgba(40, 20, 0, .35)); }
   .cork .it svg { display: block; width: 96px; height: auto; }
   .cork .it.tk svg { width: 62px; margin-left: 17px; }
@@ -605,8 +613,8 @@
 <div id="toast"></div>
 <div id="sheet" class="sheet" hidden></div>
 <!-- ?v= меняем при каждой выкладке: иначе телефон может взять старые скрипты из кэша -->
-<script src="engine.js?v=82"></script>
-<script src="cards.js?v=82"></script>
-<script src="app.js?v=82"></script>
+<script src="engine.js?v=83"></script>
+<script src="cards.js?v=83"></script>
+<script src="app.js?v=83"></script>
 </body>
 </html>

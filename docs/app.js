@@ -141,6 +141,7 @@
   // Подписи опросов и постов в Telegram остаются прежними (C.title)
   const MON = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
   const WD = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+  const WD_IN = ['в воскресенье', 'в понедельник', 'во вторник', 'в среду', 'в четверг', 'в пятницу', 'в субботу'];
   const short = (iso) => { const d = C.parseDate(iso); return `${d.getDate()}.${d.getMonth() + 1}`; };
   const day = (iso) => { const [, m, d] = iso.split('-').map(Number); return d + ' ' + MON[m - 1]; };
   const dateLabel = (iso) => {
@@ -192,7 +193,14 @@
   // Шапка вкладки: пробковая доска, на ней бумажка с названием и приколотая картинка
   const HEAD_BALL = `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="35" r="25" fill="#dbe84d" stroke="#a9b72a" stroke-width="1.5"/><path d="M13 19c10 7 10 25 0 32M51 19c-10 7-10 25 0 32" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>
       <ellipse cx="22" cy="25" rx="7" ry="4" fill="#fff" opacity=".35" transform="rotate(-35 22 25)"/><use href="#mpin" x="32" y="-1"/></svg>`;
-  const boardHead = (title, sub, art) => `<div class="cork bhead"><div class="note"><span class="hpin"></span><h2>${esc(title)}</h2><div>${esc(sub)}</div></div><div class="art ${art}">${art === 'rating' ? `<svg viewBox="0 0 120 198" aria-hidden="true">${medalBody(1, 'SALO ★ PADEL ★ SALO ★ PADEL ★')}</svg>` : HEAD_BALL}</div></div>`;
+  const SVG_FONT = 'font-family="-apple-system, system-ui, sans-serif" font-weight="800" text-anchor="middle"';
+  const HEAD_CASH = `<svg viewBox="0 0 96 60" aria-hidden="true"><rect x="2" y="8" width="92" height="48" rx="3" fill="#a5d395" stroke="#4f7f45" stroke-width="1.5"/><rect x="7" y="13" width="82" height="38" rx="2" fill="none" stroke="#5f9152" stroke-dasharray="2 2"/>
+      <ellipse cx="48" cy="32" rx="13" ry="15" fill="#cfe9c3" stroke="#5f9152"/><text x="48" y="38.5" font-size="18" fill="#2f5e2a" ${SVG_FONT}>$</text>
+      <text x="17" y="24" font-size="9" fill="#2f5e2a" ${SVG_FONT}>100</text><text x="79" y="48" font-size="9" fill="#2f5e2a" ${SVG_FONT}>100</text><use href="#mpin" x="48" y="1"/></svg>`;
+  // листок календаря с датой ближайшей игры
+  const headCal = (iso) => { const [, m, d] = iso.split('-').map(Number); return `<svg viewBox="0 0 64 70" aria-hidden="true"><rect x="6" y="10" width="52" height="56" rx="6" fill="#fff" stroke="#c9ccd2"/><path d="M6 16a6 6 0 0 1 6-6h40a6 6 0 0 1 6 6v9H6z" fill="#e0453a"/>
+      <text x="32" y="22.5" font-size="10" letter-spacing="1" fill="#fff" ${SVG_FONT}>${(m === 5 ? 'май' : MON[m - 1]).toUpperCase()}</text><text x="32" y="56" font-size="26" fill="#0c131d" ${SVG_FONT}>${d}</text><use href="#mpin" x="32" y="0"/></svg>`; };
+  const boardHead = (title, sub, art, svg) => `<div class="cork bhead"><div class="note"><span class="hpin"></span><h2>${esc(title)}</h2><div>${esc(sub)}</div></div><div class="art ${art}">${svg}</div></div>`;
   // та же медаль без ленты в строке таблицы
   const medalDisc = (p, ring, size, label) => `<svg class="mdisc" width="${size}" height="${size}" viewBox="17 109 86 86" role="img" aria-label="${esc(label || p + '-е место')}">${discSvg(p, ring)}</svg>`;
   // 4-е место и ниже: бумажный билетик
@@ -279,9 +287,12 @@
 
   function annView() {
     const today = todayIso(), list = S.events.filter((e) => e.date >= today).sort((a, b) => (a.date + a.time < b.date + b.time ? -1 : 1));
-    if (!list.length) return '<div class="card hint">Ближайших игр пока нет. Анонс появится здесь, когда организатор его опубликует</div>';
+    const next = list[0], dd = next ? Math.round((C.parseDate(next.date) - C.parseDate(today)) / 864e5) : 0;
+    const when = !next ? '' : dd === 0 ? 'сегодня' : dd === 1 ? 'завтра' : dd < 7 ? WD_IN[C.parseDate(next.date).getDay()] : day(next.date);
+    const head = boardHead('Анонсы', next ? `${cnt(list.length, 'игра', 'игры', 'игр')} впереди, ближайшая ${when}` : 'Ближайших игр пока нет', 'cal', headCal(next ? next.date : today));
+    if (!list.length) return head + '<div class="card hint">Анонс появится здесь, когда организатор его опубликует</div>';
     const me = tgPlayer(S.me.id), myId = me && me.id;
-    return list.map((ev) => {
+    return head + list.map((ev) => {
       const ids = going(ev), n = ids.length, [need, hi] = C.capacity(ev), [flag] = C.status(n, need, hi), picks = pollPicks(ev), on = ev.on_card || [0];
       const mine = !!myId && ids.includes(myId), d = C.parseDate(ev.date), url = pollUrl(ev);
       const opts = (ev.options || []).map((text, i) => ({ i, text: text.replace(/^Иду[.,:]?\s*/i, '') || text, who: Object.keys(picks).filter((p) => picks[p].includes(i)), go: on.includes(i) }));
@@ -768,7 +779,7 @@
   function toursView() {
     const kind = S.toursKind || 'tour', all = sortTours(S.tournaments), mine = (k) => all.filter((t) => isGame(t) === (k === 'game')), live = kind === 'tour' ? mine('tour').filter(isLive) : [], list = mine(kind).filter((t) => !live.includes(t));
     const nt = mine('tour').length, ng = mine('game').length, last = all.map((t) => t.date).filter((d) => d <= todayIso()).sort().pop();
-    return `${boardHead('Игры', `${cnt(nt, 'турнир', 'турнира', 'турниров')}${ng ? ' и ' + cnt(ng, 'игра', 'игры', 'игр') : ''}${last ? ', последний раз ' + day(last).replace(' ', '\u00a0') : ''}`, 'ball')}
+    return `${boardHead('Игры', `${cnt(nt, 'турнир', 'турнира', 'турниров')}${ng ? ' и ' + cnt(ng, 'игра', 'игры', 'игр') : ''}${last ? ', последний раз ' + day(last).replace(' ', '\u00a0') : ''}`, 'ball', HEAD_BALL)}
       <div class="card"><div class="row"><div class="seg big grow" style="margin:0">${[['tour', 'Турниры'], ['game', 'Игры']].map(([k, t]) => `<button class="${kind === k ? 'on' : ''}" data-act="toursKind" data-id="${k}">${t}</button>`).join('')}</div>
           ${info(kind === 'game' ? 'Игра: просто играем, без формата турнира. Пары постоянные или меняются, порядок задаёшь сам, матчи добавляются по ходу. Мест и медалей нет' : 'Турнир: американо, мексиканка, круговой парами, король корта. Расписание составляется само, в таблице места')}</div>
         ${mayWrite() ? `<div class="btns">${kind === 'game' ? '<button class="btn" data-act="newPlay">+ Игра</button>' : '<button class="btn" data-act="newTour">+ Турнир</button>'}</div>` : '<div class="hint" style="margin-top:12px">Создавать турниры и игры можно после первой игры с нами</div>'}</div>
@@ -947,7 +958,7 @@
 
 
   function moneyView() {
-    if (!S.money) return '<div class="card hint">Деньги появятся, когда организатор обновит сервер</div>';
+    if (!S.money) return boardHead('Деньги', 'Касса клуба и кто кому должен', 'cash', HEAD_CASH) + '<div class="card hint">Деньги появятся, когда организатор обновит сервер</div>';
     const L = ledgerNow(), admin = S.me.admin;
     const people = Object.keys(L.bal).map((id) => player(id) || { id, name: '?' });
     const key = (b) => (b < 0 ? b : b > 0 ? 1e9 - b : 2e9);
@@ -955,7 +966,7 @@
     const owed = people.reduce((s, p) => s + Math.max(0, -L.bal[p.id]), 0), held = people.reduce((s, p) => s + Math.max(0, L.bal[p.id]), 0);
     const btns = L.clubIn ? '<button class="btn ghost" data-act="mClub">История</button>' : '';
     const paid = L.games.filter((g) => g.players.length), left = paid.length && L.clubLeft > 0 ? Math.floor(L.clubLeft / (paid.reduce((x, g) => x + g.cost, 0) / paid.length)) : 0;
-    let h = moneyFailHtml() + (admin ? '' : moneyMe(L));
+    let h = boardHead('Деньги', L.clubIn ? `В пончике ${baht(L.clubLeft)} из ${baht(L.clubIn)} бат${owed ? ', долгов ' + baht(owed) : ', долгов нет'}` : 'Касса клуба и кто кому должен', 'cash', HEAD_CASH) + moneyFailHtml() + (admin ? '' : moneyMe(L));
     h += `<div class="card"><div class="row mhead"><h3 class="grow">Депозит в клубе</h3>${info('mClub')}</div>
       ${L.clubIn ? `<div class="mbig${L.clubLeft < 0 ? ' mminus' : ''}">${baht(L.clubLeft)} бат</div><div class="hint">осталось из ${baht(L.clubIn)}${left ? `, хватит примерно на ${left} ${E.plural(left, 'игру', 'игры', 'игр')}` : ''}</div>
         ${donutSvg(L.clubLeft / L.clubIn)}`
@@ -1206,11 +1217,13 @@
 
   // Шапка: чья статистика, часы и все фильтры в одном месте. Переключатель и фильтры действуют на всё, что ниже
   // Шапка: чей профиль и часы за всё время. Фильтры отдельно, под рейтингом: действуют только на то, что ниже них
+  // Профиль доской: на бумажке ник и часы, карандаш правит своё имя и фото; полароид с аватаркой выбирает, чью статистику смотреть
   function stPerson(who, all) {
-    const p = player(who) || { name: '?' }, mine = tgPlayer(S.me.id), hours = hoursOf(who, all.filter((t) => t.places[who] != null));
-    return `<div class="card"><div class="head"><button class="dd person" data-act="stPeople" aria-label="Чья статистика: ${esc(p.name)}">${avaHtml(p, 48)}<span class="grow"><b>${esc(p.name)}</b> ${caret}<br><span class="hint">${p.username ? '@' + esc(p.username) : 'без ника в Telegram'}</span></span></button>
-        ${mine && who === mine.id ? '<button class="icon" data-act="profEdit" aria-label="Изменить имя и фото">✎</button>' : ''}<div class="hours"><span>Часов всего</span><b>${hrs(hours)}</b></div></div>
-      ${mine && who !== mine.id && all.some((t) => t.places[mine.id] != null) ? '<button class="link" data-act="stHome">Вернуться к себе</button>' : ''}</div>`;
+    const p = player(who) || { name: '?' }, mine = tgPlayer(S.me.id), own = mine && who === mine.id, hours = Math.round(hoursOf(who, all.filter((t) => t.places[who] != null)) * 10) / 10;
+    return `<div class="cork bhead prof"><div class="note"><span class="hpin"></span><h2>Профиль</h2>${own ? '<button class="pen" data-act="profEdit" aria-label="Изменить имя и фото">✎</button>' : ''}
+        <div>${p.username ? '@' + esc(p.username) : 'без ника в Telegram'}</div><div>${hours ? hrsTxt(hours) + ' на корте' : 'на корте ещё не был'}</div></div>
+      <button class="art polar" data-act="stPeople" aria-label="Чья статистика: ${esc(p.name)}"><span class="hpin"></span>${avaHtml(p, 60)}<span class="pn"><span>${esc(p.name)}</span>${caret}</span></button></div>
+      ${mine && !own && all.some((t) => t.places[mine.id] != null) ? '<button class="link" data-act="stHome">Вернуться к себе</button>' : ''}`;
   }
 
   // Профиль: своё фото и имя. Чужие меняет админ во вкладке «Управление»
@@ -1632,7 +1645,7 @@
         <span class="tn row" style="gap:6px">${avaHtml(player(x.p), 24)}<b class="${x.p === me ? 'me' : ''}">${esc(name(x.p))}</b></span><span class="r pc">${n2(x.now)}</span>
         <span class="r ${x.d == null ? '' : toneCls(x.d)}">${x.d == null ? '' : sgn(x.d)}</span><span class="r">${x.n || ''}</span><span class="r">${x.win == null ? '' : pct(x.win)}</span><span class="r">${x.sh == null ? '' : pct(x.sh)}</span></button>`).join('')}</div>`;
     const all = ratingAll().R, top = Object.keys(all).sort((a, b) => all[b] - all[a])[0];
-    const head = boardHead('Рейтинг', `${cnt(Object.keys(all).length, 'игрок', 'игрока', 'игроков')}, ${cnt(steps.length, 'турнир', 'турнира', 'турниров')}, лидер ${name(top)}\u00a0${n2(E.levelOf(all[top]))}`, 'rating');
+    const head = boardHead('Рейтинг', `${cnt(Object.keys(all).length, 'игрок', 'игрока', 'игроков')}, ${cnt(steps.length, 'турнир', 'турнира', 'турниров')}, лидер ${name(top)}\u00a0${n2(E.levelOf(all[top]))}`, 'rating', `<svg viewBox="0 0 120 198" aria-hidden="true">${medalBody(1, 'SALO ★ PADEL ★ SALO ★ PADEL ★')}</svg>`);
     return `<div class="st">${head}${rtFilters(steps, k1)}<div class="card"><div class="row"><h3 class="grow">Рейтинг</h3>${info('rtable')}</div>${table}</div>${one ? '' : placesGrid(tours, rows, me)}</div>`;
   }
 
