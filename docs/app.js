@@ -208,26 +208,11 @@
   }
 
   // Медаль надета на аватарку: ленты идут по ней сверху вниз, диск с доски висит внизу и заходит на аватарку
-  // Авиаслав по плюшевой игрушке: квадратная голова, в иллюминаторе аватарка, руки кулаками в талию, медаль на груди.
-  // Тело полупрозрачное, чтобы не забирало внимание у аватарки и медали
-  const mir = (d) => d.replace(/(-?[\d.]+) (-?[\d.]+)/g, (m, x, y) => ` ${100 - x} ${y}`);
-  const ARM = 'M14 62C4 66-1 80 1 92C2 100 8 106 16 108C24 110 30 111 36 111L36 102C28 102 20 100 15 96C12 92 12 86 16 82C19 79 23 78 27 78Z', ARM_LN = 'M3 84C6 90 11 92 16 91M9 100Q13 99 16 96M8 75Q14 81 25 78';
-  const FIG_BODY = (() => {
-    const B = '#3f88ee', A = '#3479d6', D = '#1d5fc6', W = '#eef4fc', ln = (d) => `<path d="${d}" fill="none" stroke="${D}" stroke-width="1.2" stroke-linecap="round"/>`;
-    return `<g opacity=".8"><path d="M33 126h13v9H33zM54 126h13v9H54z" fill="${A}"/><path d="M28 138c0-5 5-7 11-7s11 2 11 7zM50 138c0-5 5-7 11-7s11 2 11 7z" fill="${B}"/>
-      <path d="M34 134v4M39 133v5M44 134v4M56 134v4M61 133v5M66 134v4" stroke="${D}" stroke-linecap="round"/>
-      <path d="${ARM}" fill="${A}"/><path d="${mir(ARM)}" fill="${A}"/><path d="M22 60C32 55 68 55 78 60L75 84C73 97 67 106 65 114H35C33 106 27 97 25 84Z" fill="${B}"/>
-      <circle cx="19" cy="69" r="12.5" fill="${B}"/><circle cx="81" cy="69" r="12.5" fill="${B}"/>${ln(ARM_LN)}${ln(mir(ARM_LN))}
-      ${ln('M27 78C33 86 43 87 49.5 81M50.5 81C57 87 67 86 73 78M50 70V113M42 99q3.5 1.6 7 0M51 99q3.5 1.6 7 0M42.5 104.5q3 1.4 6.5 0M51 104.5q3 1.4 6.5 0M43 110q3 1.2 6 0M51 110q3 1.2 6 0')}
-      <path d="M34 112H66L71 131H53L50 125L47 131H29Z" fill="#1d3f8c"/><path d="M34.5 115H65.5" stroke="#2c56ad" stroke-width="1.6"/>
-      <rect x="13" y="2" width="74" height="58" rx="13" fill="${B}"/><rect x="19" y="8" width="62" height="46" rx="8" fill="${W}"/>
-      <rect x="15.5" y="19" width="8" height="24" rx="4" fill="${B}"/><rect x="76.5" y="19" width="8" height="24" rx="4" fill="${B}"/>
-      <circle cx="50" cy="31" r="21" fill="${D}"/><circle cx="50" cy="31" r="19.5" fill="${W}"/></g>`;
-  })();
+  // Авиаслав по рисунку Кости (символы avs-* в index.html). Лента выходит из-под головы широко, как с массивной шеи, медаль маленькая между грудными
   function figMedal(id, p, ring) {
-    return `<span class="fig"><svg viewBox="0 0 100 142" aria-hidden="true">${FIG_BODY}
-      <path d="M45 60l3.5 12M55 60l-3.5 12" stroke="#5c7699" stroke-width="3.4"/><rect x="47.5" y="66.5" width="5" height="3.5" rx="1" fill="${METAL[p][0]}"/>
-      <g transform="translate(50 84) scale(.36) translate(-60 -152)">${discSvg(p, ring || 'PADEL ★ SALO ★ PADEL ★')}</g></svg>${avaHtml(player(id), 28)}</span>`;
+    return `<span class="fig"><svg viewBox="0 0 900 1320" aria-hidden="true"><use href="#avs-body"/><use href="#avs-rib"/>
+      <g transform="translate(450 735) scale(1.6) translate(-60 -152)"><rect x="46" y="104" width="28" height="10" rx="2.5" fill="url(#mo${p})" stroke="${METAL[p][0]}"/>${discSvg(p, ring || 'PADEL ★ SALO ★ PADEL ★')}</g>
+      <use href="#avs-head"/></svg>${avaHtml(player(id), 26)}</span>`;
   }
 
 
