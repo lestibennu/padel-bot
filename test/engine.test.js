@@ -746,18 +746,22 @@ test('рейтинг, постоянные пары: тройка при неч�
   assert.equal(E.rating([solo]).steps[0].rows.a.pair, null);
 });
 
-test('ротация по рейтингу, 8 на 2 корта, 12 матчей: корты ровные, слабейший играет с разными, повторы редкие', () => {
+test('ротация по рейтингу, 8 на 2 корта: допуск 0,2 держит корты и слабейшего с тройкой сильных, 0,6 даёт ему всех', () => {
   const seeds = { a: 2.4, b: 2.33, c: 2.31, d: 1.89, e: 1.87, f: 1.77, g: 1.59, h: 0.95 };
-  const t = E.generate(tour('rotation', 8, 2, { players: Object.keys(seeds), roundsPlanned: 12, seeds }), 1);
-  assert.equal(t.rounds.length, 12);
-  const mean = (x) => (seeds[x[0]] + seeds[x[1]]) / 2, pc = partnerCounts(t);
+  const mean = (x) => (seeds[x[0]] + seeds[x[1]]) / 2;
+  const mates = (t, p) => Object.keys(partnerCounts(t)).filter((k) => k.split('|').includes(p)).map((k) => k.split('|').find((x) => x !== p)).sort();
+  const t = E.generate(tour('rotation', 8, 2, { players: Object.keys(seeds), roundsPlanned: 24, seeds }), 1);
+  assert.equal(t.rounds.length, 24);
   for (const r of t.rounds) {
     assert.equal(r.rest.length, 0);
-    for (const m of r.matches) assert.ok(Math.abs(mean(m.a) - mean(m.b)) < 0.4, 'корт не разгромный по рейтингу');
+    for (const m of r.matches) assert.ok(Math.abs(mean(m.a) - mean(m.b)) <= 0.2 + 1e-9, 'корт не неровнее допуска');
   }
-  const hMates = Object.keys(pc).filter((k) => k.split('|').includes('h'));
-  assert.ok(hMates.length >= 3, 'со слабейшим играют по очереди');
-  assert.ok(Math.max(...Object.values(pc)) <= 3, 'одна пара не больше 3 раз за 12 матчей');
+  assert.deepEqual(mates(t, 'h'), ['a', 'b', 'c'], 'слабейший только с теми, с кем корт укладывается в допуск');
+  assert.ok(Math.max(...Object.values(partnerCounts(t))) <= 9);
+  const wide = E.generate(tour('rotation', 8, 2, { players: Object.keys(seeds), roundsPlanned: 12, seeds, tolerance: 0.6 }), 1);
+  assert.equal(mates(wide, 'h').length, 7, 'широкий допуск: слабейший играет со всеми');
+  const tight = E.generate(tour('rotation', 8, 2, { players: Object.keys(seeds), roundsPlanned: 2, seeds, tolerance: 0 }), 1);
+  assert.ok(tight.rounds.every((r) => r.matches.length === 2), 'допуск меньше возможного: берётся самый ровный вариант');
 });
 
 test('ротация по рейтингу, 10 на 2 корта: отдых по очереди, «+ Матч» добавляет матч, без рейтинга у новичка средний', () => {

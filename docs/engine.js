@@ -14,7 +14,7 @@
     },
     rotation: {
       title: 'Ротация по рейтингу', pairs: false, dynamic: false, about: 'каждый сам за себя, в каждом матче пары ровные по рейтингу, напарники меняются',
-      rules: 'Каждый играет сам за себя, очки как в американо. Всё расписание составляется сразу по рейтингу на момент создания: пары собираются так, чтобы на каждом корте соперники были как можно ровнее, поэтому сильный обычно играет со слабым. Напарников приложение старается не повторять: повтор берёт, только если без него корт выйдет неровнее хотя бы на 0,15. Места по уровню игры: он учитывает, с кем ты играл и против кого',
+      rules: 'Каждый играет сам за себя, очки как в американо. Всё расписание составляется сразу по рейтингу на момент создания: пары собираются так, чтобы на каждом корте соперники были как можно ровнее, поэтому сильный обычно играет со слабым. Допуск задаёт, насколько неровным может быть корт: 0,1 по рейтингу пары это около очка разницы на 16. Корт неровнее допуска не появится, а в его пределах приложение берёт тех напарников, с кем ещё не играли. Чем меньше допуск, тем ровнее корты и тем чаще повторяются напарники. Места по уровню игры: он учитывает, с кем ты играл и против кого',
     },
     roundrobin: {
       title: 'Круговой парами', pairs: true, teamTable: true, dynamic: false, about: 'пары постоянные, каждая играет с каждой',
@@ -270,11 +270,12 @@
 
   // Американо: сначала идеальная таблица, если она есть (игроки на номера случайно). Матчи сверх неё или все, если таблицы нет:
   // отдых по кругу, затем отжиг, чтобы напарники не повторялись, а соперники были разные
-  // Ротация по рейтингу: перед каждым матчем из всех разбиений играющих на пары берём то, где самый неровный корт
-  // ровнее всего по t.seeds (рейтинг на момент создания): пары по среднему подряд, на корт соседние. Каждый раз, когда
-  // двое уже были напарниками, стоит 0,15 неровности: повтор берём, только если без него корт неровнее на 0,15 и больше.
-  // Модель 22.12 (research/live_snake_sim.js, COST=max): разгромнее 10:6 ждём 6% матчей (американо 46%), места по уровню 0,78 (мексиканка 0,86)
-  const ROTATION = { repeat: 0.15, brute: 12 };
+  // Ротация по рейтингу: неровность корта = разница средних рейтингов пар по t.seeds (рейтинг на момент создания),
+  // пары по среднему подряд, на корт соседние. Допуск t.tolerance: из разбиений, где самый неровный корт не больше допуска
+  // (или самый ровный из возможных, если в допуск не влезает ни одно), берём с меньшим числом повторов напарников, при равенстве ровнее.
+  // Штраф за повтор пары не запрещал, а откладывал: на длинном турнире слабейший всё равно попадал к слабому.
+  // Модель 22.12 (research/rotation_tolerance_sim.js): допуск 0,2 на составе Кости, Настя только с тройкой сильных, 5 напарников из 7
+  const ROTATION = { tolerance: 0.2, tolerances: [0.1, 0.2, 0.3, 0.4, 0.6], brute: 12 };
   function* pairings(xs) {
     if (!xs.length) { yield []; return; }
     const [a, ...r] = xs;
@@ -292,16 +293,20 @@
     const last = t.rounds.length ? t.rounds[t.rounds.length - 1].rest : [];
     const rest = new Set(pickRest(t.players, k, restCount, last, rand));
     const act = t.players.filter((p) => !rest.has(p)).sort((x, y) => lv(y) - lv(x));
-    const cost = (ps) => {
+    const worst = (ps) => {
       const v = ps.map(mean).sort((x, y) => y - x);
-      let worst = 0;
-      for (let c = 0; c + 1 < v.length; c += 2) worst = Math.max(worst, v[c] - v[c + 1]);
-      return worst + ROTATION.repeat * ps.reduce((x, pr) => x + (together[key(pr[0], pr[1])] || 0), 0);
+      let w = 0;
+      for (let c = 0; c + 1 < v.length; c += 2) w = Math.max(w, v[c] - v[c + 1]);
+      return w;
     };
+    const repeats = (ps) => ps.reduce((x, pr) => x + (together[key(pr[0], pr[1])] || 0), 0);
     let best = null;
     // shortcut: перебор до 12 человек на кортах (10 395 разбиений); с 4 кортов змейка без учёта повторов, сделать жадный подбор, если столько придёт
-    if (act.length <= ROTATION.brute) { for (const ps of pairings(act)) if (!best || cost(ps) < cost(best) - 1e-9) best = ps; }
-    else { const s = act.slice(); best = []; while (s.length) best.push([s.shift(), s.pop()]); }
+    if (act.length <= ROTATION.brute) {
+      const all = [...pairings(act)].map((ps) => ({ ps, w: worst(ps), r: repeats(ps) }));
+      const lim = Math.max(t.tolerance != null ? t.tolerance : ROTATION.tolerance, Math.min(...all.map((x) => x.w))) + 1e-9;
+      best = all.filter((x) => x.w <= lim).reduce((b, x) => (!b || x.r < b.r || (x.r === b.r && x.w < b.w - 1e-9) ? x : b), null).ps;
+    } else { const s = act.slice(); best = []; while (s.length) best.push([s.shift(), s.pop()]); }
     best.sort((x, y) => mean(y) - mean(x));
     return withRest(t, Array.from({ length: C }, (_, c) => blank({ court: c + 1, a: best[2 * c], b: best[2 * c + 1] })));
   }
@@ -773,7 +778,7 @@
     return s.text(t.scoring.target) + (s.unit === 'games' ? ', ' + DEUCE[t.scoring.deuce || 'golden'].text : '');
   };
   // места пишем, только если выбрали не как обычно для формата: старые тексты не меняются
-  const rulesText = (t) => `${FORMATS[t.format].title}, ${scoreText(t)}${t.rankBy && t.rankBy !== rankOf(Object.assign({}, t, { rankBy: '' })) ? ', места ' + rankText(t) : ''}${t.format === 'mexicano' && rankOf(t) === 'level' ? ', пары по очкам' : ''}`;
+  const rulesText = (t) => `${FORMATS[t.format].title}, ${scoreText(t)}${t.rankBy && t.rankBy !== rankOf(Object.assign({}, t, { rankBy: '' })) ? ', места ' + rankText(t) : ''}${t.format === 'mexicano' && rankOf(t) === 'level' ? ', пары по очкам' : ''}${t.format === 'rotation' ? ', допуск ' + String(t.tolerance != null ? t.tolerance : ROTATION.tolerance).replace('.', ',') : ''}`;
 
   // Таблица текстом для чата: место, очки или победы, в скобках победы-ничьи-поражения
   function tableLines(t, name) {
@@ -1023,7 +1028,7 @@
     return { start, games, bal, clubIn, spends, clubLeft: clubAll - games.reduce((s, g) => s + g.cost, 0) };
   }
 
-  const Engine = { RATING, LEVEL_FORMATS, RATED, levelOf, tourStrength, rating, courtNo, ratingMatches, MONEY, ledger, hoursIn, PACE, raceLen, matchSec, roundsIn, paceOf, FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, rankOf, rankText, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, whist, roman, participation, evenIn, partnerRepeats };
+  const Engine = { RATING, LEVEL_FORMATS, RATED, ROTATION, levelOf, tourStrength, rating, courtNo, ratingMatches, MONEY, ledger, hoursIn, PACE, raceLen, matchSec, roundsIn, paceOf, FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, rankOf, rankText, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, whist, roman, participation, evenIn, partnerRepeats };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else root.Engine = Engine;
 })(this);

@@ -618,7 +618,11 @@
     if (E.FORMATS[d.format].pairs) t.teams = E.makeTeams(d.players);
     if (d.format === 'americano' || d.format === 'rotation') t.roundsPlanned = d.roundsPlanned || E.defaultRounds(t.players.length, E.courtsUsed(t));
     // ротация: рейтинг на момент создания, чтобы расписание не менялось от следующих турниров
-    if (d.format === 'rotation') { const lv = pairLevels(); t.seeds = Object.fromEntries(t.players.map((id) => [id, r2(lv(id).v)])); }
+    if (d.format === 'rotation') {
+      const lv = pairLevels();
+      t.seeds = Object.fromEntries(t.players.map((id) => [id, r2(lv(id).v)]));
+      t.tolerance = d.tolerance != null ? d.tolerance : E.ROTATION.tolerance;
+    }
     if (d.format === 'fixed') t.roundsPlanned = d.roundsPlanned || 10;
     return t;
   }
@@ -646,11 +650,15 @@
         if (most > N - 1) lines.push(`Разных напарников у каждого ${N - 1}, а игр до ${most}: часть напарников повторится, это неизбежно`);
         const L = t.format === 'americano' ? E.whist(N, C).length : 0;
         if (t.format === 'rotation') {
-          const first = E.generate(Object.assign({}, t, { roundsPlanned: 1, rounds: [] }), 1).rounds[0], lv = (id) => t.seeds[id];
+          const rounds = rotationPreview(t), lv = (id) => t.seeds[id], low = t.players.slice().sort((x, y) => lv(x) - lv(y))[0], mates = {};
+          rounds.forEach((r) => r.matches.forEach((m) => [m.a, m.b].forEach((x) => x.includes(low) && x.forEach((id) => id !== low && (mates[id] = (mates[id] || 0) + 1)))));
           const pr = (x) => `${x.map((id) => esc(name(id))).join(' + ')} <span class="hint">${n2((lv(x[0]) + lv(x[1])) / 2)}</span>`;
+          const sc = (x) => String(r2(x)).replace('.', ',');
+          lines.push(`<b>Допуск ${sc(t.tolerance)}: самый неровный корт около ${sc(8 + 5 * t.tolerance)}:${sc(8 - 5 * t.tolerance)}</b>`);
+          lines.push(`<b>${esc(name(low))}</b>, слабее всех по рейтингу, сыграет с: ${Object.entries(mates).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${esc(name(id))} ${n}`).join(', ')}`);
           lines.push('<b>Первый матч, у пары её средний рейтинг:</b>');
-          first.matches.forEach((m) => lines.push(`Корт ${m.court}: ${pr(m.a)} против ${pr(m.b)}`));
-          lines.push('Дальше пары меняются: каждый матч приложение ищет самые ровные корты, а напарники по возможности не повторяются. Всё расписание видно сразу после создания');
+          rounds[0].matches.forEach((m) => lines.push(`Корт ${m.court}: ${pr(m.a)} против ${pr(m.b)}`));
+          lines.push('Дальше пары меняются: корт не неровнее допуска, а в его пределах приложение берёт тех, с кем ещё не играли. Всё расписание и «Кто с кем» видно сразу после создания');
         }
         if (L) lines.push(R === L ? '<b>С каждым в паре ровно 1 раз и против каждого ровно 2 раза</b>'
           : `С каждым в паре ровно 1 раз и против каждого ровно 2 раза выходит при ${L} матчах <div class="btns"><button class="btn ghost small" data-act="setRounds" data-id="${L}">Сделать ${L}</button></div>`);
@@ -679,6 +687,14 @@
     }
     if (C < t.courts) lines.push(`Игроков хватает только на ${cnt(C, 'корт', 'корта', 'кортов')}`);
     return (warn ? `<div class="note warn">${warn}</div>` : '') + lines.map((l) => `<div class="plan-line">${l}</div>`).join('');
+  }
+
+  // Расписание ротации для плана в форме, то же, что составит «Составить расписание» (сид 1). На 12 игроках перебор долгий, поэтому память
+  let rotMemo = { k: null, v: null };
+  function rotationPreview(t) {
+    const k = JSON.stringify([t.players, t.seeds, t.tolerance, t.roundsPlanned, t.courts]);
+    if (rotMemo.k !== k) rotMemo = { k, v: E.generate(Object.assign({}, t, { rounds: [] }), 1).rounds };
+    return rotMemo.v;
   }
 
   const rulesHtml = (current) => `<details class="rules"><summary>Чем отличаются форматы</summary>
@@ -745,6 +761,7 @@
           ${E.SCORING[d.scoring.type].unit === 'games' ? `<div><label>При 40:40</label><select id="d-deuce">${Object.entries(E.DEUCE).map(([k, x]) => `<option value="${k}"${k === (d.scoring.deuce || 'golden') ? ' selected' : ''}>${x.title}</option>`).join('')}</select></div>` : ''}
           <div><label>Первое место</label><select id="d-rank">${rankOptions(t)}</select></div>
           ${d.format === 'americano' || d.format === 'fixed' || d.format === 'rotation' ? `<div><label>Матчей</label><input id="d-rounds" type="number" inputmode="numeric" min="1" value="${t.roundsPlanned}"></div>` : ''}
+          ${d.format === 'rotation' ? `<div><label>Допуск</label><select id="d-tol">${E.ROTATION.tolerances.map((x) => `<option value="${x}"${x === t.tolerance ? ' selected' : ''}>${String(x).replace('.', ',')}</option>`).join('')}</select></div>` : ''}
         </div>
         <div class="hint" style="margin-top:6px">${esc(E.rulesText(t))}. ${esc(E.SCORING[d.scoring.type].rules)}</div>
         ${scoringHelpHtml(d.scoring)}
@@ -772,6 +789,7 @@
     d.scoring = { type, target, deuce: v('d-deuce') ? v('d-deuce').value : d.scoring.deuce || 'golden' };
     d.calcN = !same ? null : v('d-calcn') ? Math.min(99, Math.max(1, parseInt(v('d-calcn').value, 10) || target)) : d.calcN;
     if (v('d-rounds')) d.roundsPlanned = Number(v('d-rounds').value) || null;
+    if (v('d-tol')) d.tolerance = Number(v('d-tol').value);
     if (v('d-minutes')) d.minutes = Math.min(600, Math.max(5, parseInt(v('d-minutes').value, 10) || d.minutes));
     d.double = v('d-double') ? v('d-double').checked : d.double;
     return d;
@@ -2741,7 +2759,8 @@
       const t = draftTour(readDraft());
       t.id = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       t.started = new Date().toISOString();
-      E.generate(t);
+      // ротация с тем же сидом, что план в форме: создастся ровно то расписание, что показано
+      E.generate(t, t.format === 'rotation' ? 1 : undefined);
       S.view = { type: 'tour', t: await saveTour(t) };
       render();
     }),
