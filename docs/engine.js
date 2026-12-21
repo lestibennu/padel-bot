@@ -603,6 +603,8 @@
   // Сет у нас и есть матч («сет до N»), поэтому «по сетам» это wins. Не выбрали: личный зачёт по очкам, пары по победам
   // level: по силе игры, «сыграл на» (ВК турнира). Только где каждый сам за себя: в постоянной паре силу не разделить
   const LEVEL_FORMATS = { americano: true, mexicano: true };
+  // В рейтинге: личные турниры и турниры постоянными парами. Игры (fixed, game) нет
+  const RATED = { americano: true, mexicano: true, roundrobin: true, king: true };
   const rankOf = (t) => (t.rankBy === 'level' && !LEVEL_FORMATS[t.format] ? '' : t.rankBy) || (FORMATS[t.format].teamTable ? 'wins' : 'points');
   const rankText = (t) => (rankOf(t) === 'level' ? 'по уровню игры' : rankOf(t) === 'wins' ? (t.scoring.type === 'bestof' ? 'по выигранным сетам' : 'по выигранным матчам')
     : SCORING[t.scoring.type].unit === 'games' ? 'по геймам' : 'по очкам');
@@ -785,7 +787,7 @@
       if (!played.has(id)) return;
       places[id] = pairs ? at[t.teams.findIndex((team) => team.includes(id))] : at[id];
     });
-    return { id: t.id, name: t.name || '', date: t.date, format: t.format, kind: t.format === 'fixed' || t.format === 'game' ? 'game' : 'tour', scoring: t.scoring.type, target: t.scoring.target, unit: SCORING[t.scoring.type].unit, n: st.length, pairs, places, matches };
+    return { id: t.id, name: t.name || '', date: t.date, format: t.format, kind: t.format === 'fixed' || t.format === 'game' ? 'game' : 'tour', scoring: t.scoring.type, target: t.scoring.target, unit: SCORING[t.scoring.type].unit, n: st.length, pairs, teams: pairs ? t.teams : null, places, matches };
   }
 
   // Матчи игрока с его стороны: своя пара, соперники, очки за (f) и против (g)
@@ -854,14 +856,20 @@
       if (!ids.length) continue;
       const avg = known.length ? known.reduce((x, p) => x + R[p], 0) / known.length : 0;
       const start = (p) => (p in R ? R[p] : avg), field = ids.reduce((x, p) => x + start(p), 0) / ids.length, rows = {};
+      const b0 = Object.fromEntries(ids.map((p) => [p, start(p)]));
+      // Постоянные пары: силу внутри пары не разделить, поэтому все в паре сдвигаются одинаково, на сколько пара
+      // сыграла выше или ниже своего среднего рейтинга. Сыграли как ждали: ноль при любом месте (модель 21.12, research/pairs_rating_rules.js)
+      const teamOf = (p) => (t.teams || []).find((x) => x.includes(p) && x.every((q) => q in b0));
       ids.forEach((p) => {
         const n = s.ms.filter(([a, b]) => a.includes(p) || b.includes(p)).length, exp = Math.min(N[p] || 0, RATING.cap);
-        const before = start(p), res = s.vk[p] + field, share = n / (n + exp), grow = p in R ? RATING.grow / RATING.scale : 0;
+        const before = b0[p], team = teamOf(p), mean = (f) => team.reduce((x, q) => x + f(q), 0) / team.length;
+        const pair = team ? { team, res: mean((q) => s.vk[q] + field), before: mean((q) => b0[q]) } : null;
+        const res = pair ? before + pair.res - pair.before : s.vk[p] + field, share = n / (n + exp), grow = p in R ? RATING.grow / RATING.scale : 0;
         R[p] = before + share * (res - before) + grow;
         N[p] = (N[p] || 0) + n;
-        rows[p] = { isNew: !known.includes(p), before, res, share, grow, n, exp, vo: s.vo[p], vp: s.vp[p], after: R[p] };
+        rows[p] = { isNew: !known.includes(p), before, res, share, grow, n, exp, vo: s.vo[p], vp: s.vp[p], after: R[p], pair };
       });
-      steps.push({ id: t.id, date: t.date, field, rows, s });
+      steps.push({ id: t.id, date: t.date, field, rows, s, pairs: !!t.teams });
     }
     return { R, N, steps };
   }
@@ -969,7 +977,7 @@
     return { start, games, bal, clubIn, spends, clubLeft: clubAll - games.reduce((s, g) => s + g.cost, 0) };
   }
 
-  const Engine = { RATING, LEVEL_FORMATS, levelOf, tourStrength, rating, courtNo, ratingMatches, MONEY, ledger, hoursIn, PACE, raceLen, matchSec, roundsIn, paceOf, FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, rankOf, rankText, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, whist, roman, participation, evenIn, partnerRepeats };
+  const Engine = { RATING, LEVEL_FORMATS, RATED, levelOf, tourStrength, rating, courtNo, ratingMatches, MONEY, ledger, hoursIn, PACE, raceLen, matchSec, roundsIn, paceOf, FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, rankOf, rankText, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, whist, roman, participation, evenIn, partnerRepeats };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else root.Engine = Engine;
 })(this);

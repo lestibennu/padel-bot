@@ -717,3 +717,31 @@ test('номера кортов: в тексте для чата корты кл
   assert.equal(E.courtNo({ courts: 2 }, 2), 2);
   assert.equal(E.courtNo({ courts: 2, courtNos: [7] }, 2), 2, 'номера на второй корт не задали: остаётся 2');
 });
+
+test('рейтинг, постоянные пары: в паре сдвиг одинаковый, сильный не теряет, когда пара сыграла выше ожидания', () => {
+  const hist = { id: 'h', date: '2026-12-01', matches: [
+    [['p1', 'p2'], ['p3', 'p4'], 12, 4], [['p1', 'p3'], ['p2', 'p4'], 11, 5], [['p1', 'p4'], ['p2', 'p3'], 10, 6],
+    [['p1', 'p2'], ['p3', 'p4'], 11, 5], [['p1', 'p3'], ['p2', 'p4'], 10, 6], [['p1', 'p4'], ['p2', 'p3'], 9, 7]] };
+  const R0 = E.rating([hist]).R;
+  assert.ok(R0.p1 > R0.p2 && R0.p2 > R0.p3 && R0.p3 > R0.p4, 'история задаёт порядок p1 > p2 > p3 > p4');
+  // сильнейший со слабейшим выигрывает у середины: по рейтингу пары почти равны, а они выиграли все три матча
+  const pairs = { id: 'q', date: '2026-12-02', teams: [['p1', 'p4'], ['p2', 'p3']], matches: [
+    [['p1', 'p4'], ['p2', 'p3'], 10, 6], [['p1', 'p4'], ['p2', 'p3'], 10, 6], [['p1', 'p4'], ['p2', 'p3'], 10, 6]] };
+  const st = E.rating([hist, pairs]).steps[1], d = (p) => st.rows[p].after - st.rows[p].before;
+  assert.ok(st.pairs);
+  assert.ok(Math.abs(d('p1') - d('p4')) < 1e-9 && Math.abs(d('p2') - d('p3')) < 1e-9, 'в паре сдвиг одинаковый');
+  assert.ok(d('p1') > 0 && d('p4') > 0, 'пара выше ожидания: плюс обоим, и сильному тоже');
+  assert.ok(d('p2') < 0 && d('p3') < 0);
+  const grow = E.RATING.grow / E.RATING.scale;
+  assert.ok(Math.abs(d('p1') + d('p2') - 2 * grow) < 1e-9, 'без роста за турнир сумма сдвигов ноль');
+});
+
+test('рейтинг, постоянные пары: тройка при нечётном составе сдвигается одинаково, личные турниры как раньше', () => {
+  const t = { id: 'q', date: '2026-12-02', teams: [['a', 'b', 'c'], ['d', 'e']], matches: [
+    [['a', 'b'], ['d', 'e'], 9, 7], [['b', 'c'], ['d', 'e'], 7, 9], [['a', 'c'], ['d', 'e'], 10, 6]] };
+  const rows = E.rating([t]).steps[0].rows;
+  assert.ok(Math.abs(rows.a.res - rows.b.res) < 1e-9 && Math.abs(rows.a.res - rows.c.res) < 1e-9);
+  const solo = Object.assign({}, t, { teams: null });
+  assert.equal(E.rating([solo]).steps[0].pairs, false);
+  assert.equal(E.rating([solo]).steps[0].rows.a.pair, null);
+});
