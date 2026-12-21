@@ -755,7 +755,7 @@
         <div class="grid2">
           <div><label>Дата</label><input type="date" id="d-date" value="${esc(d.date)}"></div>
           <div><label>Кортов</label><select id="d-courts">${[1, 2, 3].map((c) => `<option${c === d.courts ? ' selected' : ''}>${c}</option>`).join('')}</select></div>
-          <div><label>Номера кортов</label><input id="d-courtnos" inputmode="numeric" placeholder="${Array.from({ length: d.courts }, (_, i) => i + 1).join(', ')}" value="${esc((d.courtNos || []).join(', '))}"></div>
+          <div><label>Номера кортов</label><input id="d-courtnos" inputmode="decimal" placeholder="${Array.from({ length: d.courts }, (_, i) => i + 1).join(', ')}" value="${esc((d.courtNos || []).join(', '))}"></div>
           <div><label>Счёт матча</label><select id="d-stype">${Object.entries(E.SCORING).map(([k, x]) => `<option value="${k}"${k === d.scoring.type ? ' selected' : ''}>${x.title}</option>`).join('')}</select></div>
           <div><label>N</label><input id="d-target" type="number" inputmode="numeric" min="1" value="${d.scoring.target}"></div>
           ${E.SCORING[d.scoring.type].unit === 'games' ? `<div><label>При 40:40</label><select id="d-deuce">${Object.entries(E.DEUCE).map(([k, x]) => `<option value="${k}"${k === (d.scoring.deuce || 'golden') ? ' selected' : ''}>${x.title}</option>`).join('')}</select></div>` : ''}
@@ -1911,7 +1911,18 @@
     return `<div class="ctw" data-m="${ri}:${mi}"><div class="ct" style="background:${COURT_BG[(m.court - 1) % COURT_BG.length]}"><span class="no">${E.courtNo(t, m.court)}</span>
       ${COURT_SVG}
       ${[m.a[0], m.a[1], m.b[0], m.b[1]].map(who).join('')}${plate('a')}${plate('b')}</div>
+      ${rotationGap(t, m)}
       <div class="msg ${bad ? bad.level : ''}" id="msg-${ri}-${mi}">${bad ? esc(bad.text) : ''}</div></div>`;
+  }
+
+  // Ротация: средний рейтинг пар на момент создания и чего ждать. 0,1 разницы это около очка из 16 (модель рейтинга)
+  function rotationGap(t, m) {
+    if (t.format !== 'rotation' || !t.seeds) return '';
+    const lv = (x) => (t.seeds[x[0]] + t.seeds[x[1]]) / 2, a = lv(m.a), b = lv(m.b), gap = Math.abs(a - b);
+    const fav = (a >= b ? m.a : m.b).map(name).join(' и '), half = (x) => String(Math.round(x * 2) / 2).replace('.', ',');
+    const N = t.scoring.target, lead = Math.round((5 * gap * N) / 8) / 2, total = t.scoring.type === 'total';
+    const tail = !lead ? ', пары равны' + (total ? `, ждём ${half(N / 2)}:${half(N / 2)}` : '') : `, сильнее ${esc(fav)}` + (total ? `, ждём около ${half(N / 2 + lead)}:${half(N / 2 - lead)}` : '');
+    return `<div class="hint" style="margin-top:4px">Рейтинг пар ${n2(a)} и ${n2(b)}${tail}</div>`;
   }
 
   // Сетка 0…N: в «N на матч» у соперников станет N минус число, в «до N» меньше N значит, что соперники дошли до N
@@ -2020,7 +2031,7 @@
             <div class="btns"><button class="btn" data-act="saveName">Сохранить</button><button class="btn ghost" data-act="cancelName">Отмена</button></div></div>`
           : `<div class="row" style="margin:4px 0;min-height:44px"><h2 class="grow" style="margin:0">${esc(tourTitle(t))}</h2>${manage ? '<button class="icon" data-act="renameTour" aria-label="Переименовать">✎</button>' : ''}</div>`}
         ${edit ? `<div class="row" style="margin-top:4px"><span class="hint">Дата</span><input type="date" id="t-date" value="${esc(t.date)}" style="width:auto"></div>
-          <div class="row" style="margin-top:4px"><span class="hint">Номера кортов</span><input id="t-courtnos" inputmode="numeric" placeholder="${Array.from({ length: t.courts }, (_, i) => i + 1).join(', ')}" value="${esc((t.courtNos || []).join(', '))}" style="width:auto;max-width:140px"></div>`
+          <div class="row" style="margin-top:4px"><span class="hint">Номера кортов</span><input id="t-courtnos" inputmode="decimal" placeholder="${Array.from({ length: t.courts }, (_, i) => i + 1).join(', ')}" value="${esc((t.courtNos || []).join(', '))}" style="width:auto;max-width:140px"></div>`
           : `<div class="hint">${esc(dateLabel(t.date))}</div>`}
         ${timesHtml(t, manage)}
         <div class="row"><div class="rules-line grow">${esc(E.rulesText(t))}</div>
@@ -2384,11 +2395,41 @@
   // старые имена вкладок из кнопок «‹ Назад»: анонсы и игроки теперь в «Управлении»
   const TAB_ALIAS = { stats: 'me', games: 'admin', players: 'admin' };
 
+  // Памятка организатору. Цифры из модели на составе Кости, 8 игроков, 12 матчей, 800 турниров (research/live_snake_sim.js, 22.12)
+  function formatsGuideHtml() {
+    const row = (f, win, place, rate) => `<tr><td>${f}</td><td>${win}</td><td>${place}</td><td>${rate}</td></tr>`;
+    return `<div class="card"><details class="rules"><summary>Памятка: форматы, места и рейтинг</summary>
+      <p class="cur">Честность бывает двух видов. Первый: побеждает тот, кто играет лучше всех. Второй: у всех равные шансы, побеждает тот, кто сыграл выше своего рейтинга. Один турнир не даёт оба сразу</p>
+      <table><tr><th>Формат</th><th>Лучший в тройке</th><th>Места</th><th>Рейтинг</th></tr>
+        ${row('Американо', '93%', 'по уровню', 'свой')}
+        ${row('Мексиканка', '93%', 'по уровню', 'свой')}
+        ${row('Ротация', '28%', 'по очкам', 'свой')}
+        ${row('Круговой парами', 'жребий', 'по победам', 'паре поровну')}
+        ${row('Король корта', 'не считал', 'по победам', 'паре поровну')}
+        ${row('Игры', '', '', 'нет')}</table>
+      <p>Лучший в тройке: как часто самый сильный по рейтингу попадает в тройку. Модель на нашем составе, 8 игроков, 12 матчей. Случайно было бы 38%</p>
+      <h3 style="margin-top:12px">Какой выбрать</h3>
+      <p class="cur">Чтобы победил лучший: мексиканка или американо, места по уровню игры. Чтобы матчи были ровные и шанс был у каждого: ротация по рейтингу. Чтобы играть одной парой весь турнир: круговой парами</p>
+      <h3 style="margin-top:12px">Места по уровню игры</h3>
+      <p class="cur">Уровень считается по разнице очков в каждом матче с поправкой на то, с кем ты играл и против кого. Он работает, когда напарники меняются вразнобой: в американо и мексиканке. В ротации пары подобраны ровными, и турнир не отличает «сильные сильнее» от «слабый слабее», поэтому места по очкам. В постоянных парах уровень пары не разделить на двоих</p>
+      <h3 style="margin-top:12px">Рейтинг</h3>
+      <p class="cur">Американо, мексиканка, ротация: турнир сравнивает, на каком уровне ты сыграл, с твоим рейтингом до турнира. Вес турнира тем больше, чем меньше у тебя матчей: у постоянного игрока 12 матчей дают около четверти</p>
+      <p class="cur">Ротация: чего турнир не различает, остаётся как до турнира. Например, Настя играет только с сильными: если их пары сыграли выше ожидания, плюс получат все в этих парах поровну</p>
+      <p class="cur">Круговой парами и король корта: пара сравнивается со своим средним рейтингом, оба получают одинаковый сдвиг. Сыграли как ждали: ноль при любом месте</p>
+      <p class="cur">Игры в рейтинг не идут. Идущий турнир рейтинг не двигает, только завершённый или прошедший</p>
+      <h3 style="margin-top:12px">Ротация: на что смотреть</h3>
+      <p class="cur">Допуск 0,2: самый неровный корт около 9:7. Меньше допуск: ровнее корты и чаще повторяются напарники. Под каждым кортом видно рейтинг пар и чего ждать</p>
+      <p class="cur">Самый слабый по рейтингу почти всегда в более слабой паре на корте: по очкам у него ждём около 6 очков минуса за 12 матчей, в тройку он попадает редко</p>
+      <h3 style="margin-top:12px">Сколько матчей</h3>
+      <p class="cur">Когда кто-то отдыхает, поровну все сыграют только при числе матчей, кратном циклу. Форма нового турнира подсказывает, после каких матчей можно честно остановиться</p>
+    </details></div>`;
+  }
+
   function adminView() {
     const ps = S.players.filter(playing), L = S.money ? ledgerNow() : null;
     const money = L ? `<div class="card"><h3>Деньги</h3><div class="btns"><button class="btn" data-act="mPay">+ Внести деньги</button><button class="btn ghost" data-act="mClubAdd">Пополнить депозит</button>${L.clubIn ? '<button class="btn ghost" data-act="mClubSpend">Списать с депозита</button>' : ''}</div></div>` : '';
     return gamesView() + money + `<div class="card"><div class="row"><h3 class="grow">Игроки <span class="hint">${ps.length}</span></h3><button class="btn small ghost" data-act="openPlayers">+ Игрок</button></div>
-      <button class="avstack" data-act="openPlayers" aria-label="Все игроки">${ps.slice(0, 9).map((p) => avaHtml(p, 32)).join('')}${ps.length > 9 ? `<span class="more">+${ps.length - 9}</span>` : ''}<span class="hint">›</span></button></div>` + adminsHtml() + chatsHtml() + (S.sheet ? `<div class="card">${sheetBtn()}</div>` : '');
+      <button class="avstack" data-act="openPlayers" aria-label="Все игроки">${ps.slice(0, 9).map((p) => avaHtml(p, 32)).join('')}${ps.length > 9 ? `<span class="more">+${ps.length - 9}</span>` : ''}<span class="hint">›</span></button></div>` + adminsHtml() + chatsHtml() + (S.sheet ? `<div class="card">${sheetBtn()}</div>` : '') + formatsGuideHtml();
   }
 
   // Админы: могут всё, что организатор, кроме назначения админов. Назначает только организатор, из тех, у кого есть Telegram в таблице

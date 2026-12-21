@@ -14,7 +14,7 @@
     },
     rotation: {
       title: 'Ротация по рейтингу', pairs: false, dynamic: false, about: 'каждый сам за себя, в каждом матче пары ровные по рейтингу, напарники меняются',
-      rules: 'Каждый играет сам за себя, очки как в американо. Всё расписание составляется сразу по рейтингу на момент создания: пары собираются так, чтобы на каждом корте соперники были как можно ровнее, поэтому сильный обычно играет со слабым. Допуск задаёт, насколько неровным может быть корт: 0,1 по рейтингу пары это около очка разницы на 16. Корт неровнее допуска не появится, а в его пределах приложение берёт тех напарников, с кем ещё не играли. Чем меньше допуск, тем ровнее корты и тем чаще повторяются напарники. Места по уровню игры: он учитывает, с кем ты играл и против кого',
+      rules: 'Каждый играет сам за себя, очки как в американо. Всё расписание составляется сразу по рейтингу на момент создания: пары собираются так, чтобы на каждом корте соперники были как можно ровнее, поэтому сильный обычно играет со слабым. Допуск задаёт, насколько неровным может быть корт: 0,1 по рейтингу пары это около очка разницы на 16. Корт неровнее допуска не появится, а в его пределах приложение берёт тех напарников, с кем ещё не играли. Чем меньше допуск, тем ровнее корты и тем чаще повторяются напарники. Места по очкам: на каждом корте пары примерно равны по рейтингу, поэтому очки показывают, кто сыграл выше своего рейтинга, и выиграть может любой',
     },
     roundrobin: {
       title: 'Круговой парами', pairs: true, teamTable: true, dynamic: false, about: 'пары постоянные, каждая играет с каждой',
@@ -653,7 +653,8 @@
   // По чему место в таблице, выбирают при создании турнира. points: очки или геймы, wins: выигранные матчи, ничья за половину.
   // Сет у нас и есть матч («сет до N»), поэтому «по сетам» это wins. Не выбрали: личный зачёт по очкам, пары по победам
   // level: по силе игры, «сыграл на» (ВК турнира). Только где каждый сам за себя: в постоянной паре силу не разделить
-  const LEVEL_FORMATS = { americano: true, mexicano: true, rotation: true };
+  // Ротации нет: пары там ровные по рейтингу, и сила сильных и слабых в одном турнире не разделяется (модель 22.12). Места по очкам
+  const LEVEL_FORMATS = { americano: true, mexicano: true };
   // В рейтинге: личные турниры и турниры постоянными парами. Игры (fixed, game) нет
   const RATED = { americano: true, mexicano: true, rotation: true, roundrobin: true, king: true };
   const rankOf = (t) => (t.rankBy === 'level' && !LEVEL_FORMATS[t.format] ? '' : t.rankBy) || (FORMATS[t.format].teamTable ? 'wins' : 'points');
@@ -862,14 +863,17 @@
   // (после 1-го матча известна только сумма пары): из одинаково точных ответов берём ближайший к нулю, разница делится
   // поровну. Шаги по одному игроку отдавали её первому в списке, после 1-го матча весь плюс уходил одному (18.12).
   // Когда матчей хватает (с 5-го при 8 на 2 корта), ответ один, и он прежний
-  function massey(ms) {
+  // x0: откуда начинать. Чего матчи не различают, остаётся как в x0, а не делится поровну
+  function massey(ms, x0) {
     const my = {};
     ms.forEach(([a, b, d]) => [[a, b, d], [b, a, -d]].forEach(([x, y, v]) => x.forEach((p, i) => (my[p] = my[p] || []).push([v, x[1 - i], y]))));
     const ids = Object.keys(my), at = (x, p) => (p != null && p in x ? x[p] : 0);
     const mul = (x) => Object.fromEntries(ids.map((p) => [p, my[p].reduce((s, [, mate, them]) => s + x[p] + at(x, mate) - at(x, them[0]) - at(x, them[1]), 0)]));
     const dot = (u, w) => ids.reduce((s, p) => s + u[p] * w[p], 0);
     const r = {}, x = {}, q = {};
-    ids.forEach((p) => { x[p] = 0; r[p] = my[p].reduce((s, [v]) => s + v, 0); q[p] = r[p]; });
+    ids.forEach((p) => { x[p] = x0 && p in x0 ? x0[p] : 0; r[p] = my[p].reduce((s, [v]) => s + v, 0); });
+    if (x0) { const ax = mul(x); ids.forEach((p) => (r[p] -= ax[p])); }
+    ids.forEach((p) => (q[p] = r[p]));
     let rr = dot(r, r);
     const stop = rr * 1e-24;
     for (let it = 0; it < 4 * ids.length && rr > stop; it++) {
@@ -886,10 +890,10 @@
   }
 
   // matches: [[a, b, sa, sb]] → vo по очкам, vp по победам, vk = ВК
-  function tourStrength(matches) {
+  function tourStrength(matches, prior) {
     const ms = matches.map(([a, b, sa, sb]) => [a, b, Number(sa), Number(sb)]).filter(([, , sa, sb]) => sa + sb > 0);
-    const vo = massey(ms.map(([a, b, sa, sb]) => [a, b, ((sa - sb) * 16) / (sa + sb)]));
-    const vp = massey(ms.map(([a, b, sa, sb]) => [a, b, Math.sign(sa - sb)]));
+    const vo = massey(ms.map(([a, b, sa, sb]) => [a, b, ((sa - sb) * 16) / (sa + sb)]), prior);
+    const vp = massey(ms.map(([a, b, sa, sb]) => [a, b, Math.sign(sa - sb)]), prior && Object.fromEntries(Object.entries(prior).map(([p, v]) => [p, v / RATING.win])));
     const vk = {};
     Object.keys(vo).forEach((p) => (vk[p] = (1 - RATING.w) * vo[p] + RATING.w * RATING.win * vp[p]));
     return { vo, vp, vk, ms };
@@ -903,11 +907,15 @@
   function rating(tours) {
     const R = {}, N = {}, steps = [];
     for (const t of tours) {
-      const s = tourStrength(t.matches), ids = Object.keys(s.vk), known = Object.keys(R);
+      let s = tourStrength(t.matches);
+      const ids = Object.keys(s.vk), known = Object.keys(R);
       if (!ids.length) continue;
       const avg = known.length ? known.reduce((x, p) => x + R[p], 0) / known.length : 0;
       const start = (p) => (p in R ? R[p] : avg), field = ids.reduce((x, p) => x + start(p), 0) / ids.length, rows = {};
       const b0 = Object.fromEntries(ids.map((p) => [p, start(p)]));
+      // Ротация: Настя всегда с сильными, и турнир не различает «сильные сильнее» и «Настя слабее». С нуля это делилось
+      // поровну, и при игре ровно по рейтингу выходило Миша 1,90 вместо 2,40. От рейтинга до турнира неразличимое не двигается
+      if (t.format === 'rotation') s = tourStrength(t.matches, Object.fromEntries(ids.map((p) => [p, b0[p] - field])));
       // Постоянные пары: силу внутри пары не разделить, поэтому все в паре сдвигаются одинаково, на сколько пара
       // сыграла выше или ниже своего среднего рейтинга. Сыграли как ждали: ноль при любом месте (модель 21.12, research/pairs_rating_rules.js)
       const teamOf = (p) => (t.teams || []).find((x) => x.includes(p) && x.every((q) => q in b0));

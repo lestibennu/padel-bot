@@ -779,3 +779,23 @@ test('ротация по рейтингу, 10 на 2 корта: отдых п�
   assert.equal(t.rounds.length, 11);
   assert.equal(E.validate(tour('rotation', 8, 2)), 'Укажи число матчей');
 });
+
+test('ротация в рейтинге: сыграли ровно по рейтингу, рейтинг не плывёт; места по очкам', () => {
+  const lv = { a: 2.4, b: 2.33, c: 2.31, d: 1.89, e: 1.87, f: 1.77, g: 1.59, h: 0.95 }, ids = Object.keys(lv);
+  const raw = (p) => (lv[p] - E.RATING.base) / E.RATING.scale;
+  const exact = (rounds) => rounds.flatMap((r) => r.matches.map((m) => {
+    const d = raw(m.a[0]) + raw(m.a[1]) - raw(m.b[0]) - raw(m.b[1]);
+    return [m.a, m.b, 8 + d / 2, 8 - d / 2];
+  }));
+  const tours = [];
+  for (let i = 0; i < 6; i++) {
+    const a = E.generate(tour('americano', 8, 2, { players: ids, roundsPlanned: 14 }), i + 1);
+    tours.push({ id: 'a' + i, date: '2026-11-0' + (i + 1), format: 'americano', matches: exact(a.rounds), teams: null });
+  }
+  const rot = E.generate(tour('rotation', 8, 2, { players: ids, roundsPlanned: 12, seeds: lv }), 1);
+  tours.push({ id: 'r', date: '2026-12-23', format: 'rotation', matches: exact(rot.rounds), teams: null });
+  const st = E.rating(tours).steps.pop();
+  for (const p of ids) assert.ok(Math.abs(st.rows[p].res - st.rows[p].before) < 1, p + ': сыграл около своего рейтинга, без стягивания к середине');
+  assert.ok(E.levelOf(st.rows.a.res) > 2.2 && E.levelOf(st.rows.h.res) < 1.1);
+  assert.equal(E.rankOf(tour('rotation', 8, 2, { rankBy: 'level' })), 'points');
+});
