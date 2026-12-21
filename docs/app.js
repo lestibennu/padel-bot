@@ -785,11 +785,11 @@
   const sortTours = (list) => list.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id > a.id ? 1 : -1));
   const progress = (t) => `сыграно матчей: ${t.rounds.filter(E.roundDone).length} из ${t.rounds.length}`;
 
-  // Первые три места в одну линию, слева первое. У пар аватарка первого и оба имени
+  // Первые три места в одну линию, слева первое. Пара стоит вдвоём, медаль у каждого
   function podLine(t) {
     const table = E.standings(t), place = placesOf(table), pairs = !!E.FORMATS[t.format].teamTable;
     const top = table.filter((x) => place[x.id] <= 3).slice(0, 4);
-    return `<div class="podl">${top.map((x) => { const ids = pairs ? t.teams[x.id] : [x.id]; return `<div class="pp">${figMedal(ids[0], place[x.id], medalRing(t.format, t.date))}<b>${esc(ids.map(name).join(' и '))}</b></div>`; }).join('')}</div>`;
+    return `<div class="podl${pairs ? ' duos' : ''}">${top.map((x) => { const ids = pairs ? t.teams[x.id] : [x.id]; return `<div class="pp"><span class="figs">${ids.map((id) => figMedal(id, place[x.id], medalRing(t.format, t.date))).join('')}</span><b>${esc(ids.map(name).join(' и '))}</b></div>`; }).join('')}</div>`;
   }
   // Идёт сейчас: не завершён, сегодня или уже начат и не закончен
   const isLive = (t) => !t.finished && !isGame(t) && (t.date === todayIso() || (t.started && !t.ended));
