@@ -169,7 +169,7 @@
 
   // Медаль как на доске Сало: металл по месту, лента одна на всех, по кругу дата и формат. Градиенты в index.html
   const METAL = { 1: ['#a97a06', '#6e4c00'], 2: ['#7d8792', '#3f4852'], 3: ['#8a4718', '#55270a'] };
-  const MEDAL_FMT = { americano: 'AMERICANO', mexicano: 'MEXICANO', roundrobin: 'ROUND ROBIN', fixed: 'FIXED PAIRS', king: 'KING OF THE COURT' };
+  const MEDAL_FMT = { americano: 'AMERICANO', mexicano: 'MEXICANO', rotation: 'ROTATION', roundrobin: 'ROUND ROBIN', fixed: 'FIXED PAIRS', king: 'KING OF THE COURT' };
   const MON_EN = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
   const enDate = (iso) => `${iso.slice(8, 10)} ${MON_EN[Number(iso.slice(5, 7)) - 1]}`;
   const medalAria = (p, fmt, iso) => `${p}-е место, ${E.FORMATS[fmt].title.toLowerCase()}, ${day(iso)}`;
@@ -616,7 +616,9 @@
     if (E.FORMATS[d.format].pairs && d.pairSig !== sig) { d.players = pairByRating(d.players); d.pairSig = sig; }
     const t = { name: (d.name || '').trim(), format: d.format, courts: d.courts, courtNos: (d.courtNos || []).slice(0, d.courts), players: d.players.slice(), rounds: [], scoring: d.scoring, double: d.double, date: d.date, event: d.fromEvent || '', rankBy: (d.rankBy === 'level' && !E.LEVEL_FORMATS[d.format] ? '' : d.rankBy) || (E.LEVEL_FORMATS[d.format] ? 'level' : '') };
     if (E.FORMATS[d.format].pairs) t.teams = E.makeTeams(d.players);
-    if (d.format === 'americano') t.roundsPlanned = d.roundsPlanned || E.defaultRounds(t.players.length, E.courtsUsed(t));
+    if (d.format === 'americano' || d.format === 'rotation') t.roundsPlanned = d.roundsPlanned || E.defaultRounds(t.players.length, E.courtsUsed(t));
+    // ротация: рейтинг на момент создания, чтобы расписание не менялось от следующих турниров
+    if (d.format === 'rotation') { const lv = pairLevels(); t.seeds = Object.fromEntries(t.players.map((id) => [id, r2(lv(id).v)])); }
     if (d.format === 'fixed') t.roundsPlanned = d.roundsPlanned || 10;
     return t;
   }
@@ -630,7 +632,7 @@
     if (!f.pairs) {
       const p = E.restPlan(N, C, t.roundsPlanned || 1);
       lines.push(p.k ? `На ${cnt(C, 'корте', 'кортах', 'кортах')} ${4 * C} мест, а игроков ${N}: каждый матч ${p.k === 1 ? 'отдыхает 1' : 'отдыхают ' + p.k}. Отдыхают по очереди` : `Игроков ровно на ${cnt(C, 'корт', 'корта', 'кортов')}: играют все, без отдыха`);
-      if (t.format === 'americano') {
+      if (t.format === 'americano' || t.format === 'rotation') {
         const R = t.roundsPlanned, most = R - p.low;
         if (p.fair) lines.push(`<b>${cnt(R, 'матч', 'матча', 'матчей')}: каждый сыграет ${cnt(most, 'раз', 'раза', 'раз')}${p.low ? ' и отдохнёт ' + cnt(p.low, 'раз', 'раза', 'раз') : ''}</b>`);
         else {
@@ -642,7 +644,14 @@
         for (let r = p.cycle; r <= R; r += p.cycle) stops.push(r);
         if (p.k && stops.length) lines.push(`Честно закончить можно после матчей: ${stops.join(', ')}. Если время кончится раньше, остановитесь на ближайшем из них`);
         if (most > N - 1) lines.push(`Разных напарников у каждого ${N - 1}, а игр до ${most}: часть напарников повторится, это неизбежно`);
-        const L = E.whist(N, C).length;
+        const L = t.format === 'americano' ? E.whist(N, C).length : 0;
+        if (t.format === 'rotation') {
+          const first = E.generate(Object.assign({}, t, { roundsPlanned: 1, rounds: [] }), 1).rounds[0], lv = (id) => t.seeds[id];
+          const pr = (x) => `${x.map((id) => esc(name(id))).join(' + ')} <span class="hint">${n2((lv(x[0]) + lv(x[1])) / 2)}</span>`;
+          lines.push('<b>Первый матч, у пары её средний рейтинг:</b>');
+          first.matches.forEach((m) => lines.push(`Корт ${m.court}: ${pr(m.a)} против ${pr(m.b)}`));
+          lines.push('Дальше пары меняются: каждый матч приложение ищет самые ровные корты, а напарники по возможности не повторяются. Всё расписание видно сразу после создания');
+        }
         if (L) lines.push(R === L ? '<b>С каждым в паре ровно 1 раз и против каждого ровно 2 раза</b>'
           : `С каждым в паре ровно 1 раз и против каждого ровно 2 раза выходит при ${L} матчах <div class="btns"><button class="btn ghost small" data-act="setRounds" data-id="${L}">Сделать ${L}</button></div>`);
       } else if (p.k) lines.push(`Матчи составляются по одному после счёта. Поровну все сыграют после каждых ${cnt(p.cycle, 'матча', 'матчей', 'матчей')}`);
@@ -683,7 +692,7 @@
 
   // Сколько матчей влезет в отведённое время при счёте N. N подбирается здесь же (d.calcN), «Взять» переносит счёт и число матчей в турнир
   function calcHtml(d, t) {
-    const f = E.FORMATS[d.format], N = t.players.length, C = E.courtsUsed(t), fixedRounds = d.format === 'americano' || d.format === 'fixed';
+    const f = E.FORMATS[d.format], N = t.players.length, C = E.courtsUsed(t), fixedRounds = d.format === 'americano' || d.format === 'fixed' || d.format === 'rotation';
     const pace = E.paceOf(S.tournaments), n = d.calcN || d.scoring.target, sc = Object.assign({}, d.scoring, { target: n }), sec = E.matchSec(sc, pace.k), R = E.roundsIn(d.minutes, sc, pace.k);
     let out = `<b>Матч около ${Math.round(sec / 60)} мин</b>`;
     if (!R) out += '. Даже один матч не успеть';
@@ -735,7 +744,7 @@
           <div><label>N</label><input id="d-target" type="number" inputmode="numeric" min="1" value="${d.scoring.target}"></div>
           ${E.SCORING[d.scoring.type].unit === 'games' ? `<div><label>При 40:40</label><select id="d-deuce">${Object.entries(E.DEUCE).map(([k, x]) => `<option value="${k}"${k === (d.scoring.deuce || 'golden') ? ' selected' : ''}>${x.title}</option>`).join('')}</select></div>` : ''}
           <div><label>Первое место</label><select id="d-rank">${rankOptions(t)}</select></div>
-          ${d.format === 'americano' || d.format === 'fixed' ? `<div><label>Матчей</label><input id="d-rounds" type="number" inputmode="numeric" min="1" value="${t.roundsPlanned}"></div>` : ''}
+          ${d.format === 'americano' || d.format === 'fixed' || d.format === 'rotation' ? `<div><label>Матчей</label><input id="d-rounds" type="number" inputmode="numeric" min="1" value="${t.roundsPlanned}"></div>` : ''}
         </div>
         <div class="hint" style="margin-top:6px">${esc(E.rulesText(t))}. ${esc(E.SCORING[d.scoring.type].rules)}</div>
         ${scoringHelpHtml(d.scoring)}
@@ -2007,14 +2016,15 @@
         ${scoringHelpHtml(t.scoring)}
         ${manage ? rightsHtml(t) : ''}
         ${edit ? `<div id="saved" class="saved ok">${lastSaved ? 'Сохранено в ' + lastSaved : 'Всё сохранено в таблице'}</div>
-          ${S.reshuffle || !manage || t.format === 'game' ? '' : '<div class="btns"><button class="btn ghost" data-act="askReshuffle">Перемешать заново</button></div>'}` : ''}
+          ${S.reshuffle || !manage || t.format === 'game' || t.format === 'rotation' ? '' : '<div class="btns"><button class="btn ghost" data-act="askReshuffle">Перемешать заново</button></div>'}` : ''}
         ${S.reshuffle && manage ? reshuffleHtml(t) : ''}
       </div>
       <div class="seg tvseg">${views.map(([k, l]) => `<button class="${tv === k ? 'on' : ''}" data-act="tvSeg" data-id="${k}">${l}</button>`).join('')}</div>
       ${tv === 'courts' ? `${rounds}
-      ${(f.dynamic || t.format === 'americano') && edit ? `<div class="card"><button class="btn wide" data-act="nextRound"${block ? ' disabled' : ''}>${t.format === 'game' || t.format === 'americano' ? '+ Матч' : 'Следующий матч'}</button>
+      ${(f.dynamic || t.format === 'americano' || t.format === 'rotation') && edit ? `<div class="card"><button class="btn wide" data-act="nextRound"${block ? ' disabled' : ''}>${t.format === 'game' || t.format === 'americano' || t.format === 'rotation' ? '+ Матч' : 'Следующий матч'}</button>
         ${block ? `<div class="hint" style="margin-top:6px">${esc(block)}</div>` : ''}
         ${t.format === 'game' ? `<div class="hint" style="margin-top:6px">${t.mode === 'fixed' ? 'Новый матч подставится сам: заходит пара, которая дольше ждала' : 'Новый матч повторит прошлый, поменять можно кнопкой «Состав»'}</div>` : ''}
+        ${t.format === 'rotation' ? '<div class="hint" style="margin-top:6px">Лишний матч в конец расписания: отдыхают те, кто отдыхал меньше, пары по рейтингу, как в остальных матчах</div>' : ''}
         ${t.format === 'americano' ? '<div class="hint" style="margin-top:6px">Лишний матч в конец расписания: отдыхают те, кто отдыхал меньше, четвёрки случайные. Поменять можно кнопкой «Состав», удалить кнопкой «Удалить», пока нет счёта</div>' : ''}</div>` : ''}
       ${fairnessHtml(t)}` : tv === 'mates' ? matesHtml(t) : `${(t.finished || t.date < todayIso()) && t.rounds.some(scored) && !isGame(t) ? `<div class="card" id="podium">${podLine(t)}</div>` : ''}
       <div class="card"><div id="standings">${standingsHtml(t)}</div>${tourSendHtml(t)}</div>
@@ -2722,7 +2732,7 @@
       const d = readDraft(), [n, r] = v.split(':').map(Number);
       d.scoring.target = n;
       d.calcN = null;
-      if (d.format === 'americano' || d.format === 'fixed') d.roundsPlanned = r;
+      if (d.format === 'americano' || d.format === 'fixed' || d.format === 'rotation') d.roundsPlanned = r;
       render();
     },
     dOff: (id) => { const d = readDraft(); d.players = d.players.filter((x) => x !== id); render(); },

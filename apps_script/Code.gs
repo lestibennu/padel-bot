@@ -1082,7 +1082,7 @@ const ROBOT = {
 };
 
 // Названия форматов как в docs/engine.js, FORMATS: нужны только для текста уведомления
-const FORMAT_TITLES = { americano: 'Американо', mexicano: 'Мексиканка', roundrobin: 'Круговой парами', king: 'Король корта', fixed: 'Фиксированные пары' };
+const FORMAT_TITLES = { americano: 'Американо', mexicano: 'Мексиканка', rotation: 'Ротация по рейтингу', roundrobin: 'Круговой парами', king: 'Король корта', fixed: 'Фиксированные пары' };
 
 function tourTitle(t) {
   const d = String(t.date || '').split('-');

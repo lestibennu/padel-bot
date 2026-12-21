@@ -12,6 +12,10 @@
       title: 'Мексиканка', pairs: false, dynamic: true, about: 'каждый сам за себя, после каждого матча соперников сводят по таблице',
       rules: 'Каждый сам за себя, очки как в американо. Первый матч случайный, следующий составляется после счёта: четвёрки берутся по местам в таблице, а при местах по уровню игры по очкам. 1-е и 3-е место играют против 2-го и 4-го. Сильные встречаются с сильными, матчи выходят ровнее',
     },
+    rotation: {
+      title: 'Ротация по рейтингу', pairs: false, dynamic: false, about: 'каждый сам за себя, в каждом матче пары ровные по рейтингу, напарники меняются',
+      rules: 'Каждый играет сам за себя, очки как в американо. Всё расписание составляется сразу по рейтингу на момент создания: пары собираются так, чтобы на каждом корте соперники были как можно ровнее, поэтому сильный обычно играет со слабым. Напарников приложение старается не повторять: повтор берёт, только если без него корт выйдет неровнее хотя бы на 0,15. Места по уровню игры: он учитывает, с кем ты играл и против кого',
+    },
     roundrobin: {
       title: 'Круговой парами', pairs: true, teamTable: true, dynamic: false, about: 'пары постоянные, каждая играет с каждой',
       rules: 'Пары постоянные на весь турнир, каждая пара играет с каждой. Места по победам, ничья считается за половину победы, при равенстве выше доля набранных очков, дальше личные встречи, а если и они равны, пары делят место. Если игроков нечётное число, трое играют одной командой и выходят по очереди',
@@ -216,7 +220,7 @@
     if (t.players.length < 4) return 'Нужно хотя бы 4 игрока';
     if (new Set(t.players).size !== t.players.length) return 'Игрок указан дважды';
     if (!(t.courts >= 1)) return 'Нужен хотя бы 1 корт';
-    if ((t.format === 'americano' || t.format === 'fixed') && !(t.roundsPlanned >= 1)) return 'Укажи число матчей';
+    if ((t.format === 'americano' || t.format === 'fixed' || t.format === 'rotation') && !(t.roundsPlanned >= 1)) return 'Укажи число матчей';
     if (t.format === 'game' && t.mode === 'fixed' && !(t.pairs && t.pairs.length >= 2)) return 'Составь хотя бы 2 пары';
     return '';
   }
@@ -266,6 +270,47 @@
 
   // Американо: сначала идеальная таблица, если она есть (игроки на номера случайно). Матчи сверх неё или все, если таблицы нет:
   // отдых по кругу, затем отжиг, чтобы напарники не повторялись, а соперники были разные
+  // Ротация по рейтингу: перед каждым матчем из всех разбиений играющих на пары берём то, где самый неровный корт
+  // ровнее всего по t.seeds (рейтинг на момент создания): пары по среднему подряд, на корт соседние. Каждый раз, когда
+  // двое уже были напарниками, стоит 0,15 неровности: повтор берём, только если без него корт неровнее на 0,15 и больше.
+  // Модель 22.12 (research/live_snake_sim.js, COST=max): разгромнее 10:6 ждём 6% матчей (американо 46%), места по уровню 0,78 (мексиканка 0,86)
+  const ROTATION = { repeat: 0.15, brute: 12 };
+  function* pairings(xs) {
+    if (!xs.length) { yield []; return; }
+    const [a, ...r] = xs;
+    for (let i = 0; i < r.length; i++) for (const m of pairings(r.filter((_, j) => j !== i))) yield [[a, r[i]], ...m];
+  }
+  function rotationNext(t, rand) {
+    const C = courtsUsed(t), k = t.players.length - 4 * C, seeds = t.seeds || {};
+    const known = t.players.filter((p) => p in seeds), avg = known.length ? known.reduce((x, p) => x + seeds[p], 0) / known.length : 0;
+    const lv = (p) => (p in seeds ? seeds[p] : avg), mean = (pr) => (lv(pr[0]) + lv(pr[1])) / 2;
+    const restCount = {}, together = {};
+    t.rounds.forEach((r) => {
+      r.rest.forEach((p) => (restCount[p] = (restCount[p] || 0) + 1));
+      r.matches.forEach((m) => [m.a, m.b].forEach((x) => (together[key(x[0], x[1])] = (together[key(x[0], x[1])] || 0) + 1)));
+    });
+    const last = t.rounds.length ? t.rounds[t.rounds.length - 1].rest : [];
+    const rest = new Set(pickRest(t.players, k, restCount, last, rand));
+    const act = t.players.filter((p) => !rest.has(p)).sort((x, y) => lv(y) - lv(x));
+    const cost = (ps) => {
+      const v = ps.map(mean).sort((x, y) => y - x);
+      let worst = 0;
+      for (let c = 0; c + 1 < v.length; c += 2) worst = Math.max(worst, v[c] - v[c + 1]);
+      return worst + ROTATION.repeat * ps.reduce((x, pr) => x + (together[key(pr[0], pr[1])] || 0), 0);
+    };
+    let best = null;
+    // shortcut: перебор до 12 человек на кортах (10 395 разбиений); с 4 кортов змейка без учёта повторов, сделать жадный подбор, если столько придёт
+    if (act.length <= ROTATION.brute) { for (const ps of pairings(act)) if (!best || cost(ps) < cost(best) - 1e-9) best = ps; }
+    else { const s = act.slice(); best = []; while (s.length) best.push([s.shift(), s.pop()]); }
+    best.sort((x, y) => mean(y) - mean(x));
+    return withRest(t, Array.from({ length: C }, (_, c) => blank({ court: c + 1, a: best[2 * c], b: best[2 * c + 1] })));
+  }
+  function rotation(t, rand) {
+    const plan = Object.assign({}, t, { rounds: [] });
+    for (let r = 0; r < t.roundsPlanned; r++) plan.rounds.push(rotationNext(plan, rand));
+    return plan.rounds;
+  }
+
   function americano(t, rand) {
     const ids = t.players, N = ids.length, C = courtsUsed(t), k = N - 4 * C;
     const table = whist(N, C), seat = table.length ? shuffle(ids.map((p, i) => i), rand) : [];
@@ -560,7 +605,7 @@
   // Почему нельзя сделать следующий матч, или пусто, если можно
   function nextBlocker(t) {
     // в игре и американо («+ Матч», лишний матч к расписанию) матчи добавляют по ходу, счёт прошлого для этого не нужен
-    if (t.format === 'game' || t.format === 'americano') return '';
+    if (t.format === 'game' || t.format === 'americano' || t.format === 'rotation') return '';
     if (!FORMATS[t.format].dynamic) return 'Расписание этого формата составлено целиком';
     const last = t.rounds[t.rounds.length - 1];
     if (last && !roundDone(last)) return 'Сначала внеси счёт на всех кортах';
@@ -576,6 +621,7 @@
     if (FORMATS[t.format].pairs && t.teams.length < 2) throw new Error('Нужно хотя бы 2 пары');
     t.rounds = [];
     if (t.format === 'americano') t.rounds = americano(t, rand);
+    else if (t.format === 'rotation') t.rounds = rotation(t, rand);
     else if (t.format === 'roundrobin') t.rounds = roundRobin(t);
     else if (t.format === 'fixed') t.rounds = fixedRounds(t);
     else if (t.format === 'game') t.rounds.push(gameNext(t));
@@ -593,7 +639,7 @@
   function nextRound(t, seed) {
     const err = nextBlocker(t);
     if (err) throw new Error(err);
-    t.rounds.push(t.format === 'mexicano' ? mexicanoNext(t, rng(seed)) : t.format === 'americano' ? mexicanoNext(t, rng(seed), true)
+    t.rounds.push(t.format === 'mexicano' ? mexicanoNext(t, rng(seed)) : t.format === 'americano' ? mexicanoNext(t, rng(seed), true) : t.format === 'rotation' ? rotationNext(t, rng(seed))
       : t.format === 'game' ? gameNext(t) : kingNext(t, rng(seed)));
     if (t.roundsPlanned) t.roundsPlanned = t.rounds.length; // «Перемешать заново» составит столько же
     return t;
@@ -602,9 +648,9 @@
   // По чему место в таблице, выбирают при создании турнира. points: очки или геймы, wins: выигранные матчи, ничья за половину.
   // Сет у нас и есть матч («сет до N»), поэтому «по сетам» это wins. Не выбрали: личный зачёт по очкам, пары по победам
   // level: по силе игры, «сыграл на» (ВК турнира). Только где каждый сам за себя: в постоянной паре силу не разделить
-  const LEVEL_FORMATS = { americano: true, mexicano: true };
+  const LEVEL_FORMATS = { americano: true, mexicano: true, rotation: true };
   // В рейтинге: личные турниры и турниры постоянными парами. Игры (fixed, game) нет
-  const RATED = { americano: true, mexicano: true, roundrobin: true, king: true };
+  const RATED = { americano: true, mexicano: true, rotation: true, roundrobin: true, king: true };
   const rankOf = (t) => (t.rankBy === 'level' && !LEVEL_FORMATS[t.format] ? '' : t.rankBy) || (FORMATS[t.format].teamTable ? 'wins' : 'points');
   const rankText = (t) => (rankOf(t) === 'level' ? 'по уровню игры' : rankOf(t) === 'wins' ? (t.scoring.type === 'bestof' ? 'по выигранным сетам' : 'по выигранным матчам')
     : SCORING[t.scoring.type].unit === 'games' ? 'по геймам' : 'по очкам');

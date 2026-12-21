@@ -745,3 +745,33 @@ test('рейтинг, постоянные пары: тройка при неч�
   assert.equal(E.rating([solo]).steps[0].pairs, false);
   assert.equal(E.rating([solo]).steps[0].rows.a.pair, null);
 });
+
+test('ротация по рейтингу, 8 на 2 корта, 12 матчей: корты ровные, слабейший играет с разными, повторы редкие', () => {
+  const seeds = { a: 2.4, b: 2.33, c: 2.31, d: 1.89, e: 1.87, f: 1.77, g: 1.59, h: 0.95 };
+  const t = E.generate(tour('rotation', 8, 2, { players: Object.keys(seeds), roundsPlanned: 12, seeds }), 1);
+  assert.equal(t.rounds.length, 12);
+  const mean = (x) => (seeds[x[0]] + seeds[x[1]]) / 2, pc = partnerCounts(t);
+  for (const r of t.rounds) {
+    assert.equal(r.rest.length, 0);
+    for (const m of r.matches) assert.ok(Math.abs(mean(m.a) - mean(m.b)) < 0.4, 'корт не разгромный по рейтингу');
+  }
+  const hMates = Object.keys(pc).filter((k) => k.split('|').includes('h'));
+  assert.ok(hMates.length >= 3, 'со слабейшим играют по очереди');
+  assert.ok(Math.max(...Object.values(pc)) <= 3, 'одна пара не больше 3 раз за 12 матчей');
+});
+
+test('ротация по рейтингу, 10 на 2 корта: отдых по очереди, «+ Матч» добавляет матч, без рейтинга у новичка средний', () => {
+  const seeds = { p1: 2.3, p2: 2.2, p3: 2.1, p4: 2.0, p5: 1.9, p6: 1.8, p7: 1.7, p8: 1.6, p9: 1.5 };
+  const t = E.generate(tour('rotation', 10, 2, { roundsPlanned: 10, seeds }), 3);
+  const rest = {};
+  t.rounds.forEach((r, i) => {
+    assert.equal(r.rest.length, 2);
+    r.rest.forEach((p) => (rest[p] = (rest[p] || 0) + 1));
+    if (i) assert.ok(!r.rest.some((p) => t.rounds[i - 1].rest.includes(p)), 'не отдыхает два матча подряд');
+  });
+  assert.ok(Math.max(...Object.values(rest)) - Math.min(...Object.values(rest)) <= 1);
+  assert.equal(E.nextBlocker(t), '');
+  E.nextRound(t, 5);
+  assert.equal(t.rounds.length, 11);
+  assert.equal(E.validate(tour('rotation', 8, 2)), 'Укажи число матчей');
+});
