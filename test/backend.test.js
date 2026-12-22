@@ -138,9 +138,12 @@ test('объединение игроков переносит голоса, Tel
   H('state');
   const misha = H('addPlayer', { name: 'Миша' }).player;
   H('saveTournament', { tournament: { id: 't1', date: '2026-12-08', format: 'americano', players: ['tg21'], rounds: [] } });
+  const stale = H('state').tournaments[0];
   const r = H('mergePlayer', { from: 'tg21', into: misha.id });
   assert.deepEqual(r.players.map((p) => [p.id, p.name, p.tg_id, p.tg_name]), [[misha.id, 'Миша', '21', 'Mikhail Tarasov']]);
   assert.deepEqual(C.going(r.votes, ev.id), [misha.id]);
+  assert.deepEqual(H('state').tournaments[0].players, [misha.id]);
+  assert.equal(H('saveTournament', { tournament: stale }).conflict, true, 'страница, открытая до объединения, не вернёт старый id');
   assert.deepEqual(H('state').tournaments[0].players, [misha.id]);
   push({ poll_answer: { poll_id: ev.poll_id, user: { id: 21, first_name: 'Mikhail' }, option_ids: [] } });
   assert.deepEqual(C.going(H('state').votes, ev.id), [], 'новые голоса того же Telegram идут к объединённому игроку');

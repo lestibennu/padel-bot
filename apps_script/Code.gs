@@ -853,7 +853,11 @@ const ACTIONS = {
     ['tg_id', 'tg_name', 'username', 'avatar', 'seen'].forEach((k) => (t[k] = t[k] || f[k]));
     rewrite('players', rows('players').filter((p) => p.id !== f.id).map((p) => (p.id === t.id ? t : p)));
     rewrite('votes', rows('votes').map((v) => (v.player_id === f.id ? Object.assign(v, { player_id: t.id }) : v)));
-    rewrite('tournaments', rows('tournaments').map((x) => Object.assign(x, { data: x.data.split('"' + f.id + '"').join('"' + t.id + '"') })));
+    // rev растёт: открытая до объединения страница турнира заберёт его целиком, а не запишет старый id обратно
+    rewrite('tournaments', rows('tournaments').map((x) => {
+      const d = x.data.split('"' + f.id + '"').join('"' + t.id + '"'), tour = d !== x.data && json(d, null);
+      return Object.assign(x, { data: tour ? JSON.stringify(Object.assign(tour, { rev: Number(tour.rev || 0) + 1 })) : d });
+    }));
     // деньги идут за человеком: его платежи и своя цена, добавлен или убран в игре
     const money = rows('money');
     if (money.some((m) => m.player_id === f.id)) rewrite('money', money.map((m) => (m.player_id === f.id ? Object.assign(m, { player_id: t.id }) : m)));

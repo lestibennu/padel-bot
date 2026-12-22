@@ -3189,9 +3189,9 @@
       const from = player(el.dataset.merge), into = player(el.value);
       if (!(await ask(`«${from.name}» и «${into.name}» один человек? Останется «${into.name}», голоса и Telegram перейдут к нему`))) return (el.value = '');
       run(async () => {
-        const r = await api('mergePlayer', { from: from.id, into: into.id });
-        S.players = r.players;
-        S.votes = r.votes;
+        await api('mergePlayer', { from: from.id, into: into.id });
+        // сервер переписал id и в турнирах, деньгах, анонсах: забираем всё заново, иначе там «?» до перезапуска
+        Object.assign(S, await api('state'));
         render();
       }, 'Объединено');
     } else if (el.id === 'me-add' && el.value) {
