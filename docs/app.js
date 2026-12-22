@@ -1266,9 +1266,11 @@
   // Профиль доской: на бумажке ник и часы, карандаш правит своё имя и фото; полароид с аватаркой выбирает, чью статистику смотреть
   function stPerson(who, all) {
     const p = player(who) || { name: '?' }, mine = tgPlayer(S.me.id), own = mine && who === mine.id, hours = Math.round(hoursOf(who, all.filter((t) => t.places[who] != null)) * 10) / 10;
+    // длинное «Имя Фамилия» в две строки, фото чуть меньше: иначе полароид шире доски
+    const sp = p.name.indexOf(' '), nm = p.name.length > 8 && sp > 0 ? [p.name.slice(0, sp), p.name.slice(sp + 1)] : [p.name];
     return `<div class="cork bhead prof"><div class="note"><span class="hpin"></span><h2>Профиль</h2>${own ? '<button class="pen" data-act="profEdit" aria-label="Изменить имя и фото">✎</button>' : ''}
         <div>${p.username ? '@' + esc(p.username) : 'без ника в Telegram'}</div><div>${hours ? hrsTxt(hours) + ' на корте' : 'на корте ещё не был'}</div></div>
-      <button class="art polar" data-act="stPeople" aria-label="Чья статистика: ${esc(p.name)}"><span class="hpin"></span>${avaHtml(p, 60)}<span class="pn"><span>${esc(p.name)}</span>${caret}</span></button></div>
+      <button class="art polar" data-act="stPeople" aria-label="Чья статистика: ${esc(p.name)}"><span class="hpin"></span>${avaHtml(p, nm.length > 1 ? 54 : 60)}<span class="pn"><span>${nm.map(esc).join('<br>')}</span>${caret}</span></button></div>
       ${mine && !own && all.some((t) => t.places[mine.id] != null) ? '<button class="link" data-act="stHome">Вернуться к себе</button>' : ''}`;
   }
 
