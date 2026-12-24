@@ -567,6 +567,11 @@
   .ann.go .dt { background: rgba(255, 255, 255, .18); color: #fff; } .ann.go .sub { color: rgba(255, 255, 255, .82); }
   .ann.go .free { border-color: rgba(255, 255, 255, .65); } .ann.go .rks .ava { box-shadow: 0 0 0 1.5px #fff; }
   .ann.go .ab { border-top: 0; }
+  .roles { width: 100%; border-collapse: collapse; margin: 4px 0 12px; font-size: 14px; line-height: 18px; }
+  .roles th { padding: 0 2px 8px; color: var(--hint); font-size: 12px; line-height: 15px; font-weight: 600; text-align: center; vertical-align: bottom; width: 15%; }
+  .roles td { padding: 8px 2px; border-top: 1px solid var(--line2); text-align: center; vertical-align: middle; }
+  .roles td:first-child { padding-left: 0; text-align: left; } .roles th:first-child { width: auto; }
+  .roles .y { color: var(--ok); font-size: 16px; font-weight: 800; } .roles .n { color: var(--hint); } .roles .w { font-size: 13px; font-weight: 600; }
   .pasthd { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 12px 16px; color: var(--text); font-size: 16px; font-weight: 700; text-align: left; }
   .ann.past .dt { background: var(--bg2); color: var(--hint); }
   .ann.past.go .ah { background: var(--past); } .ann.past.go .dt { background: rgba(255, 255, 255, .18); color: #fff; } .ann.past.go .tag { color: #5a6472; }
@@ -687,8 +692,8 @@
 <div id="toast"></div>
 <div id="sheet" class="sheet" hidden></div>
 <!-- ?v= меняем при каждой выкладке: иначе телефон может взять старые скрипты из кэша -->
-<script src="engine.js?v=100"></script>
-<script src="cards.js?v=100"></script>
-<script src="app.js?v=100"></script>
+<script src="engine.js?v=101"></script>
+<script src="cards.js?v=101"></script>
+<script src="app.js?v=101"></script>
 </body>
 </html>
