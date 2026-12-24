@@ -591,7 +591,7 @@
   .dx { position: absolute; top: -3px; right: calc(50% - 32px); display: grid; place-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--danger-bg); color: #fff; font-size: 11px; font-weight: 700; box-shadow: 0 0 0 2px var(--card); }
   .dpick { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line2); } .dpick .dgrid { margin-top: 8px; }
   .dtags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  .card.dfmt { display: block; width: 100%; text-align: left; color: var(--text); } .dfmt > .hint { display: block; margin-top: 2px; text-align: right; }
+  .card.dfmt .row { gap: 8px; } .card.dfmt { display: block; width: 100%; text-align: left; color: var(--text); } .dfmt > .hint { display: block; margin-top: 2px; text-align: right; }
   .dws { gap: 8px; padding-left: 6px; } .dstack { display: flex; } .dstack .ava { margin-left: -6px; box-shadow: 0 0 0 2px var(--card); font-size: 11px; } .dstack .ava:first-child { margin-left: 0; }
   .dstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; } .dstats > span { padding: 8px; border-radius: 10px; background: var(--bg2); } .dstats b { display: block; font-size: 17px; line-height: 22px; }
   .dwarn { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(240, 140, 20, .14); color: var(--warn); font-size: 13px; line-height: 18px; }
@@ -719,8 +719,8 @@
 <div id="toast"></div>
 <div id="sheet" class="sheet" hidden></div>
 <!-- ?v= меняем при каждой выкладке: иначе телефон может взять старые скрипты из кэша -->
-<script src="engine.js?v=102"></script>
-<script src="cards.js?v=102"></script>
-<script src="app.js?v=102"></script>
+<script src="engine.js?v=103"></script>
+<script src="cards.js?v=103"></script>
+<script src="app.js?v=103"></script>
 </body>
 </html>

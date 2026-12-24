@@ -655,8 +655,8 @@
   // level: по силе игры, «сыграл на» (ВК турнира). Только где каждый сам за себя: в постоянной паре силу не разделить
   // Ротации нет: пары там ровные по рейтингу, и сила сильных и слабых в одном турнире не разделяется (модель 22.12). Места по очкам
   const LEVEL_FORMATS = { americano: true, mexicano: true };
-  // В рейтинге: личные турниры и турниры постоянными парами. Игры (fixed, game) нет
-  const RATED = { americano: true, mexicano: true, rotation: true, roundrobin: true, king: true };
+  // В рейтинге все турниры, игр («+ Игра») нет
+  const RATED = { americano: true, mexicano: true, rotation: true, roundrobin: true, king: true, fixed: true };
   const rankOf = (t) => (t.rankBy === 'level' && !LEVEL_FORMATS[t.format] ? '' : t.rankBy) || (FORMATS[t.format].teamTable ? 'wins' : 'points');
   const rankText = (t) => (rankOf(t) === 'level' ? 'по уровню игры' : rankOf(t) === 'wins' ? (t.scoring.type === 'bestof' ? 'по выигранным сетам' : 'по выигранным матчам')
     : SCORING[t.scoring.type].unit === 'games' ? 'по геймам' : 'по очкам');
@@ -819,7 +819,7 @@
   const MIN_MATCHES = 2;
 
   // Турнир для статистики: только матчи с верным счётом и место каждого игрока в таблице.
-  // kind: «+ Игра» и старые фиксированные пары это игры, остальное турниры. unit: очки или геймы. null, если счёта ещё нет
+  // kind: «+ Игра» это игра, остальное турниры. unit: очки или геймы. null, если счёта ещё нет
   function statTour(t) {
     if (!t || !t.rounds || !t.scoring || !SCORING[t.scoring.type] || !FORMATS[t.format]) return null;
     const matches = [];
@@ -839,7 +839,7 @@
       if (!played.has(id)) return;
       places[id] = pairs ? at[t.teams.findIndex((team) => team.includes(id))] : at[id];
     });
-    return { id: t.id, name: t.name || '', date: t.date, format: t.format, kind: t.format === 'fixed' || t.format === 'game' ? 'game' : 'tour', scoring: t.scoring.type, target: t.scoring.target, unit: SCORING[t.scoring.type].unit, n: st.length, pairs, teams: pairs ? t.teams : null, places, matches };
+    return { id: t.id, name: t.name || '', date: t.date, format: t.format, kind: t.format === 'game' ? 'game' : 'tour', scoring: t.scoring.type, target: t.scoring.target, unit: SCORING[t.scoring.type].unit, n: st.length, pairs, teams: pairs ? t.teams : null, places, matches };
   }
 
   // Матчи игрока с его стороны: своя пара, соперники, очки за (f) и против (g)
