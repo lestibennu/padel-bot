@@ -258,11 +258,11 @@
   function gamesView() {
     const list = S.events.slice().sort((a, b) => (a.date < b.date ? 1 : -1));
     return `<div class="card"><div class="row"><h3 class="grow">Анонсы</h3><button class="btn small" data-act="newGame">+ Анонс</button></div>
-      ${list.length ? `<div class="st"><div class="tt aev"><span class="h l">День</span><span class="h l">Когда</span><span class="h">Записано</span><span class="h">Опрос</span>
+      ${list.length ? `<div class="st"><div class="tt aev"><span class="h l">День</span><span class="h l">Когда</span><span class="h">Записано</span><span class="h">Опрос</span><span class="h"></span>
         ${list.map((ev) => {
           const n = going(ev).length, [need] = C.capacity(ev), d = C.parseDate(ev.date);
           return `<button class="trow" data-act="openGame" data-id="${esc(ev.id)}"><span><b>${WD[d.getDay()]}, ${day(ev.date)}</b></span><span>${esc(C.title(ev).split(', ')[1] || ev.time)}</span><span class="r">${n}/${need}</span>
-            <span class="r"><span class="pchip${ev.poll_id ? ' on' : ''}">${ev.poll_id ? 'в чате' : 'нет'}</span></span></button>`;
+            <span class="r"><span class="pchip${ev.poll_id ? ' on' : ''}">${ev.poll_id ? 'в чате' : 'нет'}</span></span>${goCell}</button>`;
         }).join('')}</div></div>` : '<div class="hint">Анонсов пока нет</div>'}</div>`;
   }
 
@@ -1053,12 +1053,12 @@
       ${btns ? `<div class="btns">${btns}</div>` : ''}</div>`;
     h += `<div class="card"><div class="row mhead"><h3 class="grow">Кто кому должен</h3>${info('mPeople')}</div>
       <div class="mtiles"><div class="mtile"><span>Долги</span><b>${baht(owed)}</b></div><div class="mtile"><span>На балансах</span><b>${baht(held)}</b></div></div>
-      ${people.length ? `<div class="st"><div class="tt mppl"><span class="h l">Игрок</span><span class="h">Долг</span><span class="h">На балансе</span>
-        ${people.map((p) => { const b = L.bal[p.id]; return `<button class="trow" data-act="mPerson" data-id="${esc(p.id)}"><span class="tn row" style="gap:8px">${avaHtml(p, 28)}<b>${esc(p.name)}</b></span><span class="r ${b < 0 ? 'mminus' : 'zero'}">${b < 0 ? baht(-b) : 0}</span><span class="r ${b > 0 ? 'mplus' : 'zero'}">${b > 0 ? baht(b) : 0}</span></button>`; }).join('')}</div></div>` : '<div class="hint">Пока никто не играл и не платил</div>'}
+      ${people.length ? `<div class="st"><div class="tt mppl"><span class="h l">Игрок</span><span class="h">Долг</span><span class="h">На балансе</span><span class="h"></span>
+        ${people.map((p) => { const b = L.bal[p.id]; return `<button class="trow" data-act="mPerson" data-id="${esc(p.id)}"><span class="tn row" style="gap:8px">${avaHtml(p, 28)}<b>${esc(p.name)}</b></span><span class="r ${b < 0 ? 'mminus' : 'zero'}">${b < 0 ? baht(-b) : 0}</span><span class="r ${b > 0 ? 'mplus' : 'zero'}">${b > 0 ? baht(b) : 0}</span>${goCell}</button>`; }).join('')}</div></div>` : '<div class="hint">Пока никто не играл и не платил</div>'}
 </div>`;
     // анонсы и списания без анонса вместе, новые сверху
     const rows = L.games.map((g) => ({ at: g.ev.date + ' ' + g.ev.time, html: `<button class="trow" data-act="mGame" data-id="${esc(g.ev.id)}"><span><b>${day(g.ev.date)}</b></span><span class="r">${g.courts}</span><span class="r">${String(g.hours).replace('.', ',')}</span>
-        <span class="r">${g.players.length || '—'}</span><span class="r"><b>${g.players.length ? baht(g.cost) : ''}</b></span><span class="r">${g.players.length ? baht(g.each) : ''}</span></button>` }))
+        <span class="r">${g.players.length || '—'}</span><span class="r"><b>${g.players.length ? baht(g.cost) : ''}</b></span><span class="r">${g.players.length ? baht(g.each) : ''}${chev('M3.5 1.5 7 5l-3.5 3.5', 1)}</span></button>` }))
       .concat(L.spends.map((m) => ({ at: m.date, html: `<div class="trow"><span><b>${day(m.date)}</b></span><span class="tn" style="grid-column:span 3"><small>${esc(m.note || 'Без анонса')}${m.tmp ? ', сохраняется' : ''}</small></span><span class="r"><b>${baht(-m.amount)}</b></span><span class="r hint">депозит</span></div>` })))
       .sort((a, b) => (a.at < b.at ? 1 : -1));
     if (rows.length) h += `<div class="card"><div class="row mhead"><h3 class="grow">Игры</h3>${info('mGames')}</div>
@@ -1263,8 +1263,10 @@
   const shift = (iso, days, months) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + days); d.setUTCMonth(d.getUTCMonth() + months); return d.toISOString().slice(0, 10); };
   const caret = '<svg class="caret" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   // нажимаемое: вправо откроется другой экран, вниз раскроется здесь же; голубой кружок с синей стрелкой
-  const chev = (d) => `<span class="ic" aria-hidden="true"><svg viewBox="0 0 10 10"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
+  const chev = (d, sm) => `<span class="ic${sm ? ' sm' : ''}" aria-hidden="true"><svg viewBox="0 0 10 10"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
   const goIc = chev('M3.5 1.5 7 5l-3.5 3.5'), openIc = chev('M1.5 3.5 5 7l3.5-3.5');
+  // то же в строке таблицы: последним столбцом, кружок поменьше
+  const goCell = `<span class="go">${chev('M3.5 1.5 7 5l-3.5 3.5', 1)}</span>`, openCell = `<span class="go">${chev('M1.5 3.5 5 7l3.5-3.5', 1)}</span>`;
   const kindName = (t) => (t.kind === 'game' ? 'Игра' : numbered(t, E.FORMATS[t.format].title));
   const scoreText = (t) => E.SCORING[t.scoring].text(t.target);
   const W = { match: ['матч', 'матча', 'матчей'] };
@@ -1455,11 +1457,11 @@
     const ms = list.flatMap((t) => E.sideMatches(t, who)), share = unitsOf(ms).filter(isShare)[0];
     const shown = list.slice().reverse().slice(0, S.st.all.games ? list.length : 5);
     return `<div class="tiles">${unitTiles(ms)}</div>
-      <div class="tt games"><span class="h l">Игра</span><span class="h">M</span><span class="h">В-Н-П</span><span class="h">${share ? UNITS[share].name : ''}</span>
+      <div class="tt games"><span class="h l">Игра</span><span class="h">M</span><span class="h">В-Н-П</span><span class="h">${share ? UNITS[share].name : ''}</span><span class="h"></span>
       ${shown.map((t) => {
         const mine = E.sideMatches(t, who), x = unitOf(mine, 'rounds'), u = share ? unitOf(mine, share) : null, open = S.st.open === t.id;
         return `<button class="trow" data-act="stOpen" data-id="${esc(t.id)}" aria-expanded="${open}"><span class="tn"><b>${esc(t.name || day(t.date))}</b><small>${t.name ? day(t.date) + ', ' : ''}${scoreText(t)}</small></span>
-          <span class="r">${mine.length}</span><span class="r">${wdl3(x)}</span><span class="r">${u && u.n ? u.f + ':' + u.g : ''}</span></button>
+          <span class="r">${mine.length}</span><span class="r">${wdl3(x)}</span><span class="r">${u && u.n ? u.f + ':' + u.g : ''}</span>${openCell}</button>
           ${open ? `<div class="tfull">${stMatches(t, mine, who)}</div>` : ''}`;
       }).join('')}</div>
       ${list.length > 5 ? `<button class="link" data-act="stAll" data-id="games">${S.st.all.games ? 'Свернуть' : `Все ${list.length}`}</button>` : ''}`;
@@ -1498,9 +1500,9 @@
     };
     const head = mode !== 'one' ? 'Кто с кем' : rivals ? 'Соперник' : 'Напарник';
     const shown = S.st.all[scope + S.st.kind] ? rows : rows.slice(0, 8);
-    return `${seg}${many}<div class="tt people" style="grid-template-columns:minmax(56px,1fr) auto auto${' auto'.repeat(shares.length)}"><span class="h l">${head}</span>${sortHead(scope, 'n', 'В-Н-П', cur)}${sortHead(scope, 'win', wrHead(win), cur)}${shares.map((k) => sortHead(scope, k, wrHead(k), cur)).join('')}
+    return `${seg}${many}<div class="tt people" style="grid-template-columns:minmax(56px,1fr) auto auto${' auto'.repeat(shares.length + (mode === 'one'))}"><span class="h l">${head}</span>${sortHead(scope, 'n', 'В-Н-П', cur)}${sortHead(scope, 'win', wrHead(win), cur)}${shares.map((k) => sortHead(scope, k, wrHead(k), cur)).join('')}${mode === 'one' ? '<span class="h"></span>' : ''}
       ${shown.map((x) => `<${mode === 'one' ? `button class="trow${x.few ? ' few' : ''}" data-act="stWho" data-id="${esc(x.key)}"` : `div class="trow${x.few ? ' few' : ''}"`}>${nameCell(x.key)}
-        <span class="r">${x.wdl}</span><span class="r pc">${pct(x.win)}</span>${shares.map((k) => `<span class="r">${x[k] == null ? '' : pct(x[k])}</span>`).join('')}</${mode === 'one' ? 'button' : 'div'}>`).join('')}</div>
+        <span class="r">${x.wdl}</span><span class="r pc">${pct(x.win)}</span>${shares.map((k) => `<span class="r">${x[k] == null ? '' : pct(x[k])}</span>`).join('')}${mode === 'one' ? goCell : ''}</${mode === 'one' ? 'button' : 'div'}>`).join('')}</div>
       ${rows.length > 8 ? `<button class="link" data-act="stAll" data-id="${scope + S.st.kind}">${S.st.all[scope + S.st.kind] ? 'Свернуть' : `Все ${rows.length}`}</button>` : ''}`;
   }
 
@@ -1756,10 +1758,10 @@
         win: ms.length ? unitOf(ms, win).rate : null, sh: share && ms.length ? unitOf(ms, share).rate : null };
     }), cur);
     const me = (tgPlayer(S.me.id) || {}).id;
-    const table = `<div class="tt rtab"><span class="h l">#</span><span class="h l">Игрок</span>${sortHead('rating', 'now', 'Сейчас', cur)}${sortHead('rating', 'd', 'Изм.', cur)}${sortHead('rating', 'n', 'Т', cur)}${sortHead('rating', 'win', wrHead(win), cur)}${share ? sortHead('rating', 'sh', wrHead(share), cur) : '<span class="h"></span>'}
+    const table = `<div class="tt rtab"><span class="h l">#</span><span class="h l">Игрок</span>${sortHead('rating', 'now', 'Сейчас', cur)}${sortHead('rating', 'd', 'Изм.', cur)}${sortHead('rating', 'n', 'Т', cur)}${sortHead('rating', 'win', wrHead(win), cur)}${share ? sortHead('rating', 'sh', wrHead(share), cur) : '<span class="h"></span>'}<span class="h"></span>
       ${rows.map((x) => `<span class="n${x.few ? ' few' : ''}"><b>${endRank[x.p]}</b>${x.mv ? `<small class="mv ${x.mv > 0 ? 'up' : 'dn'}">${x.mv > 0 ? '↑' + x.mv : '↓' + -x.mv}</small>` : ''}</span><button class="trow${x.few ? ' few' : ''}" data-act="rtWho" data-id="${esc(x.p)}">
         <span class="tn row" style="gap:6px">${avaHtml(player(x.p), 24)}<b class="${x.p === me ? 'me' : ''}">${esc(name(x.p))}</b></span><span class="r pc">${n2(x.now)}</span>
-        <span class="r ${x.d == null ? '' : toneCls(x.d)}">${x.d == null ? '' : sgn(x.d)}</span><span class="r">${x.n || ''}</span><span class="r">${x.win == null ? '' : pct(x.win)}</span><span class="r">${x.sh == null ? '' : pct(x.sh)}</span></button>`).join('')}</div>`;
+        <span class="r ${x.d == null ? '' : toneCls(x.d)}">${x.d == null ? '' : sgn(x.d)}</span><span class="r">${x.n || ''}</span><span class="r">${x.win == null ? '' : pct(x.win)}</span><span class="r">${x.sh == null ? '' : pct(x.sh)}</span>${goCell}</button>`).join('')}</div>`;
     const all = ratingAll().R, top = Object.keys(all).sort((a, b) => all[b] - all[a])[0];
     const head = boardHead('Рейтинг', `${cnt(Object.keys(all).length, 'игрок', 'игрока', 'игроков')}, ${cnt(steps.length, 'турнир', 'турнира', 'турниров')}, лидер ${name(top)}\u00a0${n2(E.levelOf(all[top]))}`, 'rating', `<svg viewBox="0 0 120 198" aria-hidden="true">${medalBody(1, 'SALO ★ PADEL ★ SALO ★ PADEL ★')}</svg>`);
     return `<div class="st">${head}${rtFilters(steps, k1)}<div class="card"><div class="row"><h3 class="grow">Рейтинг</h3>${info('rtable')}</div>${table}</div>${one ? '' : placesGrid(tours, rows, me)}</div>`;
@@ -1878,10 +1880,10 @@
   function rateSection(t, ts) {
     const rows = ts.step.rows, ids = Object.keys(rows).sort((a, b) => rows[b].res - rows[a].res);
     return `<div class="rsec"><div class="row"><h3 class="grow">Рейтинг за турнир</h3>${info((ts.rated ? '' : 'Турнир ещё идёт: так изменится рейтинг, если закончить сейчас\n') + '«На»: на сколько сыгран турнир\n' + (ts.step.pairs ? 'Постоянные пары: в паре силу не разделить, всем в паре поровну, на сколько пара сыграла выше или ниже своего среднего рейтинга\n' : '') + 'Нажми на строку, чтобы увидеть расчёт')}</div>
-      <div class="rtt"><span class="h">Игрок</span><span class="h r">На</span><span class="h r">Рейтинг</span><span class="h r">Изм.</span>
+      <div class="rtt"><span class="h">Игрок</span><span class="h r">На</span><span class="h r">Рейтинг</span><span class="h r">Изм.</span><span class="h"></span>
       ${ids.map((p) => {
         const q = rows[p], key = t.id + '|' + p, open = S.tro === key, a = E.levelOf(q.after), d = r2(a) - r2(E.levelOf(q.before));
-        return `<button class="rtr${open ? ' on' : ''}" data-act="trOpen" data-id="${esc(key)}" aria-expanded="${open}"><span class="rw">${avaHtml(player(p), 22)}<span>${esc(name(p))}</span></span><span class="r"><b>${n2(E.levelOf(q.res))}</b></span><span class="r">${n2(a)}</span><span class="r ${q.isNew ? '' : toneCls(d)}">${q.isNew ? 'первый' : sgn(d)}</span></button>${open ? rateExplain(ts.step, p) : ''}`;
+        return `<button class="rtr${open ? ' on' : ''}" data-act="trOpen" data-id="${esc(key)}" aria-expanded="${open}"><span class="rw">${avaHtml(player(p), 22)}<span>${esc(name(p))}</span></span><span class="r"><b>${n2(E.levelOf(q.res))}</b></span><span class="r">${n2(a)}</span><span class="r ${q.isNew ? '' : toneCls(d)}">${q.isNew ? 'первый' : sgn(d)}</span>${openCell}</button>${open ? rateExplain(ts.step, p) : ''}`;
       }).join('')}</div></div>`;
   }
 

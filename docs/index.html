@@ -66,7 +66,9 @@
   .item:last-child { border-bottom: 0; }
   .tap { cursor: pointer; }
   .ic { width: 24px; height: 24px; flex: none; display: grid; place-content: center; border-radius: 50%; background: var(--brand-soft); color: var(--link); }
-  .ic svg { display: block; width: 11px; height: 11px; transition: transform .15s; } [aria-expanded="true"] > .ic svg { transform: rotate(180deg); }
+  .ic svg { display: block; width: 11px; height: 11px; transition: transform .15s; } [aria-expanded="true"] > .ic svg, [aria-expanded="true"] > .go .ic svg { transform: rotate(180deg); }
+  .ic.sm { width: 18px; height: 18px; } .ic.sm svg { width: 9px; height: 9px; }
+  .st .trow > .go, .rtr > .go { justify-content: flex-end; padding-left: 6px; }
   h2 { margin: 0 0 12px; font-size: 23px; line-height: 28px; }
   h3 { margin: 4px 0 8px; font-size: 17px; line-height: 22px; }
   button { font: inherit; border: 0; cursor: pointer; }
@@ -402,7 +404,7 @@
   .mt .sum { display: block; white-space: normal; text-align: left; grid-column: 1 / -1; color: var(--hint); font-size: 12px; }
   .rsec { margin-top: 16px; display: grid; gap: 8px; }
   .rsec h3 { margin: 0; font-size: 17px; }
-  .rtt { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; }
+  .rtt { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto auto; }
   .rtt .h { font-size: 13px; color: var(--hint); font-weight: 600; padding: 0 0 6px 10px; } .rtt .h:first-child { padding-left: 0; }
   .rtt .r { text-align: right; justify-content: flex-end; }
   .rtr { display: contents; color: var(--text); font: inherit; text-align: left; }
@@ -410,7 +412,7 @@
   .rtr > span:first-child { padding-left: 0; min-width: 0; }
   .rtr.on > span { color: var(--link); }
   .rw { gap: 6px; } .rw > span { overflow: hidden; text-overflow: ellipsis; }
-  .st .tt.games { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+  .st .tt.games { grid-template-columns: minmax(0, 1fr) auto auto auto auto; }
   .st .tt .h { position: relative; display: flex; justify-content: flex-end; align-self: end; padding: 0 0 10px 6px; background: none; color: var(--hint); font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; }
   .st .tt .h.l { justify-content: flex-start; padding-left: 0; }
   .st .tt .h.on { color: var(--link); }
@@ -531,7 +533,9 @@
   .pasthd { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 12px 16px; color: var(--text); font-size: 16px; font-weight: 700; text-align: left; }
   .ann.past .dt { background: var(--bg2); color: var(--hint); }
   .ann.past.go .ah { background: var(--past); } .ann.past.go .dt { background: rgba(255, 255, 255, .18); color: #fff; } .ann.past.go .tag { color: #5a6472; }
-  .st .tt.rtab { grid-template-columns: auto minmax(72px, 1fr) auto auto auto auto auto; }
+  .st .tt.rtab { grid-template-columns: auto minmax(68px, 1fr) auto auto auto auto auto auto; }
+  .st .tt.rtab .r, .st .tt.rtab .h:not(.l), .st .tt.rtab .trow > .go { padding-left: 4px; }
+  .st .tt.mgames .r .ic { margin-left: 6px; }
   .st .tt.rtab > .n { flex-direction: column; align-items: flex-start; justify-content: center; padding-right: 5px; } .st .tt.rtab > .n b { font-weight: 400; color: var(--hint); }
   .st .tt.plc .c { display: grid; place-items: center; font-weight: 600; color: var(--hint); font-variant-numeric: tabular-nums; }
   .st .tt.plc .tn, .st .tt.plc .h.l { position: sticky; left: 0; z-index: 1; background: var(--card); }
@@ -584,12 +588,12 @@
   .mx .mh { display: grid; place-items: center; min-height: 40px; padding: 0; background: none; border-radius: 50%; } .mx .mh .ava { font-size: 12px; } .mx .mh.on .ava { box-shadow: 0 0 0 2px var(--btn); }
   .mx .mc { height: 40px; display: grid; place-items: center; border-radius: 7px; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .mx .mc.dim { opacity: .35; }
-  .st .tt.mgames { grid-template-columns: auto auto auto auto auto auto; column-gap: 4px; }
+  .st .tt.mgames { grid-template-columns: auto auto auto auto auto auto; column-gap: 0; }
   .st .tt.mgames .trow > span:first-child, .st .tt.mhist2 .trow > span:first-child { padding-right: 6px; white-space: nowrap; }
-  .st .tt.mppl { grid-template-columns: minmax(0, 1fr) auto auto; margin-top: 14px; }
+  .st .tt.mppl { grid-template-columns: minmax(0, 1fr) auto auto auto; margin-top: 14px; }
   .st .tt.mhist2 { grid-template-columns: auto minmax(0, 1fr) auto; }
   .st .tt.mhist2 .trow > span:first-child { padding-right: 10px; }
-  .st .tt.aev { grid-template-columns: auto minmax(0, 1fr) auto auto; margin-top: 8px; }
+  .st .tt.aev { grid-template-columns: auto minmax(0, 1fr) auto auto auto; margin-top: 8px; }
   .st .tt.aev .trow > span:first-child { padding-right: 10px; white-space: nowrap; }
   .pchip { padding: 3px 9px; border-radius: 10px; font-size: 12px; font-weight: 700; background: rgba(250, 116, 45, .16); color: var(--warn); }
   .pchip.on { background: rgba(14, 126, 37, .14); color: var(--ok); }
@@ -635,8 +639,8 @@
 <div id="toast"></div>
 <div id="sheet" class="sheet" hidden></div>
 <!-- ?v= меняем при каждой выкладке: иначе телефон может взять старые скрипты из кэша -->
-<script src="engine.js?v=96"></script>
-<script src="cards.js?v=96"></script>
-<script src="app.js?v=96"></script>
+<script src="engine.js?v=97"></script>
+<script src="cards.js?v=97"></script>
+<script src="app.js?v=97"></script>
 </body>
 </html>
