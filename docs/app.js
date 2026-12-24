@@ -1385,6 +1385,41 @@
   const over = (t) => { const x = byId(S.tournaments, t.id); return !!x && (x.finished || x.date < todayIso()); };
   // Пробковая доска: медали за 1-3 места, билетики за остальные. Стрелками по одному турниру, новый падает сверху
   const JIT = [-3, 2, -1.5, 3, -2.5, 1.5, 2.5, -2], TICK = { 1: 'var(--gold)', 2: 'var(--silver)', 3: 'var(--bronze)' };
+  const SPARKS = [[6, 58, 16, 0], [88, 52, 22, -.7], [16, 92, 12, -1.4], [90, 90, 14, -.4], [26, 40, 10, -1.9], [74, 36, 12, -1.1]];
+  const flyFrom = (fly, from) => {
+    const a = from.querySelector('svg').getBoundingClientRect(), b = fly.querySelector('svg').getBoundingClientRect();
+    return `translate(${a.left + a.width / 2 - b.left - b.width / 2}px, ${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${a.width / b.width}) rotate(${from.style.getPropertyValue('--r')})`;
+  };
+  function medalShow(v) {
+    const [id, ps] = v.split('|'), p = Number(ps), t = byId(S.tournaments, id), from = [...document.querySelectorAll('.cork .it')].find((x) => x.dataset.id === v);
+    if (!t || document.querySelector('.mshow')) return;
+    const [yy, mm, dd] = t.date.split('-').map(Number), still = matchMedia('(prefers-reduced-motion: reduce)').matches, el = document.createElement('div');
+    const art = p <= 3 ? `<svg viewBox="0 0 120 198" aria-hidden="true"><linearGradient id="shg"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><clipPath id="msh"><circle cx="60" cy="152" r="42"/></clipPath>${medalBody(p, medalRing(t.format, t.date))}<g clip-path="url(#msh)"><rect class="shn" x="0" y="96" width="26" height="120" fill="url(#shg)"/></g></svg>` : ticketSvg(p, t.format, t.date);
+    el.className = 'mshow p' + Math.min(p, 4);
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-label', medalAria(p, t.format, t.date));
+    el.innerHTML = `<button class="mshut" data-act="medalHide" aria-label="Закрыть"></button>
+      <div class="mstage"><span class="rays"></span><span class="mglow"></span><div class="mfly"><div class="msway">${art}</div></div>
+        ${SPARKS.map(([x, y, s, d]) => `<svg class="spk" viewBox="0 0 24 24" style="left:${x}%;top:${y}%;width:${s}px;animation-delay:${d}s" aria-hidden="true"><path d="M12 0l2.6 9.4L24 12l-9.4 2.6L12 24l-2.6-9.4L0 12l9.4-2.6z" fill="#fff"/></svg>`).join('')}</div>
+      <div class="mcap"><b>${esc(numbered(t, t.name || E.FORMATS[t.format].title))}</b><span class="mtags"><span class="mtag pl">${p}-е место</span>${t.name ? `<span class="mtag">${esc(E.FORMATS[t.format].title)}</span>` : ''}<span class="mtag">${dd} ${C.MONTHS[mm - 1]} ${yy}</span></span></div>`;
+    document.body.appendChild(el);
+    el._from = from;
+    if (from && !still) {
+      el.querySelector('.mfly').animate([{ transform: flyFrom(el.querySelector('.mfly'), from) }, { transform: 'none' }], { duration: 750, easing: 'cubic-bezier(.2, 1.2, .35, 1)' });
+      from.style.visibility = 'hidden';
+    }
+    if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+    el.querySelector('.mshut').focus();
+  }
+  function medalHide() {
+    const el = document.querySelector('.mshow:not(.out)');
+    if (!el) return;
+    const fly = el.querySelector('.mfly'), from = el._from && el._from.isConnected ? el._from : null, done = () => { el.remove(); if (el._from) el._from.style.visibility = ''; };
+    el.classList.add('out');
+    fly.getAnimations().forEach((a) => a.cancel());
+    if (!from || matchMedia('(prefers-reduced-motion: reduce)').matches) return el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' }).finished.then(done);
+    fly.animate([{ transform: 'none' }, { transform: flyFrom(fly, from) }], { duration: 420, easing: 'cubic-bezier(.5, 0, .75, .2)', fill: 'forwards' }).finished.then(done);
+  }
   function stMedals(who, all) {
     const mine = all.filter((t) => t.kind === 'tour' && t.places[who] != null && over(t));
     if (!mine.length) return '';
@@ -1395,7 +1430,7 @@
     S.bAnim = false;
     const its = items.slice(0, upto + 1).map((t, k) => {
       const p = t.places[who], f = cols > 1 ? (k % cols) / (cols - 1) : 0, top = Math.floor(k / cols) * 176 + 16 + (p > 3 ? 14 : 0);
-      return `<div class="it${p > 3 ? ' tk' : ''}${anim && k === upto ? ' drop' : ''}" style="left:min(${(k % cols) * 104}px, calc((100% - 96px) * ${f.toFixed(3)}));top:${top}px;--r:${JIT[k % JIT.length]}deg;z-index:${k + 1}">${p <= 3 ? medalSvg(p, t.format, t.date) : ticketSvg(p, t.format, t.date)}</div>`;
+      return `<button class="it${p > 3 ? ' tk' : ''}${anim && k === upto ? ' drop' : ''}" data-act="medalShow" data-id="${esc(t.id + '|' + p)}" aria-label="${esc(medalAria(p, t.format, t.date))}" style="left:min(${(k % cols) * 104}px, calc((100% - 96px) * ${f.toFixed(3)}));top:${top}px;--r:${JIT[k % JIT.length]}deg;z-index:${k + 1}">${p <= 3 ? medalSvg(p, t.format, t.date) : ticketSvg(p, t.format, t.date)}</button>`;
     }).join('');
     const cur = items[upto], seg = both ? `<div class="seg small">${[['month', MONTH[Number(month.slice(5)) - 1]], ['all', 'Всё время']].map(([k, l]) => `<button class="${scope === k ? 'on' : ''}" data-act="bScope" data-id="${k}">${l[0].toUpperCase() + l.slice(1)}</button>`).join('')}</div>` : '';
     return `<div class="card"><div class="row"><h3 class="grow">Медали</h3>${seg}${info('medals')}</div>
@@ -1490,7 +1525,8 @@
     const keys = Object.keys(by), scope = rivals ? 'rivals' + mode : mode === 'one' ? 'partners' : 'partners' + mode;
     const seg = `<div class="seg small">${(rivals ? RMODES : PMODES).map(([k, t]) => `<button class="${mode === k ? 'on' : ''}" data-act="${rivals ? 'stRmode' : 'stPmode'}" data-id="${k}">${t}</button>`).join('')}</div>`;
     if (!keys.length) return seg + '<div class="hint">С такими фильтрами никого. Выбери период подлиннее или другой счёт</div>';
-    const win = winUnit(ms), shares = unitsOf(ms).filter(isShare), cur = S.st.psort[scope] || (S.st.psort[scope] = { k: 'win', dir: rivals ? 1 : -1 });
+    const win = winUnit(ms), cur = S.st.psort[scope] || (S.st.psort[scope] = { k: 'win', dir: rivals ? 1 : -1 });
+    let shares = unitsOf(ms).filter(isShare);
     const rows = sortRows(keys.map((key) => {
       const l = by[key], x = unitOf(l, 'rounds'), row = { key, n: l.length, few: l.length < E.MIN_MATCHES, wdl: wdl3(x), win: unitOf(l, win).rate };
       shares.forEach((k) => { const u = unitOf(l, k); row[k] = u.n ? u.rate : null; });
@@ -1505,7 +1541,8 @@
     };
     const head = mode !== 'one' ? 'Кто с кем' : rivals ? 'Соперник' : 'Напарник';
     const shown = S.st.all[scope + S.st.kind] ? rows : rows.slice(0, 8);
-    return `${seg}${many}<div class="tt people" style="grid-template-columns:minmax(56px,1fr) auto auto${' auto'.repeat(shares.length + (mode === 'one'))}"><span class="h l">${head}</span>${sortHead(scope, 'n', 'В-Н-П', cur)}${sortHead(scope, 'win', wrHead(win), cur)}${shares.map((k) => sortHead(scope, k, wrHead(k), cur)).join('')}${mode === 'one' ? '<span class="h"></span>' : ''}
+    shares = shares.filter((k) => shown.some((x) => x[k] != null));
+    return `${seg}${many}<div class="tt people${mode === 'one' ? '' : ' duo'}" style="grid-template-columns:minmax(56px,1fr) auto auto${' auto'.repeat(shares.length + (mode === 'one'))}"><span class="h l">${head}</span>${sortHead(scope, 'n', 'В-Н-П', cur)}${sortHead(scope, 'win', wrHead(win), cur)}${shares.map((k) => sortHead(scope, k, wrHead(k), cur)).join('')}${mode === 'one' ? '<span class="h"></span>' : ''}
       ${shown.map((x) => `<${mode === 'one' ? `button class="trow${x.few ? ' few' : ''}" data-act="stWho" data-id="${esc(x.key)}"` : `div class="trow${x.few ? ' few' : ''}"`}>${nameCell(x.key)}
         <span class="r">${x.wdl}</span><span class="r pc">${pct(x.win)}</span>${shares.map((k) => `<span class="r">${x[k] == null ? '' : pct(x[k])}</span>`).join('')}${mode === 'one' ? goCell : ''}</${mode === 'one' ? 'button' : 'div'}>`).join('')}</div>
       ${rows.length > 8 ? `<button class="link" data-act="stAll" data-id="${scope + S.st.kind}">${S.st.all[scope + S.st.kind] ? 'Свернуть' : `Все ${rows.length}`}</button>` : ''}`;
@@ -1714,7 +1751,7 @@
         return `<button class="rrow${me}${open ? ' on' : ''}" data-act="rOpen" data-id="${esc(key)}" aria-expanded="${open}">${lead}<span class="rd">${q.isNew ? `<small>первый рейтинг ${n2(a)}</small>` : `<b class="${toneCls(d)}">${sgn(d)}</b><small>${n2(b)} → ${n2(a)}</small>`}</span>${openIc}</button>${open ? rateExplain(cur, p) : ''}`;
       }).join('');
     }
-    return `<div class="card rt"><div class="row rhead"><h3>Рейтинг</h3><b class="rnum">${n2(lv(who))}</b><span class="grow"></span>
+    return `<div class="card rt"><div class="row rhead"><h3 class="rnum">Рейтинг <b>${n2(lv(who))}</b></h3><span class="grow"></span>
         <button class="dd${sel.length ? ' on' : ''}" data-act="rPick" aria-expanded="${!!st.rpick}">${sel.length ? 'Сравнить: ' + sel.length : 'Сравнить'} ${caret}</button>${info('rating')}</div>
       <div class="tr">Доверие ${Math.round(Math.min(1, nt / E.RATING.trust) * 100)}%: ${nt < E.RATING.trust ? nt + ' из ' + E.RATING.trust : nt} ${E.plural(nt < E.RATING.trust ? E.RATING.trust : nt, 'турнир', 'турнира', 'турниров')}</div>
       ${pick}${legend ? `<div class="rleg">${legend}</div>` : ''}${svg}
@@ -1952,7 +1989,7 @@
   const MSPOT = [[33.5, 26.3], [33.5, 73.7], [66.9, 26.3], [66.9, 73.7]];
   const miniCourt = (left, right) => {
     const four = [left[0], left[1], right[0], right[1]], key = four.join(',');
-    return `<span class="mct">${COURT_SVG}${four.map((id, k) => (id ? `<button class="mp${k % 2 ? ' lo' : ''}${S.mctWho === key + ':' + k ? ' on' : ''}" style="left:${MSPOT[k][0]}%;top:${MSPOT[k][1]}%" data-act="mctWho" data-id="${esc(key + ':' + k)}" aria-label="${esc(name(id))}">${avaHtml(player(id), 24)}${S.mctWho === key + ':' + k ? `<span class="nm">${esc(name(id))}</span>` : ''}</button>` : '')).join('')}</span>`;
+    return `<span class="mct">${COURT_SVG}${four.map((id, k) => (id ? `<button class="mp${k % 2 ? ' lo' : ''}${k === 0 ? ' me' : ''}${S.mctWho === key + ':' + k ? ' on' : ''}" style="left:${MSPOT[k][0]}%;top:${MSPOT[k][1]}%" data-act="mctWho" data-id="${esc(key + ':' + k)}" aria-label="${esc(name(id))}">${avaHtml(player(id), 30)}${S.mctWho === key + ':' + k ? `<span class="nm">${esc(name(id))}</span>` : ''}</button>` : '')).join('')}</span>`;
   };
   function courtHtml(t, m, ri, mi, edit) {
     const bad = E.scoreIssue(t.scoring, m.sa, m.sb), sel = (id) => S.pick && S.pick.ri === ri && (S.pick.id === id || S.pick.id2 === id);
@@ -2067,7 +2104,7 @@
       const share = S.me.admin && S.chat && r.matches.some((m) => m.sa != null && m.sb != null);
       const tools = [share ? `<button class="btn ghost small" data-act="sendRound" data-id="${ri}">Итог в чат</button>` : '', edit && !f.pairs ? `<button class="btn ghost small" data-act="editRound" data-id="${ri}">Состав</button>` : '',
         edit && nR > 1 && !scored(r) ? `<button class="btn ghost small" data-act="dropRound" data-id="${ri}">Удалить</button>` : ''].join('');
-      return `<div class="card"><div class="rnav"><button class="arr" data-act="tRound" data-id="-1" aria-label="Матч раньше"${ri > 0 ? '' : ' disabled'}>‹</button><span class="grow"><b>Матч ${ri + 1} из ${nR}</b>${time ? `<small>${time}</small>` : ''}</span><button class="arr" data-act="tRound" data-id="1" aria-label="Матч позже"${last ? ' disabled' : ''}>›</button></div>
+      return `<div class="card"><div class="rnav"><button class="arr" data-act="tRound" data-id="-1" aria-label="Матч раньше"${ri > 0 ? '' : ' disabled'}>‹</button><span class="grow"><b>Матч ${ri + 1} из ${nR}</b>${time ? `<small>${time}</small>` : ''}<span class="mbar${nR > 24 ? ' solid' : ''}" aria-hidden="true">${nR > 24 ? `<i class="on" style="width:${((ri + 1) / nR) * 100}%"></i>` : t.rounds.map((_, i) => `<i${i <= ri ? ' class="on"' : ''}></i>`).join('')}</span></span><button class="arr" data-act="tRound" data-id="1" aria-label="Матч позже"${last ? ' disabled' : ''}>›</button></div>
         ${tools ? `<div class="btns" style="justify-content:center">${tools}</div>` : ''}
         ${r.matches.map((m, mi) => courtHtml(t, m, ri, mi, edit)).join('')}
         ${r.rest.length ? `<div class="rest"><span class="hint">Отдыхают:</span>${r.rest.map((id) => personHtml(ri, id, edit, 'span')).join('')}</div>` : ''}
@@ -3035,6 +3072,7 @@
     stKind: (k) => { Object.assign(S.st, { kind: k, sub: k === 'tour' ? 'partners' : 'results', open: '', score: '', tour: '' }); render(); },
     bScope: (k) => { Object.assign(S.st, { bscope: k, bupto: null }); render(); },
     bStep: (n) => { const b = document.querySelectorAll('.bnav .tick'), cur = [...b].findIndex((x) => x.classList.contains('on')); S.st.bupto = Math.max(0, Math.min(b.length - 1, cur + Number(n))); S.bAnim = Number(n) > 0; render(); },
+    medalShow, medalHide,
     bTo: (k) => { S.bAnim = Number(k) > ([...document.querySelectorAll('.bnav .tick')].findIndex((x) => x.classList.contains('on'))); S.st.bupto = Number(k); render(); },
     stSub: (k) => { S.st.sub = k; render(); },
     stOpen: (id) => { S.st.open = S.st.open === id ? '' : id; render(); },
