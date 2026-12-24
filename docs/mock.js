@@ -64,6 +64,8 @@
     make('tC', 'Пары, вторник', day(0), 'roundrobin', ADMIN, 2, { editors: ['51'], event: ev.id, scoring: { type: 'games', target: 6, deuce: 'star' } });
     // start и minutes как в турнирах первой версии страницы
     make('tD', 'Октябрьский', day(40), 'americano', ADMIN, 7, { roundsPlanned: 7, start: '09:30', minutes: 11 });
+    // ещё шесть прошедших: в «Местах по турнирам» столбцов больше, чем влезает, таблица листается вбок
+    [17, 21, 24, 28, 31, 35].forEach((n, i) => make('tP' + i, '', day(n), i % 2 ? 'mexicano' : 'americano', ADMIN, 7, { roundsPlanned: 7 }));
     // «+ Игра»: три постоянные пары на одном корте, шесть матчей по 6 геймов
     const g = { id: 'tE', name: 'Вечерняя игра', date: day(3), format: 'game', mode: 'fixed', courts: 1, players: ids.slice(0, 6), pairs: [ids.slice(0, 2), ids.slice(2, 4), ids.slice(4, 6)], scoring: { type: 'games', target: 6 }, double: false, rounds: [] };
     E.generate(g);

@@ -534,6 +534,9 @@
   .st .tt.rtab { grid-template-columns: auto minmax(72px, 1fr) auto auto auto auto auto; }
   .st .tt.rtab > .n { flex-direction: column; align-items: flex-start; justify-content: center; padding-right: 5px; } .st .tt.rtab > .n b { font-weight: 400; color: var(--hint); }
   .st .tt.plc .c { display: grid; place-items: center; font-weight: 600; color: var(--hint); font-variant-numeric: tabular-nums; }
+  .st .tt.plc .tn, .st .tt.plc .h.l { position: sticky; left: 0; z-index: 1; background: var(--card); }
+  .st .tt.plc .h.l { align-self: stretch; align-items: flex-end; }
+  .st .tt.plc.more .tn, .st .tt.plc.more .h.l { box-shadow: 8px 0 8px -8px rgba(0, 0, 0, .35); }
   .st .tt.plc .h .link { padding: 0; min-height: 0; font-size: 11px; line-height: 13px; font-weight: 600; text-align: center; }
   .podl .pp small { color: var(--hint); font-size: 13px; line-height: 16px; font-variant-numeric: tabular-nums; }
   .st .tt.rtab .mv { font-size: 11px; line-height: 13px; font-weight: 700; color: var(--hint); } .st .tt.rtab .mv.up { color: var(--ok); } .st .tt.rtab .mv.dn { color: var(--danger); } .st .tt.rtab .mv.nw { color: var(--link); }
@@ -632,8 +635,8 @@
 <div id="toast"></div>
 <div id="sheet" class="sheet" hidden></div>
 <!-- ?v= меняем при каждой выкладке: иначе телефон может взять старые скрипты из кэша -->
-<script src="engine.js?v=95"></script>
-<script src="cards.js?v=95"></script>
-<script src="app.js?v=95"></script>
+<script src="engine.js?v=96"></script>
+<script src="cards.js?v=96"></script>
+<script src="app.js?v=96"></script>
 </body>
 </html>

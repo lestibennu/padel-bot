@@ -1771,7 +1771,7 @@
     if (ts.length < 2) return '';
     const ps = rows.filter((x) => !x.few);
     return `<div class="card"><div class="row"><h3 class="grow">Места по турнирам</h3>${info('rplaces')}</div>
-      <div class="tt plc" style="grid-template-columns:minmax(96px, 1fr) repeat(${ts.length}, 38px)"><span class="h l">Игрок</span>${ts.map((t) => `<span class="h"><button class="link" data-act="openTour" data-id="${esc(t.id)}">${day(t.date).replace(' ', '<br>')}</button></span>`).join('')}
+      <div class="tt plc" style="grid-template-columns:minmax(96px, 1fr) repeat(${ts.length}, 38px)"><span class="h l">Игрок</span>${ts.map((t) => `<span class="h c"><button class="link" data-act="openTour" data-id="${esc(t.id)}">${day(t.date).replace(' ', '<br>')}</button></span>`).join('')}
         ${ps.map((x) => `<div class="trow"><span class="tn row" style="gap:6px">${avaHtml(player(x.p), 22)}<b class="${x.p === me ? 'me' : ''}">${esc(name(x.p))}</b></span>${ts.map((t) => { const k = t.places[x.p]; return `<span class="c">${k == null ? '' : k <= 3 ? medalDisc(k, medalRing(t.format, t.date), 24, medalAria(k, t.format, t.date)) : k}</span>`; }).join('')}</div>`).join('')}</div></div>`;
   }
 
@@ -2512,6 +2512,11 @@
     document.querySelectorAll('.dock button').forEach((b) => {
       b.classList.toggle('on', b.dataset.tab === S.tab);
       b.hidden = !S.me.admin && b.dataset.tab === 'admin';
+    });
+    // «Места по турнирам»: даты слева направо, открываем на последних; что раньше, листается вбок под закреплёнными именами
+    document.querySelectorAll('.tt.plc').forEach((t) => {
+      t.scrollLeft = t.scrollWidth;
+      t.classList.toggle('more', t.scrollWidth > t.clientWidth);
     });
     if (S.view && S.view.type === 'tour') {
       const b = document.querySelector('[data-act=nextRound]');
