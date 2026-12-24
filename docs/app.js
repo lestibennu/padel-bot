@@ -186,7 +186,8 @@
       <text font-size="8" font-weight="700" fill="${ink}" ${font}><textPath href="#mring" textLength="200" lengthAdjust="spacing">${esc(ring)}</textPath></text>
       <text x="60" y="158.8" text-anchor="middle" font-size="17" font-weight="800" letter-spacing="1.4" fill="#fff" fill-opacity=".55" ${font}>SALO</text>
       <text x="60" y="158" text-anchor="middle" font-size="17" font-weight="800" letter-spacing="1.4" fill="${ink}" ${font}>SALO</text>
-      <ellipse cx="44" cy="134" rx="15" ry="7" fill="#fff" opacity=".28" transform="rotate(-35 44 134)"/>`;
+      <ellipse cx="44" cy="134" rx="15" ry="7" fill="#fff" opacity=".45" transform="rotate(-35 44 134)"/><ellipse cx="40" cy="138" rx="5" ry="2.2" fill="#fff" opacity=".8" transform="rotate(-35 40 138)"/>
+      <path class="gl" d="M74 128.5l1.1 4.4 4.4 1.1-4.4 1.1-1.1 4.4-1.1-4.4-4.4-1.1 4.4-1.1z" fill="#fff"/>`;
   }
   const medalBody = (p, ring) => `<use href="#mrib"/><rect x="46" y="104" width="28" height="10" rx="2.5" fill="url(#mo${p})" stroke="${METAL[p][0]}"/><rect x="55" y="113" width="10" height="5" rx="1.5" fill="${METAL[p][0]}"/>
       ${discSvg(p, ring)}<use href="#mpin" x="26"/><use href="#mpin" x="94"/>`;
