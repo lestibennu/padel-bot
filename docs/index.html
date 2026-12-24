@@ -173,9 +173,6 @@
   th { color: var(--hint); font-weight: 600; font-size: 13px; line-height: 18px; }
   td.r, th.r { text-align: right; }
   .uneq { color: var(--warn); }
-  .calcn { gap: 8px; margin-top: 4px; }
-  .calcn .btn { width: 52px; padding: 0; font-size: 22px; }
-  .calcn input { width: 76px; text-align: center; }
   .pick { padding: 6px 12px; border-radius: 12px; background: var(--bg2); }
   .pick.sel { outline: 2px solid var(--btn); }
   .pairs .item { gap: 6px; }
@@ -572,6 +569,36 @@
   .roles td { padding: 8px 2px; border-top: 1px solid var(--line2); text-align: center; vertical-align: middle; }
   .roles td:first-child { padding-left: 0; text-align: left; } .roles th:first-child { width: auto; }
   .roles .y { color: var(--ok); font-size: 16px; font-weight: 800; } .roles .n { color: var(--hint); } .roles .w { font-size: 13px; font-weight: 600; }
+  :root { --tc-blue: #0a4fb5; --tc-green: #136b33; --tc-purple: #6b3fb8; --tc-red: #b3261e; --tc-orange: #9a4f00; --tc-pink: #a3245e; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --tc-blue: #8fbaff; --tc-green: #6fd48a; --tc-purple: #c4a5ff; --tc-red: #ff8a80; --tc-orange: #ffb35c; --tc-pink: #ff8cc0; } }
+  :root[data-theme="dark"] { --tc-blue: #8fbaff; --tc-green: #6fd48a; --tc-purple: #c4a5ff; --tc-red: #ff8a80; --tc-orange: #ffb35c; --tc-pink: #ff8cc0; }
+  .dv { display: inline-flex; flex: none; align-items: center; justify-content: center; height: 36px; padding: 0 12px; border-radius: 10px; background: var(--btn2); color: var(--text); font-size: 15px; line-height: 20px; font-weight: 600; white-space: nowrap; }
+  .dv.sq { min-width: 36px; padding: 0 8px; background: var(--btn); color: #fff; } .dv.dst { width: 36px; padding: 0; font-size: 20px; } .dv.dwide { min-width: 108px; }
+  .t-blue { background: rgba(12, 115, 254, .14); color: var(--tc-blue); } .t-green { background: rgba(14, 160, 70, .15); color: var(--tc-green); } .t-purple { background: rgba(130, 80, 230, .15); color: var(--tc-purple); }
+  .t-red { background: rgba(224, 69, 58, .14); color: var(--tc-red); } .t-orange { background: rgba(240, 140, 20, .16); color: var(--tc-orange); } .t-pink { background: rgba(220, 60, 130, .14); color: var(--tc-pink); }
+  .dv.t-green.on { background: var(--tc-green); color: var(--card); }
+  .drow { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 52px; padding: 0; background: none; color: var(--text); text-align: left; } .drow + .drow { border-top: 1px solid var(--line2); }
+  .dk { min-width: 0; color: var(--hint); } .dh { font-size: 17px; line-height: 22px; font-weight: 700; }
+  .ddate { position: relative; cursor: pointer; } .ddate input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; opacity: 0; }
+  .dname { display: flex; align-items: center; gap: 8px; margin-top: 2px; padding-bottom: 4px; border-bottom: 1.5px dashed var(--line); color: var(--hint2); }
+  .dname input { flex: 1; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; font-size: 23px; line-height: 30px; font-weight: 700; } .dname input::placeholder { color: var(--text); opacity: 1; }
+  .dwh { align-items: flex-start; } .dwh h3 { margin: 0; }
+  .dgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 12px; margin-top: 12px; }
+  .dp { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 0; background: none; color: var(--text); }
+  .dp .ava { font-size: 19px; } .dp .nm { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 18px; }
+  .dslot { display: grid; place-content: center; width: 52px; height: 52px; border: 2px dashed var(--line); border-radius: 50%; }
+  .dp.free .nm { color: var(--hint2); } .dp.add .nm { color: var(--link); } .dp.add .dslot { border-color: var(--btn); background: var(--brand-soft); color: var(--link); font-size: 26px; font-weight: 600; }
+  .dx { position: absolute; top: -3px; right: calc(50% - 32px); display: grid; place-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--danger-bg); color: #fff; font-size: 11px; font-weight: 700; box-shadow: 0 0 0 2px var(--card); }
+  .dpick { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line2); } .dpick .dgrid { margin-top: 8px; }
+  .dtags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .card.dfmt { display: block; width: 100%; text-align: left; color: var(--text); } .dfmt > .hint { display: block; margin-top: 2px; text-align: right; }
+  .dws { gap: 8px; padding-left: 6px; } .dstack { display: flex; } .dstack .ava { margin-left: -6px; box-shadow: 0 0 0 2px var(--card); font-size: 11px; } .dstack .ava:first-child { margin-left: 0; }
+  .dstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; } .dstats > span { padding: 8px; border-radius: 10px; background: var(--bg2); } .dstats b { display: block; font-size: 17px; line-height: 22px; }
+  .dwarn { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(240, 140, 20, .14); color: var(--warn); font-size: 13px; line-height: 18px; }
+  .dsh { margin-bottom: 4px; } .dsh h3 { margin: 0; } .dck { width: 20px; color: var(--link); font-weight: 700; text-align: center; }
+  .dcourts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 8px; } .dcourts .dv { height: 48px; font-size: 17px; }
+  .dsw { position: relative; flex: none; width: 44px; height: 26px; border-radius: 13px; background: var(--track); transition: background .15s; } .dsw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: left .15s; }
+  .dsw.on { background: var(--btn); } .dsw.on::after { left: 21px; }
   .pasthd { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 12px 16px; color: var(--text); font-size: 16px; font-weight: 700; text-align: left; }
   .ann.past .dt { background: var(--bg2); color: var(--hint); }
   .ann.past.go .ah { background: var(--past); } .ann.past.go .dt { background: rgba(255, 255, 255, .18); color: #fff; } .ann.past.go .tag { color: #5a6472; }
@@ -692,8 +719,8 @@
 <div id="toast"></div>
 <div id="sheet" class="sheet" hidden></div>
 <!-- ?v= меняем при каждой выкладке: иначе телефон может взять старые скрипты из кэша -->
-<script src="engine.js?v=101"></script>
-<script src="cards.js?v=101"></script>
-<script src="app.js?v=101"></script>
+<script src="engine.js?v=102"></script>
+<script src="cards.js?v=102"></script>
+<script src="app.js?v=102"></script>
 </body>
 </html>
