@@ -157,6 +157,10 @@
   const mayWrite = () => S.me.admin || S.me.played !== false;
   const canManage = (t) => mayWrite() && (S.me.admin || t.owner === S.me.id);
   const canEdit = (t) => mayWrite() && (canManage(t) || (t.editors || []).includes(S.me.id));
+  // почему нельзя: кнопка остаётся на виду и по нажатию объясняет, вместо молчащей серой
+  const NEW_LATER = 'Создавать турниры и игры можно после первой игры с нами';
+  const scoreWhy = (t) => (t.finished ? (canManage(t) ? 'Турнир завершён. Чтобы поменять счёт, нажми «Вернуть турнир» внизу' : 'Турнир завершён, счёт уже не меняется')
+    : !mayWrite() ? 'Вносить счёт можно после первой игры с нами' : `У тебя нет прав менять счёт. Их даёт автор: ${userName(t.owner)}`);
   const tgPlayer = (tgId) => S.players.find((p) => p.tg_id === String(tgId));
   // каждый, кто открывал «Падел», записан игроком; не нашёлся только организатор, пока его не объединили с ручным игроком
   const userName = (tgId) => (tgPlayer(tgId) || { name: 'организатор' }).name;
@@ -300,7 +304,7 @@
         ${was ? '<span class="tag">Был</span>' : ''}</div>${ids.length ? `<div class="rks"><span class="rkg">${ids.map((id) => avaHtml(player(id), 28)).join('')}</span></div>` : ''}</div></div>`;
     };
     // shortcut: показываем 20 последних, если станет мало, добавить «Показать ещё»
-    const pastHtml = past.length ? `<button class="card pasthd" data-act="annPast" aria-expanded="${!!S.annPast}"><span class="grow">Прошедшие</span><span class="hint">${past.length}</span>${caret}</button>${S.annPast ? past.slice(0, 20).map(pastCard).join('') : ''}` : '';
+    const pastHtml = past.length ? `<button class="card pasthd" data-act="annPast" aria-expanded="${!!S.annPast}"><span class="grow">Прошедшие</span><span class="hint">${past.length}</span>${openIc}</button>${S.annPast ? past.slice(0, 20).map(pastCard).join('') : ''}` : '';
     if (!list.length) return head + '<div class="card hint">Анонс появится здесь, когда организатор его опубликует</div>' + pastHtml;
     return head + list.map((ev) => {
       const ids = going(ev), n = ids.length, [need, hi] = C.capacity(ev), [flag] = C.status(n, need, hi), picks = pollPicks(ev), on = ev.on_card || [0];
@@ -309,7 +313,7 @@
       const top = Math.max(1, ...opts.map((o) => o.who.length));
       const poll = opts.length && ev.poll_id ? `<div class="poll">${opts.map((o) => {
         const key = ev.id + '|' + o.i, open = S.annOpen === key, me1 = myId && o.who.includes(myId);
-        return `<button class="opt${o.go ? '' : ' no'}${me1 ? ' me' : ''}${open ? ' on' : ''}" data-act="annOpt" data-id="${esc(key)}" aria-expanded="${open}"${o.who.length ? '' : ' disabled'}><span class="ot">${esc(o.text[0].toUpperCase() + o.text.slice(1))}</span><span class="bar"><i style="width:${Math.round((o.who.length / top) * 100)}%"></i></span><b>${o.who.length}</b>${o.who.length ? caret : '<span></span>'}</button>
+        return `<button class="opt${o.go ? '' : ' no'}${me1 ? ' me' : ''}${open ? ' on' : ''}" data-act="annOpt" data-id="${esc(key)}" aria-expanded="${open}"${o.who.length ? '' : ' disabled'}><span class="ot">${esc(o.text[0].toUpperCase() + o.text.slice(1))}</span><span class="bar"><i style="width:${Math.round((o.who.length / top) * 100)}%"></i></span><b>${o.who.length}</b>${o.who.length ? openIc : '<span></span>'}</button>
           ${open ? `<div class="whos">${o.who.map((p) => `<span class="chip">${avaHtml(player(p), 24)}${esc(name(p))}</span>`).join('')}</div>` : ''}`;
       }).join('')}</div>` : '';
       return `<div class="card ann${mine ? ' go' : ''}">
@@ -839,14 +843,15 @@
     return `${boardHead('Игры', `${cnt(nt, 'турнир', 'турнира', 'турниров')}${ng ? ' и ' + cnt(ng, 'игра', 'игры', 'игр') : ''}${last ? ', последний раз ' + day(last).replace(' ', '\u00a0') : ''}`, 'ball', HEAD_BALL)}
       <div class="card"><div class="row"><div class="seg big grow" style="margin:0">${[['tour', 'Турниры'], ['game', 'Игры']].map(([k, t]) => `<button class="${kind === k ? 'on' : ''}" data-act="toursKind" data-id="${k}">${t}</button>`).join('')}</div>
           ${info(kind === 'game' ? 'Игра: просто играем, без формата турнира. Пары постоянные или меняются, порядок задаёшь сам, матчи добавляются по ходу. Мест и медалей нет' : 'Турнир: американо, мексиканка, круговой парами, король корта. Расписание составляется само, в таблице места')}</div>
-        ${mayWrite() ? `<div class="btns">${kind === 'game' ? '<button class="btn" data-act="newPlay">+ Игра</button>' : '<button class="btn" data-act="newTour">+ Турнир</button>'}</div>` : '<div class="hint" style="margin-top:12px">Создавать турниры и игры можно после первой игры с нами</div>'}</div>
+        <div class="btns">${mayWrite() ? (kind === 'game' ? '<button class="btn" data-act="newPlay">+ Игра</button>' : '<button class="btn" data-act="newTour">+ Турнир</button>')
+          : `<button class="btn" data-act="deny" data-id="${NEW_LATER}" aria-disabled="true">${kind === 'game' ? '+ Игра' : '+ Турнир'}</button>`}</div></div>
       ${live.map((t) => `<div class="card live tap" data-act="openTour" data-id="${esc(t.id)}"><span class="dot"></span><div class="grow"><b>${esc(E.FORMATS[t.format].title)} идёт</b><div class="hint">Матч ${curRound(t) + 1} из ${t.rounds.length}</div></div><span class="pill">Корты</span></div>`).join('')}
-      ${kind === 'tour' ? (list.length ? list.map((t) => `<div class="card tcard tap" data-act="openTour" data-id="${esc(t.id)}"><div class="row"><b class="tn">${esc(numbered(t, t.name || E.FORMATS[t.format].title))}</b><span class="hint grow">${esc(dateLabel(t.date))}</span><span class="hint">›</span></div>
+      ${kind === 'tour' ? (list.length ? list.map((t) => `<div class="card tcard tap" data-act="openTour" data-id="${esc(t.id)}"><div class="row"><b class="tn">${esc(numbered(t, t.name || E.FORMATS[t.format].title))}</b><span class="hint grow">${esc(dateLabel(t.date))}</span>${goIc}</div>
           ${(t.finished || t.date < todayIso()) && t.rounds.some(scored) ? podLine(t) : `<div class="hint">${esc(progress(t))}${canEdit(t) ? '' : ', только смотреть'}</div>`}</div>`).join('') : '<div class="card hint">Турниров пока нет</div>')
       : `<div class="card">${list.length ? list.map((t) => `<div class="item tap" data-act="openTour" data-id="${esc(t.id)}"><div class="grow"><div class="ttl">${esc(numbered(t, tourTitle(t)))}</div>
           <div class="hint">${esc(dateLabel(t.date))}. ${esc(E.rulesText(t))}</div>
           <div class="hint">${cnt(t.players.length, 'игрок', 'игрока', 'игроков')}, ${isGame(t) ? 'матчей: ' + t.rounds.length : progress(t)}. Автор: ${esc(userName(t.owner))}${canEdit(t) ? '' : ', только смотреть'}</div></div>
-          <div class="hint">›</div></div>`).join('') : '<div class="hint">Игр пока нет</div>'}</div>`}`;
+          ${goIc}</div>`).join('') : '<div class="hint">Игр пока нет</div>'}</div>`}`;
   }
 
   const pct = (x) => Math.round(x * 100) + '%';
@@ -1257,6 +1262,9 @@
   const res = (f, g) => (f > g ? 'w' : f < g ? 'l' : 'd');
   const shift = (iso, days, months) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + days); d.setUTCMonth(d.getUTCMonth() + months); return d.toISOString().slice(0, 10); };
   const caret = '<svg class="caret" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  // нажимаемое: вправо откроется другой экран, вниз раскроется здесь же; голубой кружок с синей стрелкой
+  const chev = (d) => `<span class="ic" aria-hidden="true"><svg viewBox="0 0 10 10"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
+  const goIc = chev('M3.5 1.5 7 5l-3.5 3.5'), openIc = chev('M1.5 3.5 5 7l3.5-3.5');
   const kindName = (t) => (t.kind === 'game' ? 'Игра' : numbered(t, E.FORMATS[t.format].title));
   const scoreText = (t) => E.SCORING[t.scoring].text(t.target);
   const W = { match: ['матч', 'матча', 'матчей'] };
@@ -1696,7 +1704,7 @@
         const lead = `<i style="background:${color(p)}"></i><span class="grow">${esc(name(p))}${m ? medalDisc(m[0], medalRing(m[1].format, m[1].date), 22, medalAria(m[0], m[1].format, m[1].date)) : ''}</span>`;
         if (!q) { const v = was(p); return `<div class="rrow off${me}">${lead}<span class="rd"><b>не был</b><small>${v == null ? 'ещё не играл' : 'рейтинг ' + n2(v)}</small></span></div>`; }
         const b = E.levelOf(q.before), a = E.levelOf(q.after), d = r2(a) - r2(b);
-        return `<button class="rrow${me}${open ? ' on' : ''}" data-act="rOpen" data-id="${esc(key)}" aria-expanded="${open}">${lead}<span class="rd">${q.isNew ? `<small>первый рейтинг ${n2(a)}</small>` : `<b class="${toneCls(d)}">${sgn(d)}</b><small>${n2(b)} → ${n2(a)}</small>`}</span>${caret}</button>${open ? rateExplain(cur, p) : ''}`;
+        return `<button class="rrow${me}${open ? ' on' : ''}" data-act="rOpen" data-id="${esc(key)}" aria-expanded="${open}">${lead}<span class="rd">${q.isNew ? `<small>первый рейтинг ${n2(a)}</small>` : `<b class="${toneCls(d)}">${sgn(d)}</b><small>${n2(b)} → ${n2(a)}</small>`}</span>${openIc}</button>${open ? rateExplain(cur, p) : ''}`;
       }).join('');
     }
     return `<div class="card rt"><div class="row rhead"><h3>Рейтинг</h3><b class="rnum">${n2(lv(who))}</b><span class="grow"></span>
@@ -1944,7 +1952,7 @@
     const who = (id, k) => (id ? `<${edit ? 'button' : 'span'} class="cp${sel(id) ? ' sel' : ''}" style="left:${SPOT[k][0]}%;top:${SPOT[k][1]}%"${edit ? ` data-act="pickSwap" data-id="${ri}|${esc(id)}"` : ''}>${avaHtml(player(id), 34)}<span class="nm">${esc(name(id))}</span></${edit ? 'button' : 'span'}>` : '');
     const plate = (side) => {
       const v = side === 'a' ? m.sa : m.sb, o = side === 'a' ? m.sb : m.sa, cls = v == null ? 'none' : o != null && v < o ? 'lost' : 'won';
-      return `<button class="sc ${side} ${cls}${bad && bad.level === 'error' ? ' bad' : ''}" data-act="scoreOpen" data-id="${ri}:${mi}:${side}"${edit ? '' : ' disabled'} aria-label="Корт ${m.court}, ${esc((side === 'a' ? m.a : m.b).map(name).join(' и '))}: ${v == null ? 'ввести счёт' : v}">${v == null ? '–' : v}</button>`;
+      return `<button class="sc ${side} ${cls}${bad && bad.level === 'error' ? ' bad' : ''}" ${edit ? `data-act="scoreOpen" data-id="${ri}:${mi}:${side}"` : `data-act="deny" data-id="${esc(scoreWhy(t))}" aria-disabled="true"`} aria-label="Корт ${m.court}, ${esc((side === 'a' ? m.a : m.b).map(name).join(' и '))}: ${v == null ? 'ввести счёт' : v}">${v == null ? '–' : v}</button>`;
     };
     return `<div class="ctw" data-m="${ri}:${mi}"><div class="ct" style="background:${COURT_BG[(m.court - 1) % COURT_BG.length]}"><span class="no">${E.courtNo(t, m.court)}</span>
       ${COURT_SVG}
@@ -2686,6 +2694,7 @@
     },
     annOpt: (k) => { S.annOpen = S.annOpen === k ? '' : k; render(); },
     annPast: () => { S.annPast = !S.annPast; render(); },
+    deny: (why) => toast(why),
     openPoll: (id) => { const u = pollUrl(byId(S.events, id)); if (tg && tg.openTelegramLink) tg.openTelegramLink(u); else window.open(u, '_blank'); },
     openGame: (id) => {
       S.view = { type: 'game', id, ev: byId(S.events, id) };
