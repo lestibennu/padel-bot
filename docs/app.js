@@ -298,9 +298,11 @@
     // прошедшие: свёрнуты под актуальными, новые сверху; где был, шапка серая, как синяя у «Иду»
     const past = S.events.filter((e) => e.date < today).sort((a, b) => (a.date + a.time < b.date + b.time ? 1 : -1));
     const pastCard = (ev) => {
-      const ids = going(ev), was = !!myId && ids.includes(myId), d = C.parseDate(ev.date);
+      const ids = going(ev), was = !!myId && ids.includes(myId), d = C.parseDate(ev.date), time = C.title(ev).split(', ')[1] || ev.time;
+      const linked = S.tournaments.filter((t) => t.event === ev.id), ts = linked.length ? linked : S.tournaments.filter((t) => t.date === ev.date);
+      const title = ts.map((t) => numbered(t, t.name || E.FORMATS[t.format].title)).join(', ');
       return `<div class="card ann past${was ? ' go' : ''}"><div class="ah"><div class="row"><div class="dt"><span>${WD[d.getDay()]}</span><b>${d.getDate()}</b></div>
-        <div class="grow"><b>${esc(day(ev.date))}, ${esc(C.title(ev).split(', ')[1] || ev.time)}</b><div class="sub">${esc(ev.length)}, ${cnt(ids.length, 'игрок', 'игрока', 'игроков')}</div></div>
+        <div class="grow"><b>${esc(title || day(ev.date) + ', ' + time)}</b><div class="sub">${title ? esc(day(ev.date) + ', ' + time) + ', ' : esc(ev.length) + ', '}${cnt(ids.length, 'игрок', 'игрока', 'игроков')}</div></div>
         ${was ? '<span class="tag">Был</span>' : ''}</div>${ids.length ? `<div class="rks"><span class="rkg">${ids.map((id) => avaHtml(player(id), 28)).join('')}</span></div>` : ''}</div></div>`;
     };
     // shortcut: показываем 20 последних, если станет мало, добавить «Показать ещё»
@@ -1024,12 +1026,14 @@
     const k = share <= 0 ? 30 : share >= 1 ? 0 : Math.max(1, Math.min(29, eat < BITE_AREA[0] / 2 ? 1 : near)), bs = BITES.slice(0, k);
     const ring = 'M10 80a70 70 0 1 0 140 0a70 70 0 1 0-140 0ZM56 80a24 24 0 1 0 48 0a24 24 0 1 0-48 0Z';
     const label = `Депозит как пончик: съедено ${k} ${E.plural(k, 'укус', 'укуса', 'укусов')} из 30`;
-    if (k >= 30) return `<svg class="donut" viewBox="0 0 160 160" role="img" aria-label="${label}"><g fill="#e2b245">${[[52, 96, 3], [70, 104, 2], [96, 92, 2.5], [110, 104, 2], [84, 110, 3]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g></svg>`;
+    const grad = '<radialGradient id="dn-g" cx="42%" cy="36%" r="70%"><stop offset="0" stop-color="#fde79c"/><stop offset=".5" stop-color="#f2c04a"/><stop offset="1" stop-color="#c88a1b"/></radialGradient>';
+    const ghost = `<path d="${ring}" fill="url(#dn-g)" fill-rule="evenodd" opacity=".16"/>`;
+    if (k >= 30) return `<svg class="donut" viewBox="0 0 160 160" role="img" aria-label="${label}"><defs>${grad}</defs>${ghost}<g fill="#e2b245">${[[52, 96, 3], [70, 104, 2], [96, 92, 2.5], [110, 104, 2], [84, 110, 3]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g></svg>`;
     return `<svg class="donut" viewBox="0 0 160 160" role="img" aria-label="${label}"><defs>
-      <radialGradient id="dn-g" cx="42%" cy="36%" r="70%"><stop offset="0" stop-color="#fde79c"/><stop offset=".5" stop-color="#f2c04a"/><stop offset="1" stop-color="#c88a1b"/></radialGradient>
+      ${grad}
       <mask id="dn-m"><rect width="160" height="160" fill="#fff"/>${bs.map((b) => `<path d="${bitePath(b, 0)}"/>`).join('')}</mask>
       <clipPath id="dn-c"><path d="${ring}" clip-rule="evenodd"/></clipPath><path id="dn-t" d="M33 80a47 47 0 1 1 94 0a47 47 0 1 1-94 0"/></defs>
-      <g mask="url(#dn-m)"><path d="${ring}" fill="url(#dn-g)" fill-rule="evenodd" stroke="#b07a17" stroke-width="1.5"/>
+      ${ghost}<g mask="url(#dn-m)"><path d="${ring}" fill="url(#dn-g)" fill-rule="evenodd" stroke="#b07a17" stroke-width="1.5"/>
         <path d="M27 62A58 58 0 0 1 58 27" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".35"/>
         <text font-size="10.5" font-weight="800" fill="#a46c12" opacity=".75"><textPath href="#dn-t" textLength="292" lengthAdjust="spacing">${'SALO ★ '.repeat(6)}</textPath></text>
         <g clip-path="url(#dn-c)" fill="none" stroke="#ecd7a4" stroke-width="2.6" stroke-linejoin="round">${bs.map((b) => `<path d="${bitePath(b, 1.7)}"/>`).join('')}</g></g></svg>`;
@@ -1773,8 +1777,8 @@
     if (ts.length < 2) return '';
     const ps = rows.filter((x) => !x.few);
     return `<div class="card"><div class="row"><h3 class="grow">Места по турнирам</h3>${info('rplaces')}</div>
-      <div class="tt plc" style="grid-template-columns:minmax(96px, 1fr) repeat(${ts.length}, 38px)"><span class="h l">Игрок</span>${ts.map((t) => `<span class="h c"><button class="link" data-act="openTour" data-id="${esc(t.id)}">${day(t.date).replace(' ', '<br>')}</button></span>`).join('')}
-        ${ps.map((x) => `<div class="trow"><span class="tn row" style="gap:6px">${avaHtml(player(x.p), 22)}<b class="${x.p === me ? 'me' : ''}">${esc(name(x.p))}</b></span>${ts.map((t) => { const k = t.places[x.p]; return `<span class="c">${k == null ? '' : k <= 3 ? medalDisc(k, medalRing(t.format, t.date), 24, medalAria(k, t.format, t.date)) : k}</span>`; }).join('')}</div>`).join('')}</div></div>`;
+      <div class="tt plc" style="grid-template-columns:var(--namew) repeat(${ts.length}, minmax(38px, 1fr))"><span class="h l">Игрок</span>${ts.map((t) => `<span class="h c"><button class="link" data-act="openTour" data-id="${esc(t.id)}">${day(t.date).replace(' ', '<br>')}</button></span>`).join('')}
+        ${ps.map((x) => `<div class="trow"><span class="tn row" style="gap:6px">${avaHtml(player(x.p), 24)}<b class="${x.p === me ? 'me' : ''}">${esc(name(x.p))}</b></span>${ts.map((t) => { const k = t.places[x.p]; return `<span class="c">${k == null ? '' : k <= 3 ? medalDisc(k, medalRing(t.format, t.date), 24, medalAria(k, t.format, t.date)) : k}</span>`; }).join('')}</div>`).join('')}</div></div>`;
   }
 
   function rtFilters(steps, k1) {
