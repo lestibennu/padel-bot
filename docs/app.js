@@ -89,7 +89,7 @@
         done((el.querySelector('#sheet-chat') || {}).value || cur);
       };
       el.querySelector('#sheet-no').onclick = () => done(null);
-      el.onclick = (e) => e.target === el && done(null);
+      el.onclick = (e) => { if (e.target === el) done(null); };
     });
   }
   const textPreview = (text) => `<pre class="pvtext">${esc(text)}</pre>`;
@@ -109,7 +109,7 @@
     el.hidden = false;
     const done = () => { el.hidden = true; el.innerHTML = ''; };
     el.querySelector('#sheet-ok').onclick = done;
-    el.onclick = (e) => e.target === el && done();
+    el.onclick = (e) => { if (e.target === el) done(); };
   }
 
   // Чья статистика: список с аватарками, системный выбор телефона картинки не показывает.
@@ -121,7 +121,7 @@
       ${people.map((p) => `<button class="item whopick${p.id === who ? ' on' : ''}" data-act="stWhoPick" data-id="${esc(p.id)}">${avaHtml(p, 36)}<span class="grow">${esc(p.name)}${mine && p.id === mine.id ? ' <span class="hint">это я</span>' : ''}</span>${p.id === who ? '<span class="tick" aria-label="выбран">✓</span>' : ''}</button>`).join('')}
       <div class="btns"><button class="btn ghost" data-act="closePeople">Закрыть</button></div></div>`;
     el.hidden = false;
-    el.onclick = (e) => e.target === el && closePeople();
+    el.onclick = (e) => { if (e.target === el) closePeople(); };
   }
   function closePeople() {
     const el = document.getElementById('sheet');
@@ -290,8 +290,18 @@
     const next = list[0], dd = next ? Math.round((C.parseDate(next.date) - C.parseDate(today)) / 864e5) : 0;
     const when = !next ? '' : dd === 0 ? 'сегодня' : dd === 1 ? 'завтра' : dd < 7 ? WD_IN[C.parseDate(next.date).getDay()] : day(next.date);
     const head = boardHead('Анонсы', next ? `${cnt(list.length, 'игра', 'игры', 'игр')} впереди, ближайшая ${when}` : 'Ближайших игр пока нет', 'cal', headCal(next ? next.date : today));
-    if (!list.length) return head + '<div class="card hint">Анонс появится здесь, когда организатор его опубликует</div>';
     const me = tgPlayer(S.me.id), myId = me && me.id;
+    // прошедшие: свёрнуты под актуальными, новые сверху; где был, шапка серая, как синяя у «Иду»
+    const past = S.events.filter((e) => e.date < today).sort((a, b) => (a.date + a.time < b.date + b.time ? 1 : -1));
+    const pastCard = (ev) => {
+      const ids = going(ev), was = !!myId && ids.includes(myId), d = C.parseDate(ev.date);
+      return `<div class="card ann past${was ? ' go' : ''}"><div class="ah"><div class="row"><div class="dt"><span>${WD[d.getDay()]}</span><b>${d.getDate()}</b></div>
+        <div class="grow"><b>${esc(day(ev.date))}, ${esc(C.title(ev).split(', ')[1] || ev.time)}</b><div class="sub">${esc(ev.length)}, ${cnt(ids.length, 'игрок', 'игрока', 'игроков')}</div></div>
+        ${was ? '<span class="tag">Был</span>' : ''}</div>${ids.length ? `<div class="rks"><span class="rkg">${ids.map((id) => avaHtml(player(id), 28)).join('')}</span></div>` : ''}</div></div>`;
+    };
+    // shortcut: показываем 20 последних, если станет мало, добавить «Показать ещё»
+    const pastHtml = past.length ? `<button class="card pasthd" data-act="annPast" aria-expanded="${!!S.annPast}"><span class="grow">Прошедшие</span><span class="hint">${past.length}</span>${caret}</button>${S.annPast ? past.slice(0, 20).map(pastCard).join('') : ''}` : '';
+    if (!list.length) return head + '<div class="card hint">Анонс появится здесь, когда организатор его опубликует</div>' + pastHtml;
     return head + list.map((ev) => {
       const ids = going(ev), n = ids.length, [need, hi] = C.capacity(ev), [flag] = C.status(n, need, hi), picks = pollPicks(ev), on = ev.on_card || [0];
       const mine = !!myId && ids.includes(myId), d = C.parseDate(ev.date), url = pollUrl(ev);
@@ -308,7 +318,7 @@
           ${mine ? '<span class="tag">Иду</span>' : ''}</div>
           <div class="rks" role="img" aria-label="Записано ${n} из ${need}">${seats(ids, need)}</div></div>
         ${poll || url ? `<div class="ab">${poll}${url ? `<button class="btn ghost wide vote" data-act="openPoll" data-id="${esc(ev.id)}">Голосовать в чате</button>` : ''}</div>` : ''}</div>`;
-    }).join('');
+    }).join('') + pastHtml;
   }
 
   // «Завтра играем в 9:30»: день словом относительно сегодня, дальше датой
@@ -919,7 +929,7 @@
     rivalsduo: ['Пара на пару: с кем ты был в паре и против какой пары. Проценты по матчам этой встречи', SORT, ...GLOSS.slice(5)].join('\n'),
     rivalsone: ['Соперники по одному: проценты по матчам против этого человека, сколько ты у него выиграл', 'Нажми на человека, откроется его статистика', SORT, ...GLOSS.slice(5)].join('\n'),
     mClub: ['Пока депозит в клубе есть, корт стоит вдвое дешевле: 600 бат в час вместо 1 200', 'Каждая игра списывает с депозита стоимость кортов целиком, а доли игроков считаются в «Кто кому должен»', 'Игры считаются с даты первого пополнения', '«Списать»: деньги с депозита не на анонс, например сыграл сам без ребят. Видно в «Играх» и в истории депозита, на долги не влияет'].join('\n'),
-    mPeople: ['Баланс: всё, что человек отдал, минус его доли за сыгранные игры', 'Долг: столько нужно отдать', 'На балансе: деньги отданы заранее, следующие игры спишутся из них', 'Неважно, как отдали: заранее на карту, частями или на корте'].join('\n'),
+    mPeople: ['Баланс: всё, что человек отдал, минус его доли за сыгранные игры и списания мимо депозита, например за тренера', 'Долг: столько нужно отдать', 'На балансе: деньги отданы заранее, следующие игры спишутся из них', 'Неважно, как отдали: заранее на карту, частями или на корте'].join('\n'),
     mGames: ['Каждый анонс с даты депозита в клубе и до сегодня, плюс списания с депозита без анонса', 'Стоимость: корты × часы × цена корта в час', 'Доля: стоимость поровну на всех, кто сыграл, с округлением вверх до бата'].join('\n'),
     mGame: ['Кто сыграл: все из турниров и игр этого анонса, а не из опроса. Кто записался и не пришёл, не платит', 'Галочка «Отдали на корте»: человек отдал свою долю, она сразу уходит в его баланс', 'Нажми на человека: своя цена (например, только час из полутора), другая сумма на корте или убрать из игры', 'Доля организатора идёт из депозита в клубе'].join('\n'),
   };
@@ -953,9 +963,9 @@
   function histRows(L, id) {
     const rows = [];
     L.games.forEach((g) => g.shares[id] != null && rows.push({ date: g.ev.date, k: 0, text: 'Игра', sub: `${dateLabel(g.ev.date)}. ${gameLine(g)}${g.own[id] != null ? ', своя цена' : ''}`, amount: -g.shares[id] }));
-    moneyAll().filter((m) => m.kind === 'pay' && m.player_id === id).forEach((m) => {
+    moneyAll().filter((m) => (m.kind === 'pay' || m.kind === 'charge') && m.player_id === id).forEach((m) => {
       const a = Number(m.amount);
-      rows.push({ date: m.date, k: 1, text: m.event_id ? 'Оплата на корте' : a < 0 ? 'Возврат' : 'Пополнение', sub: dateLabel(m.date) + (m.note ? ', ' + m.note : ''), amount: a, del: m.tmp ? '' : m.id, wait: m.tmp ? m.id : '' });
+      rows.push({ date: m.date, k: 1, text: m.kind === 'charge' ? 'Списание' : m.event_id ? 'Оплата на корте' : a < 0 ? 'Возврат' : 'Пополнение', sub: dateLabel(m.date) + (m.note ? ', ' + m.note : ''), amount: a, del: m.tmp ? '' : m.id, wait: m.tmp ? m.id : '' });
     });
     rows.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.k - a.k));
     return rows;
@@ -976,17 +986,33 @@
   const mHistTable = (rows) => (rows.length ? `<div class="st"><div class="tt mhist2"><span class="h l">Дата</span><span class="h l">Что</span><span class="h">Сумма</span>
     ${rows.map((r) => `<div class="trow"><span>${day(r.date)}</span><span class="tn"><b>${esc(r.text)}</b>${r.wait ? `<small data-wait="${esc(r.wait)}">сохраняется</small>` : ''}</span><span class="r ${r.amount > 0 ? 'mplus' : ''}">${r.amount > 0 ? '+' : '−'}${baht(Math.abs(r.amount))}</span></div>`).join('')}</div></div>` : '<div class="hint">Пока ничего</div>');
 
-  // Золотой пончик: до 30 укусов, примерно укус за турнир. Укусы парами в одном месте (край, потом насквозь), места вразброс.
-  // Сколько укусов показать, решает съеденная площадь: она равна потраченной доле денег
-  const BITES = Array.from({ length: 15 }, (_, i) => ((i * 7) % 15) * 24 - 66).flatMap((g, i) => {
-    const a = (g * Math.PI) / 180, at = (d) => [Math.round((80 + d * Math.cos(a)) * 10) / 10, Math.round((80 + d * Math.sin(a)) * 10) / 10];
-    return [[...at(74), 21], [...at(40), 21]];
-  });
+  // Золотой пончик: до 30 укусов, примерно укус за турнир. Кусают по спирали: с края по кругу и с каждым укусом чуть ближе к дырке.
+  // Место и размер чуть разные, край укуса зубчатый. Сколько укусов показать, решает съеденная площадь: она равна потраченной доле денег
+  const TEETH = 10, BITE_DEPTH = 0.22;
+  const BITES = (() => {
+    const rand = E.rng(29);
+    let g = -60;
+    return Array.from({ length: 30 }, (_, i) => {
+      const d = 80 - (i * 38) / 29 + (rand() - 0.5) * 6, a = (g * Math.PI) / 180;
+      // 26,7°, а не 30: следующий круг попадает между укусами прошлого, иначе остаются крошки
+      g += 26.7 + (rand() - 0.5) * 16;
+      return [80 + d * Math.cos(a), 80 + d * Math.sin(a), 18 + rand() * 7, rand() * Math.PI].map((v) => Math.round(v * 100) / 100);
+    });
+  })();
+  // зубцы: вершины поочерёдно на радиусе укуса и на 22% ближе к центру
+  const biteIn = ([bx, by, r, rot], x, y) => {
+    const t = ((Math.atan2(y - by, x - bx) - rot) * TEETH) / Math.PI / 2, f = Math.abs((t - Math.floor(t)) * 2 - 1);
+    return (x - bx) ** 2 + (y - by) ** 2 <= (r * (1 - BITE_DEPTH * (1 - f))) ** 2;
+  };
+  const bitePath = ([bx, by, r, rot], grow) => Array.from({ length: 2 * TEETH }, (_, j) => {
+    const a = rot + (j * Math.PI) / TEETH, d = (r + grow) * (j % 2 ? 1 - BITE_DEPTH : 1);
+    return `${j ? 'L' : 'M'}${(bx + d * Math.cos(a)).toFixed(1)} ${(by + d * Math.sin(a)).toFixed(1)}`;
+  }).join('') + 'Z';
   const BITE_AREA = (() => {
     const pts = [];
     for (let x = 11; x < 150; x += 2) for (let y = 11; y < 150; y += 2) { const d = (x - 80) ** 2 + (y - 80) ** 2; if (d >= 576 && d <= 4900) pts.push([x, y]); }
     let left = pts;
-    return BITES.map(([bx, by, r]) => { left = left.filter(([x, y]) => (x - bx) ** 2 + (y - by) ** 2 > r * r); return 1 - left.length / pts.length; });
+    return BITES.map((b) => { left = left.filter(([x, y]) => !biteIn(b, x, y)); return 1 - left.length / pts.length; });
   })();
   function donutSvg(share) {
     const eat = 1 - share, near = BITE_AREA.reduce((b, v, i) => (Math.abs(v - eat) < Math.abs(BITE_AREA[b] - eat) ? i : b), 0) + 1;
@@ -996,12 +1022,12 @@
     if (k >= 30) return `<svg class="donut" viewBox="0 0 160 160" role="img" aria-label="${label}"><g fill="#e2b245">${[[52, 96, 3], [70, 104, 2], [96, 92, 2.5], [110, 104, 2], [84, 110, 3]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g></svg>`;
     return `<svg class="donut" viewBox="0 0 160 160" role="img" aria-label="${label}"><defs>
       <radialGradient id="dn-g" cx="42%" cy="36%" r="70%"><stop offset="0" stop-color="#fde79c"/><stop offset=".5" stop-color="#f2c04a"/><stop offset="1" stop-color="#c88a1b"/></radialGradient>
-      <mask id="dn-m"><rect width="160" height="160" fill="#fff"/>${bs.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</mask>
+      <mask id="dn-m"><rect width="160" height="160" fill="#fff"/>${bs.map((b) => `<path d="${bitePath(b, 0)}"/>`).join('')}</mask>
       <clipPath id="dn-c"><path d="${ring}" clip-rule="evenodd"/></clipPath><path id="dn-t" d="M33 80a47 47 0 1 1 94 0a47 47 0 1 1-94 0"/></defs>
       <g mask="url(#dn-m)"><path d="${ring}" fill="url(#dn-g)" fill-rule="evenodd" stroke="#b07a17" stroke-width="1.5"/>
         <path d="M27 62A58 58 0 0 1 58 27" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".35"/>
         <text font-size="10.5" font-weight="800" fill="#a46c12" opacity=".75"><textPath href="#dn-t" textLength="292" lengthAdjust="spacing">${'SALO ★ '.repeat(6)}</textPath></text>
-        <g clip-path="url(#dn-c)" fill="none" stroke="#ecd7a4" stroke-width="3.4">${bs.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r + 1.7}"/>`).join('')}</g></g></svg>`;
+        <g clip-path="url(#dn-c)" fill="none" stroke="#ecd7a4" stroke-width="2.6" stroke-linejoin="round">${bs.map((b) => `<path d="${bitePath(b, 1.7)}"/>`).join('')}</g></g></svg>`;
   }
 
 
@@ -1076,7 +1102,7 @@
     const el = document.getElementById('sheet');
     el.innerHTML = `<div class="panel" role="dialog">${html}</div>`;
     el.hidden = false;
-    el.onclick = (e) => e.target === el && mClose();
+    el.onclick = (e) => { if (e.target === el) mClose(); };
     mReopen = reopen || null;
   }
   function mClose() {
@@ -1085,7 +1111,7 @@
   }
 
   const moneyPayForm = (fixed, L) => `${fixed ? '' : `<label>Кто</label><select id="mp-who">${S.players.filter((p) => p.id !== S.org && (playing(p) || p.id in L.bal)).sort((a, b) => a.name.localeCompare(b.name, 'ru')).map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>`}
-    <label>Что</label><select id="mp-kind"><option value="in">Отдали деньги</option><option value="out">Возврат денег</option></select>
+    <label>Что</label><select id="mp-kind"><option value="in">Отдали деньги</option><option value="out">Возврат денег</option><option value="charge">Списать с баланса</option></select>
     <div class="grid2"><div><label>Сколько, бат</label><input id="mp-amount" inputmode="numeric" placeholder="5000"></div><div><label>Когда</label><input id="mp-date" type="date" value="${todayIso()}"></div></div>
     <label>Комментарий</label><input id="mp-note" placeholder="например, перевод на карту">
     <div class="btns"><button class="btn" data-act="mPaySave" data-id="${esc(fixed || '')}">Сохранить</button><button class="btn ghost" data-act="mClose">Отмена</button></div>`;
@@ -1138,6 +1164,16 @@
     mSheet(`<h3>Кто ещё сыграл</h3><div class="chips">${rest.map((p) => `<button class="chip" data-act="mAddPlayed" data-id="${esc(p.id)}">${avaHtml(p, 32)}${esc(p.name)}</button>`).join('') || '<span class="hint">Все уже в игре</span>'}</div>
       <div class="hint" style="margin-top:12px">Нового человека добавь во вкладке «Игроки»</div>
       <div class="btns"><button class="btn ghost" data-act="mClose">Готово</button></div>`);
+  }
+
+  // Списание с балансов мимо депозита (тренер): одна сумма с каждого отмеченного
+  function mChargeSheet() {
+    const L = ledgerNow(), ps = S.players.filter((p) => p.id !== S.org && (playing(p) || p.id in L.bal)).sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+    mSheet(`<h3>Списать с балансов</h3><div class="hint">Мимо депозита в клубе, например за тренера. У каждого отмеченного баланс уменьшится на эту сумму</div>
+      <label>С кого</label><div class="chips">${ps.map((p) => `<button class="chip" data-act="mChargePick" data-id="${esc(p.id)}" aria-pressed="false">${avaHtml(p, 32)}${esc(p.name)}</button>`).join('')}</div>
+      <div class="grid2"><div><label>С каждого, бат</label><input id="mch-amount" inputmode="numeric" placeholder="725"></div><div><label>Когда</label><input id="mch-date" type="date" value="${todayIso()}"></div></div>
+      <label>За что</label><input id="mch-note" value="Тренер">
+      <div class="btns"><button class="btn" data-act="mChargeSave">Списать</button><button class="btn ghost" data-act="mClose">Отмена</button></div>`);
   }
 
   // Как считать игру: на странице сразу, на сервер очередью. Ответ сервера кладём, только когда за этой игрой больше ничего не ждёт
@@ -1284,7 +1320,7 @@
         <div class="hint">Так тебя видят в таблицах, анонсах и карточках. Если имя совпадёт с чужим, приложение попросит другое</div>
         <div class="btns"><button class="btn" data-act="profSave">Сохранить</button><button class="btn ghost" data-act="scoreClose">Отмена</button></div></div></div>`;
     el.hidden = false;
-    el.onclick = (e) => e.target === el && ACTIONS.scoreClose();
+    el.onclick = (e) => { if (e.target === el) ACTIONS.scoreClose(); };
   }
 
   const stPerLabel = () => { const st = S.st; return st.period === 'custom' ? `С ${st.from ? day(st.from) : '…'} по ${day(st.to || todayIso())}` : st.period.startsWith('m:') ? periodOf(st.period).title : periodLabel(st.period); };
@@ -1301,7 +1337,7 @@
     const el = document.getElementById('sheet');
     el.innerHTML = `<div class="panel" role="dialog" aria-label="Фильтры"><h3>Фильтры</h3><div class="st">${stHead(S.st.who, statAll())}</div><div class="btns"><button class="btn" data-act="stFiltersClose">Готово</button></div></div>`;
     el.hidden = false;
-    el.onclick = (e) => e.target === el && ACTIONS.stFiltersClose();
+    el.onclick = (e) => { if (e.target === el) ACTIONS.stFiltersClose(); };
   }
   const FUNNEL = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
 
@@ -1936,7 +1972,7 @@
       <div class="sgrid">${nums.map((n) => `<button class="${n === cur ? 'on' : ''}" data-act="scorePick" data-id="${ri}:${mi}:${side}:${n}">${n}</button>`).join('')}</div>
       ${m.sa != null || m.sb != null ? `<button class="btn ghost wide" data-act="scorePick" data-id="${ri}:${mi}:${side}:x">Стереть счёт</button>` : ''}</div>`;
     el.hidden = false;
-    el.onclick = (e) => e.target === el && ACTIONS.scoreClose();
+    el.onclick = (e) => { if (e.target === el) ACTIONS.scoreClose(); };
   }
 
   // Кто с кем играл в паре: сколько раз, по всему расписанию. Нажатие на имя подсвечивает его строку и столбец
@@ -2100,7 +2136,7 @@
       ${others.length ? `<select id="me-add" style="margin-top:8px"><option value="">Добавить игрока…</option>${others.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>` : ''}
       <div class="btns"><button class="btn" data-act="meSave">Сохранить</button><button class="btn ghost" data-act="meCancel">Отмена</button></div></div>`;
     el.hidden = false;
-    el.onclick = (e) => e.target === el && closeMatchEdit();
+    el.onclick = (e) => { if (e.target === el) closeMatchEdit(); };
   }
 
   function closeMatchEdit() {
@@ -2353,7 +2389,7 @@
     el.hidden = false;
     const done = () => { el.hidden = true; el.innerHTML = ''; };
     el.querySelector('#sheet-ok').onclick = done;
-    el.onclick = (e) => e.target === el && done();
+    el.onclick = (e) => { if (e.target === el) done(); };
   }
 
   // Человек в три узких ряда: имя и «не играет», Telegram или поле для ника, действия. Фото с телефона по нажатию на аватарку
@@ -2430,7 +2466,7 @@
 
   function adminView() {
     const ps = S.players.filter(playing), L = S.money ? ledgerNow() : null;
-    const money = L ? `<div class="card"><h3>Деньги</h3><div class="btns"><button class="btn" data-act="mPay">+ Внести деньги</button><button class="btn ghost" data-act="mClubAdd">Пополнить депозит</button>${L.clubIn ? '<button class="btn ghost" data-act="mClubSpend">Списать с депозита</button>' : ''}</div></div>` : '';
+    const money = L ? `<div class="card"><h3>Деньги</h3><div class="btns"><button class="btn" data-act="mPay">+ Внести деньги</button><button class="btn ghost" data-act="mCharge">Списать с балансов</button><button class="btn ghost" data-act="mClubAdd">Пополнить депозит</button>${L.clubIn ? '<button class="btn ghost" data-act="mClubSpend">Списать с депозита</button>' : ''}</div></div>` : '';
     return gamesView() + money + `<div class="card"><div class="row"><h3 class="grow">Игроки <span class="hint">${ps.length}</span></h3><button class="btn small ghost" data-act="openPlayers">+ Игрок</button></div>
       <button class="avstack" data-act="openPlayers" aria-label="Все игроки">${ps.slice(0, 9).map((p) => avaHtml(p, 32)).join('')}${ps.length > 9 ? `<span class="more">+${ps.length - 9}</span>` : ''}<span class="hint">›</span></button></div>` + adminsHtml() + chatsHtml() + (S.sheet ? `<div class="card">${sheetBtn()}</div>` : '') + formatsGuideHtml();
   }
@@ -2552,7 +2588,7 @@
       const id = fixed || inVal('mp-who'), a = numIn('mp-amount');
       if (!id) throw new Error('Кто отдал деньги?');
       if (!a) throw new Error('Сколько бат? Целое число');
-      const pay = { kind: 'pay', player_id: id, date: inVal('mp-date') || todayIso(), amount: inVal('mp-kind') === 'out' ? -a : a, note: inVal('mp-note') };
+      const k = inVal('mp-kind'), pay = { kind: k === 'charge' ? 'charge' : 'pay', player_id: id, date: inVal('mp-date') || todayIso(), amount: k === 'in' ? a : -a, note: inVal('mp-note') };
       moneyLater(`${name(id)}, ${pay.amount > 0 ? '+' : '−'}${baht(a)}`, async () => {
         S.money = (await api('savePay', { pay })).money;
       }, { add: Object.assign({}, pay, { amount: String(pay.amount) }) });
@@ -2571,6 +2607,25 @@
     }),
     mClub: () => mClubSheet(false),
     mClubAdd: () => mClubSheet('add'),
+    mCharge: () => mChargeSheet(),
+    mChargePick: (id) => {
+      const b = document.querySelector(`[data-act="mChargePick"][data-id="${CSS.escape(id)}"]`);
+      b.setAttribute('aria-pressed', String(b.classList.toggle('sel')));
+    },
+    mChargeSave: () => run(() => {
+      const ids = [...document.querySelectorAll('[data-act="mChargePick"].sel')].map((b) => b.dataset.id), a = numIn('mch-amount');
+      if (!ids.length) throw new Error('С кого списать? Отметь людей');
+      if (!a) throw new Error('Сколько бат? Целое число');
+      const date = inVal('mch-date') || todayIso(), note = inVal('mch-note');
+      ids.forEach((id) => {
+        const pay = { kind: 'charge', player_id: id, date, amount: -a, note };
+        moneyLater(`${name(id)}, −${baht(a)}`, async () => {
+          S.money = (await api('savePay', { pay })).money;
+        }, { add: Object.assign({}, pay, { amount: String(-a) }) });
+      });
+      mClose();
+      render();
+    }),
     mClubSpend: () => mClubSheet('spend'),
     mClubSave: (kind) => run(() => {
       const a = numIn('mk-amount'), spend = kind === 'spend';
@@ -2630,6 +2685,7 @@
       render();
     },
     annOpt: (k) => { S.annOpen = S.annOpen === k ? '' : k; render(); },
+    annPast: () => { S.annPast = !S.annPast; render(); },
     openPoll: (id) => { const u = pollUrl(byId(S.events, id)); if (tg && tg.openTelegramLink) tg.openTelegramLink(u); else window.open(u, '_blank'); },
     openGame: (id) => {
       S.view = { type: 'game', id, ev: byId(S.events, id) };

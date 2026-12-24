@@ -919,14 +919,15 @@ const ACTIONS = {
   // Деньги: все три действия только у организатора (нет в MEMBER_ACTIONS). Считает страница (engine.js, ledger),
   // здесь только проверка и хранение. Сумма целым числом бат, у игрока минус значит организатор вернул деньги
   savePay: ({ pay }) => {
-    const p = pay || {}, kind = p.kind === 'club' ? 'club' : 'pay', amount = Math.round(Number(p.amount));
+    // charge: списание с баланса игрока мимо депозита (тренер и т.п.), всегда минус
+    const p = pay || {}, kind = ['club', 'charge'].indexOf(p.kind) >= 0 ? p.kind : 'pay', raw = Math.round(Number(p.amount)), amount = kind === 'charge' ? -Math.abs(raw) : raw;
     if (!isFinite(amount) || !amount || Math.abs(amount) > 1e7) throw new Error('Сумма: целое число бат, не ноль');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date || '')) throw new Error('Проверь дату');
     const all = rows('money').filter((m) => m.id);
     const m = { id: '', kind, player_id: '', date: p.date, amount: String(amount), event_id: '', note: String(p.note || '').trim().slice(0, 200), at: new Date().toISOString() };
-    if (kind === 'pay') {
+    if (kind !== 'club') {
       m.player_id = findPlayer(p.player_id).id;
-      if (p.event_id) m.event_id = findEvent(p.event_id).id;
+      if (p.event_id && kind === 'pay') m.event_id = findEvent(p.event_id).id;
     }
     // на корте за игру у человека одна запись: вторая галочка или новая сумма правят её, а не добавляют
     const same = m.event_id && all.find((x) => x.kind === 'pay' && x.event_id === m.event_id && x.player_id === m.player_id);

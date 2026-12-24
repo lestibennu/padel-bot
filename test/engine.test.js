@@ -572,6 +572,9 @@ test('деньги: игра 8 дек, 2 корта на 1,5 часа, запи�
   assert.equal(M.bal.a, 5000 - 213);
   assert.equal(M.bal.c, -100);
   assert.equal(M.bal.seva, 200 - 213 - 100, 'возврат денег уменьшает баланс');
+  const T = E.ledger({ events, tournaments, money: money.concat({ kind: 'charge', player_id: 'a', date: '2026-12-08', amount: '-725', note: 'Тренер' }), org: 'k', today: '2026-12-08' });
+  assert.equal(T.bal.a, M.bal.a - 725, 'списание за тренера уменьшает баланс');
+  assert.equal(T.clubLeft, M.clubLeft, 'и не трогает депозит');
 
   // руками: убрать, добавить, свои корты, часы, цена и своя сумма
   events[1].money = { drop: ['c'], add: ['zoya'], courts: 1, hours: 2, rate: 500 };
@@ -798,4 +801,18 @@ test('ротация в рейтинге: сыграли ровно по рей�
   for (const p of ids) assert.ok(Math.abs(st.rows[p].res - st.rows[p].before) < 1, p + ': сыграл около своего рейтинга, без стягивания к середине');
   assert.ok(E.levelOf(st.rows.a.res) > 2.2 && E.levelOf(st.rows.h.res) < 1.1);
   assert.equal(E.rankOf(tour('rotation', 8, 2, { rankBy: 'level' })), 'points');
+});
+
+test('шторки: onclick на фоне не возвращает false, иначе нажатие внутри отменяется (выбор фото, галочки)', () => {
+  const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '../docs/app.js'), 'utf8');
+  assert.doesNotMatch(app, /\.on[a-z]+ = \([^)]*\) => [^{\n]*&&/);
+});
+
+test('пончик: каждый следующий укус съедает больше, последний почти всё', () => {
+  const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '../docs/app.js'), 'utf8');
+  const code = app.slice(app.indexOf('  // Золотой пончик'), app.indexOf('  function donutSvg'));
+  const area = new Function('E', code + '\nreturn BITE_AREA;')(E);
+  assert.equal(area.length, 30);
+  area.slice(1).forEach((v, i) => assert.ok(v > area[i], `укус ${i + 2}`));
+  assert.ok(area[29] > 0.85, String(area[29]));
 });

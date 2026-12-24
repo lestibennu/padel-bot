@@ -31,16 +31,16 @@
     --danger: #c12c3c; --danger-bg: #d83b4c; --ok: #0e7e25; --warn: #ab5600;
     --tour-soft: rgba(146, 192, 255, .28); --game-soft: rgba(252, 179, 139, .28);
     --toast: rgba(12, 19, 29, .95);
-    --dock: rgba(255, 255, 255, .94); --tab-ink: #5f6875;
+    --dock: rgba(255, 255, 255, .94); --tab-ink: #5f6875; --past: #7d8696;
   }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
     --page: #141414; --card: #1d1e20; --sheet: #2e3035; --bg2: rgba(255, 255, 255, .08); --text: #eeefef; --hint: #8a8f94; --hint2: #8a8f94; --tab: rgba(138, 143, 148, .6);
     --line: #3d3f43; --line2: #2e3035; --link: #74b2f5; --btn: #1781f3; --brand-soft: rgba(23, 129, 243, .16); --btn2: rgba(255, 255, 255, .12); --track: rgba(255, 255, 255, .12); --seg-on: #3d3f43;
-    --danger: #f66a78; --ok: #4ec165; --warn: #faaf2e; --tour-soft: rgba(23, 129, 243, .16); --game-soft: rgba(250, 116, 45, .16); --toast: #3d3f43; --dock: rgba(46, 48, 53, .92); --tab-ink: #a2a7ad; color-scheme: dark; } }
+    --danger: #f66a78; --ok: #4ec165; --warn: #faaf2e; --tour-soft: rgba(23, 129, 243, .16); --game-soft: rgba(250, 116, 45, .16); --toast: #3d3f43; --dock: rgba(46, 48, 53, .92); --tab-ink: #a2a7ad; --past: #4b5058; color-scheme: dark; } }
   :root[data-theme="dark"] {
     --page: #141414; --card: #1d1e20; --sheet: #2e3035; --bg2: rgba(255, 255, 255, .08); --text: #eeefef; --hint: #8a8f94; --hint2: #8a8f94; --tab: rgba(138, 143, 148, .6);
     --line: #3d3f43; --line2: #2e3035; --link: #74b2f5; --btn: #1781f3; --brand-soft: rgba(23, 129, 243, .16); --btn2: rgba(255, 255, 255, .12); --track: rgba(255, 255, 255, .12); --seg-on: #3d3f43;
-    --danger: #f66a78; --ok: #4ec165; --warn: #faaf2e; --tour-soft: rgba(23, 129, 243, .16); --game-soft: rgba(250, 116, 45, .16); --toast: #3d3f43; --dock: rgba(46, 48, 53, .92); --tab-ink: #a2a7ad; color-scheme: dark; }
+    --danger: #f66a78; --ok: #4ec165; --warn: #faaf2e; --tour-soft: rgba(23, 129, 243, .16); --game-soft: rgba(250, 116, 45, .16); --toast: #3d3f43; --dock: rgba(46, 48, 53, .92); --tab-ink: #a2a7ad; --past: #4b5058; color-scheme: dark; }
   * { box-sizing: border-box; }
   /* Шрифт: 23 большие цифры и заголовок экрана, 17 заголовки и поля ввода (меньше 16 iPhone увеличивает экран), 15 текст, 13 подписи */
   /* во весь экран Telegram кладёт свои кнопки поверх страницы: отступы сверху и снизу от него */
@@ -528,6 +528,10 @@
   .ann.go .dt { background: rgba(255, 255, 255, .18); color: #fff; } .ann.go .sub { color: rgba(255, 255, 255, .82); }
   .ann.go .free { border-color: rgba(255, 255, 255, .65); } .ann.go .rks .ava { box-shadow: 0 0 0 1.5px #fff; }
   .ann.go .ab { border-top: 0; }
+  .pasthd { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 12px 16px; color: var(--text); font-size: 16px; font-weight: 700; text-align: left; }
+  .pasthd .caret { width: 14px; height: 14px; color: var(--hint); } .pasthd[aria-expanded="true"] .caret { transform: rotate(180deg); }
+  .ann.past .dt { background: var(--bg2); color: var(--hint); }
+  .ann.past.go .ah { background: var(--past); } .ann.past.go .dt { background: rgba(255, 255, 255, .18); color: #fff; } .ann.past.go .tag { color: #5a6472; }
   .st .tt.rtab { grid-template-columns: auto minmax(72px, 1fr) auto auto auto auto auto; }
   .st .tt.rtab > .n { flex-direction: column; align-items: flex-start; justify-content: center; padding-right: 5px; } .st .tt.rtab > .n b { font-weight: 400; color: var(--hint); }
   .st .tt.plc .c { display: grid; place-items: center; font-weight: 600; color: var(--hint); font-variant-numeric: tabular-nums; }
@@ -629,8 +633,8 @@
 <div id="toast"></div>
 <div id="sheet" class="sheet" hidden></div>
 <!-- ?v= меняем при каждой выкладке: иначе телефон может взять старые скрипты из кэша -->
-<script src="engine.js?v=93"></script>
-<script src="cards.js?v=93"></script>
-<script src="app.js?v=93"></script>
+<script src="engine.js?v=94"></script>
+<script src="cards.js?v=94"></script>
+<script src="app.js?v=94"></script>
 </body>
 </html>

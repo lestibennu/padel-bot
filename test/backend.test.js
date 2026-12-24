@@ -901,6 +901,10 @@ test('деньги: пишет только организатор, видят �
   money = H('savePay', { pay: { kind: 'pay', player_id: zoya.id, date: '2026-12-08', amount: -500, note: 'вернул' } }).money;
   assert.deepEqual(money.map((m) => [m.kind, m.player_id, m.amount]), [['club', '', '50000'], ['pay', seva.id, '300'], ['pay', zoya.id, '-500']]);
   assert.throws(() => H('savePay', { pay: { kind: 'pay', player_id: seva.id, date: '2026-12-08', amount: 0 } }), /не ноль/);
+  const ch = H('savePay', { pay: { kind: 'charge', player_id: zoya.id, event_id: event.id, date: '2026-12-29', amount: 725, note: 'Тренер' } }).money.pop();
+  assert.deepEqual([ch.kind, ch.player_id, ch.amount, ch.event_id, ch.note], ['charge', zoya.id, '-725', '', 'Тренер'], 'списание всегда минус и без анонса');
+  assert.throws(() => H('savePay', { pay: { kind: 'charge', date: '2026-12-29', amount: 725 } }), /Игрок не найден/);
+  H('deletePay', { id: ch.id });
   assert.throws(() => H('savePay', { pay: { kind: 'pay', player_id: seva.id, date: '8 дек', amount: 10 } }), /дату/);
   assert.throws(() => H('savePay', { pay: { kind: 'pay', player_id: 'nobody', date: '2026-12-08', amount: 10 } }), /Игрок не найден/);
   assert.throws(() => H('savePay', { pay: { id: 'm-old', kind: 'pay', player_id: seva.id, date: '2026-12-08', amount: 10 } }), /не найдена/);

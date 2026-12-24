@@ -41,6 +41,11 @@
     // анонс через три дня с вариантами формата: Борис (?as=51) идёт на мексиканку, видна синяя карточка «Иду»
     const ev2 = H('saveEvent', { event: { date: day(-3), time: '19:00', length: '2 часа', courts: 2, third: true, options: ['Иду. Американо', 'Иду. Мексиканка', 'Иду. Фиксированные пары', 'Не иду'], on_card: [0, 1, 2] } }).event;
     fakeVotes(H('publishPoll', { eventId: ev2.id }).event.poll_id, [[0], [1], [0, 1], [3], [0], [2], [1], [0], [3], [0, 2]]);
+    // прошедшие, в свёрнутом блоке «Прошедшие»: неделю назад Анна (tg 50) ходила, три дня назад нет
+    [[7, [[0], [0], [1], [0], [0], [0], [0], [0], [1], [0]]], [3, [[1], [0], [0], [0], [1], [0], [0], [0], [0], [0]]]].forEach(([n, picks]) => {
+      const e = H('saveEvent', { event: { date: day(n), time: '09:30', length: '1,5 часа', courts: 2, options: ['Иду', 'Не смогу'] } }).event;
+      fakeVotes(H('publishPoll', { eventId: e.id }).event.poll_id, picks);
+    });
     gs.sync();
     // Анна и Борис уже открывали «Падел»: в «Игроках» у них метка «в боте». Вход в демо идёт мимо whoIs, поэтому прямо в лист
     const pl = fake.sheets.players.data, seen = pl[0].indexOf('seen');

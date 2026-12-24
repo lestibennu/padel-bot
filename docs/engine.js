@@ -1012,7 +1012,7 @@
   // Баланс: все деньги игрока организатору минус его доли; минус значит долг. Доля организатора идёт из его депозита.
   // Депозит: club с плюсом пополняет, с минусом списывает мимо анонсов (организатор сыграл сам), долгов не трогает
   function ledger({ events, tournaments, money, org, today }) {
-    const club = money.filter((m) => m.kind === 'club'), pays = money.filter((m) => m.kind === 'pay');
+    const club = money.filter((m) => m.kind === 'club'), pays = money.filter((m) => m.kind === 'pay' || m.kind === 'charge');
     const ins = club.filter((m) => Number(m.amount) > 0), spends = club.filter((m) => Number(m.amount) < 0);
     const start = ins.map((m) => m.date).sort()[0] || '';
     const games = (start ? events.filter((e) => e.date >= start && e.date <= today) : []).map((ev) => {
