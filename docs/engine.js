@@ -657,6 +657,8 @@
   const LEVEL_FORMATS = { americano: true, mexicano: true };
   // В рейтинге все турниры, игр («+ Игра») нет
   const RATED = { americano: true, mexicano: true, rotation: true, roundrobin: true, king: true, fixed: true };
+  const FIXED_GAMES_BEFORE = '2026-12-24';
+  const isGame = (t) => t.format === 'game' || (t.format === 'fixed' && t.date < FIXED_GAMES_BEFORE);
   const rankOf = (t) => (t.rankBy === 'level' && !LEVEL_FORMATS[t.format] ? '' : t.rankBy) || (FORMATS[t.format].teamTable ? 'wins' : 'points');
   const rankText = (t) => (rankOf(t) === 'level' ? 'по уровню игры' : rankOf(t) === 'wins' ? (t.scoring.type === 'bestof' ? 'по выигранным сетам' : 'по выигранным матчам')
     : SCORING[t.scoring.type].unit === 'games' ? 'по геймам' : 'по очкам');
@@ -819,7 +821,7 @@
   const MIN_MATCHES = 2;
 
   // Турнир для статистики: только матчи с верным счётом и место каждого игрока в таблице.
-  // kind: «+ Игра» это игра, остальное турниры. unit: очки или геймы. null, если счёта ещё нет
+  // kind: «+ Игра» и фиксированные пары до 24.12 это игры, остальное турниры. unit: очки или геймы. null, если счёта ещё нет
   function statTour(t) {
     if (!t || !t.rounds || !t.scoring || !SCORING[t.scoring.type] || !FORMATS[t.format]) return null;
     const matches = [];
@@ -839,7 +841,7 @@
       if (!played.has(id)) return;
       places[id] = pairs ? at[t.teams.findIndex((team) => team.includes(id))] : at[id];
     });
-    return { id: t.id, name: t.name || '', date: t.date, format: t.format, kind: t.format === 'game' ? 'game' : 'tour', scoring: t.scoring.type, target: t.scoring.target, unit: SCORING[t.scoring.type].unit, n: st.length, pairs, teams: pairs ? t.teams : null, places, matches };
+    return { id: t.id, name: t.name || '', date: t.date, format: t.format, kind: isGame(t) ? 'game' : 'tour', scoring: t.scoring.type, target: t.scoring.target, unit: SCORING[t.scoring.type].unit, n: st.length, pairs, teams: pairs ? t.teams : null, places, matches };
   }
 
   // Матчи игрока с его стороны: своя пара, соперники, очки за (f) и против (g)
@@ -1036,7 +1038,7 @@
     return { start, games, bal, clubIn, spends, clubLeft: clubAll - games.reduce((s, g) => s + g.cost, 0) };
   }
 
-  const Engine = { RATING, LEVEL_FORMATS, RATED, ROTATION, levelOf, tourStrength, rating, courtNo, ratingMatches, MONEY, ledger, hoursIn, PACE, raceLen, matchSec, roundsIn, paceOf, FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, rankOf, rankText, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, whist, roman, participation, evenIn, partnerRepeats };
+  const Engine = { RATING, LEVEL_FORMATS, RATED, isGame, ROTATION, levelOf, tourStrength, rating, courtNo, ratingMatches, MONEY, ledger, hoursIn, PACE, raceLen, matchSec, roundsIn, paceOf, FORMATS, SCORING, plural, rng, makeTeams, courtsUsed, validate, generate, nextRound, nextBlocker, roundDone, standings, rankOf, rankText, fairStops, roundTime, scheduleText, resultsText, roundText, fixedPlan, swapPlayers, gcd, rulesText, DEUCE, GAME_RULES, MIN_MATCHES, statTour, sideMatches, rateOf, tally, highlights, scoreIssue, reshuffle, restPlan, defaultRounds, whist, roman, participation, evenIn, partnerRepeats };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else root.Engine = Engine;
 })(this);

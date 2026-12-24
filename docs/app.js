@@ -525,7 +525,7 @@
 
   /* ---------- новая игра: без формата турнира, матчи по ходу ---------- */
 
-  const isGame = (t) => t.format === 'game';
+  const isGame = E.isGame;
   const TOUR_FMTS = Object.keys(E.FORMATS).filter((k) => !isGame({ format: k }));
   const FMT_TONE = { americano: 'blue', mexicano: 'orange', rotation: 'green', roundrobin: 'pink', king: 'purple', fixed: 'red' };
   const SC_SHORT = { total: 'Очки на матч', first: 'Очки до', games: 'Геймы на матч', bestof: 'Сет до' };
@@ -1601,7 +1601,7 @@
   const toneCls = (x) => (r2(x) > 0 ? 'up' : r2(x) < 0 ? 'dn' : '');
   // В рейтинге турниры (личные и постоянными парами), завершённые или прошедшие: идущий турнир рейтинг не двигает. Игры нет
   const rateKey = (t) => t.date + '|' + (t.started || '') + '|' + t.id;
-  const rateSrc = () => S.tournaments.filter((t) => E.RATED[t.format] && (t.finished || t.date < todayIso())).sort((a, b) => (rateKey(a) < rateKey(b) ? -1 : 1));
+  const rateSrc = () => S.tournaments.filter((t) => E.RATED[t.format] && !isGame(t) && (t.finished || t.date < todayIso())).sort((a, b) => (rateKey(a) < rateKey(b) ? -1 : 1));
   let rMemo = { sig: null, v: null };
   function ratingAll() {
     const src = rateSrc(), sig = src.map((t) => t.id + ':' + (t.rev || 0) + ':' + (t.finished ? 1 : 0)).join(',') + todayIso();
@@ -1610,7 +1610,7 @@
   }
   // Шаг турнира t: из общего расчёта, а у идущего как если бы его закончили сейчас
   function tourStep(t) {
-    if (!E.RATED[t.format]) return null;
+    if (!E.RATED[t.format] || isGame(t)) return null;
     const own = ratingAll().steps.find((x) => x.id === t.id);
     if (own) return { step: own, rated: true };
     const st = E.statTour(t);
@@ -1919,7 +1919,7 @@
     const wrTh = `<th class="r">${wrHead('rounds')}</th><th class="r">${wrHead(unit)}</th>`;
     const wrTd = (x, bold) => `<td class="r">${x.played ? (bold ? `<b>${pct(rate(x))}</b>` : pct(rate(x))) : ''}</td><td class="r">${x.pf + x.pa ? pct(x.pf / (x.pf + x.pa)) : ''}</td>`;
     const wrNote = `WR ${UNITS[unit].head}: доля ${unit === 'games' ? 'выигранных геймов' : 'набранных очков'} от всех разыгранных`;
-    if (t.format === 'game') {
+    if (isGame(t)) {
       const rows = table.slice().sort((x, y) => rate(y) - rate(x) || y.diff - x.diff || y.played - x.played);
       return `<table><tr><th>Игрок</th><th class="r">В-Н-П</th><th class="r">${unit === 'games' ? 'Геймы' : 'Очки'}</th>${wrTh}</tr>
         ${rows.map((x) => `<tr><td>${who(x)}</td><td class="r">${wdl(x)}</td><td class="r">${x.pf}:${x.pa}</td>${wrTd(x, true)}</tr>`).join('')}</table>

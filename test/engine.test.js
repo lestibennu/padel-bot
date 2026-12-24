@@ -294,8 +294,9 @@ test('статистика: только верный счёт, место с у
   assert.deepEqual(tie.places, { A: 1, B: 1, C: 3, D: 3 }, 'равные делят место, следующее место через одно');
 
   const game = E.statTour(one('fixed', 'g1', [m(['A', 'B'], ['C', 'D'], 6, 4), m(['A', 'B'], ['C', 'D'], 3, 6), m(['A', 'B'], ['C', 'D'], 7, 5)], { scoring: { type: 'bestof', target: 6 } }));
-  assert.deepEqual([game.kind, game.unit], ['tour', 'games'], 'фиксированные пары это турнир');
-  assert.equal(E.rateOf(E.sideMatches(game, 'A')), 2 / 3, 'считаем каждый матч (сет), а не турнир целиком');
+  assert.deepEqual([game.kind, game.unit], ['game', 'games'], 'фиксированные пары до 24.12 это игры, как 24 ноября');
+  assert.equal(E.statTour(Object.assign(one('fixed', 'f1', [m(['A', 'B'], ['C', 'D'], 6, 4)]), { date: '2026-12-24' })).kind, 'tour', 'новые фиксированные пары это турнир');
+  assert.equal(E.rateOf(E.sideMatches(game, 'A')), 2 / 3, 'считаем каждый матч (сет), а не игру целиком');
   assert.equal(E.statTour(Object.assign(one('americano', 'g2', [m(['A', 'B'], ['C', 'D'], 6, 4)]), { format: 'game' })).kind, 'game');
   assert.ok(E.RATED.fixed && !E.RATED.game, 'фиксированные пары в рейтинге, игры нет');
 
@@ -316,7 +317,7 @@ test('лучшие моменты: только хорошее, крупнейш
     st('old', '2026-10-01', [lose, lose, lose, lose, lose]),
     st('w1', '2026-11-01', [win, m(['A', 'C'], ['B', 'D'], 14, 2), win, win, win]),
     st('w2', '2026-11-10', [win, win, win, win, win]),
-    st('games', '2026-11-09', [m(['A', 'B'], ['C', 'D'], 5, 1)], { format: 'fixed', scoring: { type: 'games', target: 6 } }),
+    st('games', '2026-11-11', [m(['A', 'B'], ['C', 'D'], 5, 1)], { format: 'fixed', scoring: { type: 'games', target: 6 } }),
   ];
   const h = E.highlights(list, 'A', { from: '2026-11-01', to: '', prev: ['2026-10-01', '2026-10-31'], months: false });
   assert.deepEqual([h.big.points.f, h.big.points.g, h.big.points.t.id], [14, 2, 'w1'], 'крупнейшая победа в очках');
