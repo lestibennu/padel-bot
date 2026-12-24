@@ -579,7 +579,7 @@
   .dv.t-green.on { background: var(--tc-green); color: var(--card); }
   .drow { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 52px; padding: 0; background: none; color: var(--text); text-align: left; } .drow + .drow { border-top: 1px solid var(--line2); }
   .dk { min-width: 0; color: var(--hint); } .dh { font-size: 17px; line-height: 22px; font-weight: 700; }
-  .ddate { position: relative; cursor: pointer; } .ddate input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; opacity: 0; }
+  .ddate { position: relative; cursor: pointer; } label.drow { display: flex; margin: 0; font-size: inherit; line-height: inherit; color: var(--text); } .ddate input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; opacity: 0; }
   .dname { display: flex; align-items: center; gap: 8px; margin-top: 2px; padding-bottom: 4px; border-bottom: 1.5px dashed var(--line); color: var(--hint2); }
   .dname input { flex: 1; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; font-size: 23px; line-height: 30px; font-weight: 700; } .dname input::placeholder { color: var(--text); opacity: 1; }
   .dwh { align-items: flex-start; } .dwh h3 { margin: 0; }
@@ -599,6 +599,8 @@
   .dcourts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 8px; } .dcourts .dv { height: 48px; font-size: 17px; }
   .dsw { position: relative; flex: none; width: 44px; height: 26px; border-radius: 13px; background: var(--track); transition: background .15s; } .dsw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: left .15s; }
   .dsw.on { background: var(--btn); } .dsw.on::after { left: 21px; }
+  .dtitle { margin: 2px 0 0; font-size: 23px; line-height: 30px; } .dfoot { margin-top: 10px; } .dfoot .saved { margin: 0; }
+  .pairs .pick b { font-weight: 600; }
   .pasthd { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 12px 16px; color: var(--text); font-size: 16px; font-weight: 700; text-align: left; }
   .ann.past .dt { background: var(--bg2); color: var(--hint); }
   .ann.past.go .ah { background: var(--past); } .ann.past.go .dt { background: rgba(255, 255, 255, .18); color: #fff; } .ann.past.go .tag { color: #5a6472; }
@@ -719,8 +721,8 @@
 <div id="toast"></div>
 <div id="sheet" class="sheet" hidden></div>
 <!-- ?v= меняем при каждой выкладке: иначе телефон может взять старые скрипты из кэша -->
-<script src="engine.js?v=104"></script>
-<script src="cards.js?v=104"></script>
-<script src="app.js?v=104"></script>
+<script src="engine.js?v=105"></script>
+<script src="cards.js?v=105"></script>
+<script src="app.js?v=105"></script>
 </body>
 </html>

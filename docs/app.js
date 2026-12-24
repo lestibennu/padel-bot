@@ -731,15 +731,15 @@
   }
 
   const rulesBody = (current) => Object.entries(E.FORMATS).filter(([k]) => k === current || !isGame({ format: k })).map(([k, x]) => `<p${k === current ? ' class="cur"' : ''}><b>${x.title}.</b> ${esc(x.rules)}</p>`).join('');
-  const rulesHtml = (current) => `<details class="rules"><summary>Чем отличаются форматы</summary>${rulesBody(current)}</details>`;
 
   // Режимы счёта и правила гейма по FIP: чтобы никто не путал «до 16» и «16 на матч» и знал, что делать при 40:40
   const scoringBody = (sc) => `${Object.entries(E.SCORING).map(([k, x]) => `<p${k === sc.type ? ' class="cur"' : ''}><b>${x.title}.</b> ${esc(x.rules)}</p>`).join('')}
     <h3 style="margin-top:12px">Гейм, сет и тай-брейк по правилам FIP</h3>
     ${E.GAME_RULES.map(([title, text]) => `<p${E.SCORING[sc.type].unit === 'games' && E.DEUCE[sc.deuce || 'golden'].title === title ? ' class="cur"' : ''}><b>${title}.</b> ${esc(text)}</p>`).join('')}`;
-  const scoringHelpHtml = (sc) => `<details class="rules"><summary>Как считается счёт</summary>${scoringBody(sc)}</details>`;
 
   const courtList = (d) => ((d.courtNos || []).length ? d.courtNos.slice(0, d.courts) : Array.from({ length: d.courts }, (_, i) => i + 1));
+  const PEN = '<svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M13.5 3.5l3 3L7 16H4v-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+  const dateChip = (iso) => { const dd = C.parseDate(iso); return `${WD[dd.getDay()].toLowerCase()}, ${dd.getDate()} ${C.MONTHS[dd.getMonth()]}`; };
   const evShort = (ev) => `${WD[C.parseDate(ev.date).getDay()].toLowerCase()}, ${day(ev.date)}`;
   const stepper = (act, val, step, less, more) => `<button class="dv dst" data-act="${act}" data-id="-${step}" aria-label="${less}">−</button><span class="dv sq dwide">${val}</span><button class="dv dst" data-act="${act}" data-id="${step}" aria-label="${more}">+</button>`;
   const meP = () => tgPlayer(S.me.id) || { name: 'Ты' };
@@ -762,13 +762,13 @@
   }
 
   function draftRules(d, t) {
-    const dd = C.parseDate(d.date), eds = d.editors || [], sc = d.scoring, rank = E.rankText(t);
+    const eds = d.editors || [], sc = d.scoring, rank = E.rankText(t);
     const row = (act, id, k, v) => `<button class="drow" data-act="${act}"${id ? ` data-id="${id}"` : ''}><span class="grow dk">${k}</span>${v}</button>`;
     return `<div class="card"><div class="row"><h3 class="grow">Правила</h3>${info('dscore')}</div>
-      <label class="drow ddate"><span class="grow dk">Дата</span><span class="dv t-red">${WD[dd.getDay()].toLowerCase()}, ${dd.getDate()} ${C.MONTHS[dd.getMonth()]}</span><input type="date" id="d-date" value="${esc(d.date)}" aria-label="Дата"></label>
+      <label class="drow ddate"><span class="grow dk">Дата</span><span class="dv t-red">${dateChip(d.date)}</span><input type="date" id="d-date" value="${esc(d.date)}" aria-label="Дата"></label>
       ${row('dSheet', 'courts', 'Корты', courtList(d).map((n) => `<span class="dv sq">${n}</span>`).join(''))}
       ${row('dSheet', 'score', 'Счёт', `<span class="dv t-green">${SC_SHORT[sc.type] || E.SCORING[sc.type].title}</span><span class="dv sq">${sc.target}</span>`)}
-      ${row('dRank', '', 'Первое место', `<span class="dv t-purple">${esc(rank)}</span>`)}
+      ${row('dRank', '', 'Места', `<span class="dv t-purple">${esc(rank)}</span>`)}
       ${d.format === 'rotation' ? row('dTol', '', 'Допуск', `<span class="dv">${String(t.tolerance).replace('.', ',')}</span>`) : ''}
       ${d.format === 'roundrobin' ? row('dDouble', '', 'Круг', `<span class="dv">${d.double ? 'двойной' : 'один'}</span>`) : ''}
       ${row('dSheet', 'rights', 'Счёт вносят', `<span class="dv dws"><span class="dstack">${[meP()].concat(eds.map(tgPlayer).filter(Boolean)).slice(0, 4).map((p) => avaHtml(p, 24)).join('')}</span>${eds.length ? 'ты и ещё ' + eds.length : 'только ты'}</span>`)}</div>`;
@@ -812,7 +812,7 @@
     const no = S.tournaments.filter((x) => x.format === d.format && x.date <= d.date).length + 1;
     return `<div class="card"><button class="btn ghost" data-act="tab" data-id="tours">‹ Игры</button>
         <div class="hint" style="margin-top:14px">Новый турнир</div>
-        <label class="dname"><input id="d-name" value="${esc(d.name)}" placeholder="${esc(E.roman(no) + ' ' + f.title)}" aria-label="Название турнира"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M13.5 3.5l3 3L7 16H4v-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></label></div>
+        <label class="dname"><input id="d-name" value="${esc(d.name)}" placeholder="${esc(E.roman(no) + ' ' + f.title)}" aria-label="Название турнира">${PEN}</label></div>
       ${draftWho(d)}
       <button class="card dfmt" data-act="dSheet" data-id="format"><span class="row"><b class="grow dh">Формат</b><span class="dv t-${FMT_TONE[d.format]}">${f.title}</span>${goIc}</span>
         ${votes[d.format] ? `<span class="hint">${!d.fmtManual && pollWinner(votes) === d.format ? 'победил в опросе, ' : 'в опросе '}${cnt(votes[d.format], 'голос', 'голоса', 'голосов')}</span>` : ''}</button>
@@ -845,7 +845,7 @@
       ${cands.map((p) => `<button class="drow" role="switch" aria-checked="${eds.includes(String(p.tg_id))}" data-act="dEditor" data-id="${esc(p.tg_id)}">${avaHtml(p, 32)}<span class="grow">${esc(p.name)}</span><span class="dsw${eds.includes(String(p.tg_id)) ? ' on' : ''}"></span></button>`).join('') || '<div class="hint" style="margin-top:8px">В составе нет никого с Telegram</div>'}${done}`;
   }
   function dSheetOpen(k) {
-    mSheet(draftSheet(k));
+    mSheet(k.startsWith('t:') ? tourSheet(k.slice(2)) : draftSheet(k));
     document.getElementById('sheet').dataset.d = k;
   }
   function dRedraw() {
@@ -980,6 +980,13 @@
     <p><b>Назначать админов</b>Может только организатор</p>
     <p><b>Вышел из чата</b>Кто хоть раз открывал «Падел», остаётся в «Игроках» и доступ не теряет</p></div>`;
   const INFO = {
+    tourrules: () => {
+      const t = S.view && S.view.t;
+      if (!t) return '';
+      const f = E.FORMATS[t.format], edit = canEdit(t) && !t.finished;
+      return `<h3>Правила</h3><div class="gloss"><p>${esc(f.about[0].toUpperCase() + f.about.slice(1))}. ${edit ? 'Поменять игроков в матче, например, кто играет, а кто ждёт: нажми на двух в этом матче' : 'Счёт вносят автор и те, кому он дал право, здесь он обновляется сам'}</p>
+        ${isGame(t) ? '' : `<h3 style="margin-top:12px">Чем отличаются форматы</h3>${rulesBody(t.format)}`}<h3 style="margin-top:12px">Как считается счёт</h3>${scoringBody(t.scoring)}</div>`;
+    },
     dformats: () => `<h3>Чем отличаются форматы</h3><div class="gloss">${rulesBody(S.draft ? S.draft.format : '')}</div>`,
     dscore: () => `<h3>Счёт и места</h3><div class="gloss">${scoringBody(S.draft ? S.draft.scoring : { type: 'total' })}</div>`,
     dplan: () => {
@@ -2095,50 +2102,79 @@
         <button class="btn ghost" data-act="cancelReshuffle">Отмена</button></div></div>`;
   }
 
-  // Кто вносит счёт: автор и те, кому он дал право. Выбрать можно тех, кто хоть раз открывал «Падел» или голосовал в опросе бота
-  function rightsHtml(t) {
-    const eds = t.editors || [], who = (id) => `${avaHtml(tgPlayer(id), 28)}<span class="grow">${esc(userName(id))}</span>`;
-    const cands = S.players.filter((p) => playing(p) && p.tg_id && p.tg_id !== t.owner && !eds.includes(p.tg_id));
-    return `<details class="rights"${S.rightsOpen ? ' open' : ''}><summary>Кто вносит счёт: ${eds.length ? 'автор и ещё ' + eds.length : 'только автор'}</summary>
-      <div class="item">${who(t.owner)}<span class="hint">автор</span></div>
-      ${eds.map((id) => `<div class="item">${who(id)}<button class="btn danger" data-act="dropEditor" data-id="${esc(id)}">Убрать</button></div>`).join('')}
-      <div class="row" style="margin-top:8px"><select id="t-editor" class="grow"><option value="">Дать право…</option>
-        ${cands.map((p) => `<option value="${esc(p.tg_id)}">${esc(p.name)}</option>`).join('')}</select>
-        <button class="btn ghost" data-act="addEditor">Дать</button></div>
-      <p>В списке те, кто хоть раз открывал «Падел» или голосовал в опросе бота. Право позволяет вносить счёт, менять дату и составлять следующий матч. Удалить турнир и перемешать его могут только автор и организатор</p></details>`;
-  }
-
   let lastSaved = '';
   const scored = (r) => r.matches.some((m) => m.sa != null || m.sb != null); // есть ли в матче хоть одно число
+  const clock = (iso) => (iso ? new Date(iso).toTimeString().slice(0, 5) : '');
+  const tourCourts = (t) => ((t.courtNos || []).length ? t.courtNos.slice(0, t.courts) : Array.from({ length: t.courts }, (_, i) => i + 1));
 
-  // Счёт, N, 40:40 и первое место после создания. Только до первого счёта: потом старый счёт не сойдётся с новыми правилами
-  function rulesEditHtml(t) {
-    const r = S.rulesEdit, x = Object.assign({}, t, { scoring: r.scoring, rankBy: r.rankBy });
-    return `<div class="grid2" style="margin-top:4px">
-        <div><label>Счёт матча</label><select id="r-stype">${Object.entries(E.SCORING).map(([k, s]) => `<option value="${k}"${k === r.scoring.type ? ' selected' : ''}>${s.title}</option>`).join('')}</select></div>
-        <div><label>N</label><input id="r-target" type="number" inputmode="numeric" min="1" max="99" value="${r.scoring.target}"></div>
-        ${E.SCORING[r.scoring.type].unit === 'games' ? `<div><label>При 40:40</label><select id="r-deuce">${Object.entries(E.DEUCE).map(([k, d]) => `<option value="${k}"${k === (r.scoring.deuce || 'golden') ? ' selected' : ''}>${d.title}</option>`).join('')}</select></div>` : ''}
-      </div>
-      <div class="hint" style="margin-top:6px">Менять можно, пока не внесён ни один счёт. Расписание останется как есть. ${t.format === 'game' ? '' : `Первое место ${esc(E.rankText(x))}: оно выбирается при создании и не меняется`}</div>
-      <div class="btns"><button class="btn" data-act="saveRules">Сохранить</button><button class="btn ghost" data-act="cancelRules">Отмена</button></div>`;
+  // Шапка турнира и игры как форма создания: название, правила строками одного вида, правки в шторках
+  function tourHead(t, edit, manage) {
+    const f = E.FORMATS[t.format], game = isGame(t), sc = t.scoring, eds = t.editors || [], fresh = !t.rounds.some(scored), rules = edit && manage && fresh ? 'editRules' : '';
+    const row = (act, id, k, v) => `<${act ? 'button' : 'div'} class="drow"${act ? ` data-act="${act}"${id ? ` data-id="${id}"` : ''}` : ''}><span class="grow dk">${k}</span>${v}</${act ? 'button' : 'div'}>`;
+    const min = t.started && t.ended ? Math.round((Date.parse(t.ended) - Date.parse(t.started)) / 6e4) : 0;
+    const time = min > 0 ? `${clock(t.started)}–${clock(t.ended)}` : t.started ? `с ${clock(t.started)}` : 'не записано';
+    const keepers = [tgPlayer(t.owner)].concat(eds.map(tgPlayer)).filter(Boolean);
+    const pairs = f.pairs ? t.teams : t.format === 'game' && t.mode === 'fixed' ? t.pairs : null;
+    return `<div class="card"><div class="row"><button class="btn ghost" data-act="tab" data-id="tours">‹ Игры</button><div class="grow"></div>
+        ${manage ? '<button class="btn danger" data-act="deleteTour">Удалить</button>' : ''}</div>
+        <div class="hint" style="margin-top:14px">${game ? 'Игра' : 'Турнир'}${t.finished ? (game ? ', завершена' : ', завершён') : ''}</div>
+        ${manage ? `<label class="dname"><input id="t-name" value="${esc(t.name || '')}" placeholder="${esc(tourTitle(Object.assign({}, t, { name: '' })))}" maxlength="60" enterkeyhint="done" aria-label="Название">${PEN}</label>` : `<h2 class="dtitle">${esc(tourTitle(t))}</h2>`}</div>
+      <div class="card"><div class="row"><h3 class="grow">Правила</h3>${info('tourrules')}</div>
+        ${row('', '', 'Формат', `<span class="dv${game ? '' : ' t-' + (FMT_TONE[t.format] || 'blue')}">${game ? 'Игра' : f.title}</span>`)}
+        ${edit ? `<label class="drow ddate"><span class="grow dk">Дата</span><span class="dv t-red">${dateChip(t.date)}</span><input type="date" id="t-date" value="${esc(t.date)}" aria-label="Дата"></label>` : row('', '', 'Дата', `<span class="dv t-red">${dateChip(t.date)}</span>`)}
+        ${row(edit ? 'tSheet' : '', 'courts', 'Корты', tourCourts(t).map((c) => `<span class="dv sq">${c}</span>`).join(''))}
+        ${manage || t.started ? row(manage ? 'tSheet' : '', 'times', 'Время', `<span class="dv">${time}</span>`) : ''}
+        ${row(rules, '', 'Счёт', `<span class="dv t-green">${SC_SHORT[sc.type] || E.SCORING[sc.type].title}</span><span class="dv sq">${sc.target}</span>`)}
+        ${E.SCORING[sc.type].unit === 'games' ? row(rules, '', 'При 40:40', `<span class="dv t-green">${E.DEUCE[sc.deuce || 'golden'].title}</span>`) : ''}
+        ${game ? '' : row('', '', 'Места', `<span class="dv t-purple">${esc(E.rankText(t))}</span>`)}
+        ${t.format === 'rotation' ? row('', '', 'Допуск', `<span class="dv">${String(t.tolerance != null ? t.tolerance : E.ROTATION.tolerance).replace('.', ',')}</span>`) : ''}
+        ${t.format === 'roundrobin' ? row('', '', 'Круг', `<span class="dv">${t.double ? 'двойной' : 'один'}</span>`) : ''}
+        ${row(manage ? 'tSheet' : '', 'rights', 'Счёт вносят', `<span class="dv dws"><span class="dstack">${keepers.slice(0, 4).map((p) => avaHtml(p, 24)).join('')}</span>${esc(userName(t.owner))}${eds.length ? ' и ещё ' + eds.length : ''}</span>`)}
+        ${t.finished ? `<div class="hint dfoot">${game ? 'Игра завершена' : 'Турнир завершён'}: счёт и расписание не меняются</div>` : ''}
+        ${edit ? `<div class="row dfoot"><span class="grow"><span id="saved" class="saved ok">${lastSaved ? 'Сохранено в ' + lastSaved : 'Всё сохранено в таблице'}</span></span>
+          ${S.reshuffle || !manage || t.format === 'game' || t.format === 'rotation' ? '' : '<button class="dv" data-act="askReshuffle">Перемешать</button>'}</div>` : ''}
+        ${S.reshuffle && manage ? reshuffleHtml(t) : ''}</div>
+      ${pairs ? `<div class="card pairs"><h3>Пары</h3>${pairs.map((team, i) => `<div class="item"><div class="num">${i + 1}</div><div class="row wrap grow">${team.map((id) => `<span class="pick">${avaHtml(player(id), 24)}<b>${esc(name(id))}</b></span>`).join('')}</div></div>`).join('')}</div>` : ''}`;
   }
 
-  // Начало ставится при создании, конец при «Завершить». По ним темп в «Сколько успеем», поправить может автор
-  const clock = (iso) => (iso ? new Date(iso).toTimeString().slice(0, 5) : '');
-  function timesHtml(t, manage) {
-    if (manage && S.timesEdit === t.id) return `<div class="grid2" style="margin-top:8px"><div><label for="t-start">Начали</label><input type="time" id="t-start" value="${clock(t.started)}"></div><div><label for="t-end">Закончили</label><input type="time" id="t-end" value="${clock(t.ended)}"></div></div>
-      <div class="btns"><button class="btn" data-act="saveTimes">Сохранить</button><button class="btn ghost" data-act="cancelTimes">Отмена</button></div>`;
-    if (!manage && !t.started) return '';
-    const n = t.rounds.filter(E.roundDone).length, min = t.started && t.ended ? Math.round((Date.parse(t.ended) - Date.parse(t.started)) / 6e4) : 0;
-    const text = min > 0 ? `Играли ${clock(t.started)}–${clock(t.ended)}, ${hm(min)}${n >= 3 ? `, матч в среднем ${String(Math.round((min / n) * 10) / 10).replace('.', ',')} мин` : ''}` : t.started ? `Начали в ${clock(t.started)}` : 'Время не записано';
-    return `<div class="row" style="margin-top:4px"><span class="hint grow">${esc(text)}</span>${manage ? '<button class="btn ghost small" data-act="editTimes">Изменить время</button>' : ''}</div>`;
+  // Шторки страницы турнира: номера кортов, время, счёт до первого результата, кто вносит счёт
+  function tourSheet(k) {
+    const t = S.view.t, save = (act, label) => `<div class="btns"><button class="btn wide" data-act="${act}">${label}</button></div>`;
+    if (k === 'courts') {
+      const on = S.tcourts, N = t.courts;
+      return `<div class="row dsh"><h3 class="grow">Номера кортов</h3></div><div class="hint">Выбери ${cnt(N, 'корт', 'корта', 'кортов')}: выбрано ${on.length}</div>
+        <div class="dcourts">${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<button class="dv${on.includes(n) ? ' sq' : ''}" data-act="tCourt" data-id="${n}" aria-pressed="${on.includes(n)}">${n}</button>`).join('')}</div>
+        <div class="btns"><button class="btn wide" data-act="tCourtsSave"${on.length === N ? '' : ' disabled'}>Сохранить</button></div>`;
+    }
+    if (k === 'times') {
+      const n = t.rounds.filter(E.roundDone).length, min = t.started && t.ended ? Math.round((Date.parse(t.ended) - Date.parse(t.started)) / 6e4) : 0;
+      return `<div class="row dsh"><h3 class="grow">Время</h3></div>
+        <div class="grid2"><div><label for="t-start">Начали</label><input type="time" id="t-start" value="${clock(t.started)}"></div><div><label for="t-end">Закончили</label><input type="time" id="t-end" value="${clock(t.ended)}"></div></div>
+        <div class="hint" style="margin-top:8px">${min > 0 ? `Играли ${hm(min)}${n >= 3 ? `, матч в среднем ${String(Math.round((min / n) * 10) / 10).replace('.', ',')} мин` : ''}. ` : ''}По времени считается темп: сколько матчей успеем в следующий раз</div>${save('saveTimes', 'Сохранить')}`;
+    }
+    if (k === 'score') {
+      const sc = S.rulesEdit.scoring, dc = sc.deuce || 'golden';
+      return `<div class="row dsh"><h3 class="grow">Счёт матча</h3></div>
+        <div class="dtags">${Object.keys(E.SCORING).map((x) => `<button class="dv t-green${x === sc.type ? ' on' : ''}" data-act="tScore" data-id="${x}" aria-pressed="${x === sc.type}">${SC_SHORT[x] || E.SCORING[x].title}</button>`).join('')}</div>
+        <div class="drow"><span class="grow dk">${SC_N[sc.type] || 'N'}</span>${stepper('tN', sc.target, 1, 'Меньше', 'Больше')}</div>
+        ${E.SCORING[sc.type].unit === 'games' ? `<div class="dk" style="margin-top:8px">При 40:40</div><div class="dtags">${Object.entries(E.DEUCE).map(([x, v]) => `<button class="dv t-green${x === dc ? ' on' : ''}" data-act="tDeuce" data-id="${x}" aria-pressed="${x === dc}">${v.title}</button>`).join('')}</div>` : ''}
+        <div class="hint" style="margin-top:8px">Менять можно, пока не внесён ни один счёт. Расписание останется как есть</div>${save('saveRules', 'Сохранить')}`;
+    }
+    const eds = (t.editors || []).map(String), owner = String(t.owner), mine = (id) => !!tgPlayer(id) && t.players.includes(tgPlayer(id).id);
+    const ids = new Set(S.players.filter((p) => playing(p) && p.tg_id).map((p) => String(p.tg_id)).concat(eds));
+    ids.delete(owner);
+    const list = [...ids].sort((a, b) => mine(b) - mine(a) || userName(a).localeCompare(userName(b), 'ru'));
+    return `<div class="row dsh"><h3 class="grow">Кто вносит счёт</h3></div>
+      <div class="drow">${avaHtml(tgPlayer(owner), 32)}<span class="grow">${esc(userName(owner))}</span><span class="hint">автор</span></div>
+      ${list.map((id) => `<button class="drow" role="switch" aria-checked="${eds.includes(id)}" data-act="tEditor" data-id="${esc(id)}">${avaHtml(tgPlayer(id), 32)}<span class="grow">${esc(userName(id))}</span><span class="dsw${eds.includes(id) ? ' on' : ''}"></span></button>`).join('')}
+      <div class="hint" style="margin-top:8px">В списке те, кто хоть раз открывал «Падел» или голосовал в опросе бота. Право позволяет вносить счёт, менять дату и составлять следующий матч. Удалить турнир и перемешать его могут только автор и организатор</div>${save('dClose', 'Готово')}`;
   }
 
   function tourView(t) {
     // «здесь можно честно закончить» нужно, только когда кто-то отдыхает: иначе поровну после каждого матча
     const resting = t.rounds.some((r) => r.rest.length);
     const f = E.FORMATS[t.format], stops = !resting ? [] : E.fairStops(t), block = f.dynamic ? E.nextBlocker(t) : '';
-    const edit = canEdit(t) && !t.finished, manage = canManage(t), rulesOpen = edit && manage && S.rulesEdit && S.rulesEdit.id === t.id;
+    const edit = canEdit(t) && !t.finished, manage = canManage(t);
     const views = [['courts', 'Корты'], ['places', isGame(t) ? 'Таблица' : 'Места']].concat(f.pairs ? [] : [['mates', 'Кто с кем']]);
     const tv = views.some(([k]) => k === S.tv[t.id]) ? S.tv[t.id] : t.finished ? 'places' : 'courts';
     // на экране один матч, стрелками к соседним; по умолчанию тот, что сейчас на кортах
@@ -2157,31 +2193,7 @@
         ${stops.includes(ri + 1) && !last ? '<div class="stop">После этого матча все сыграли поровну, здесь можно честно закончить</div>' : ''}
       </div>`;
     }).join('');
-    return `
-      <div class="card"><div class="row"><button class="btn ghost" data-act="tab" data-id="tours">‹ Игры</button><div class="grow"></div>
-        ${manage ? '<button class="btn danger" data-act="deleteTour">Удалить</button>' : ''}</div>
-        ${manage && S.nameEdit === t.id ? `<div style="margin-top:12px"><input id="t-name" value="${esc(t.name || '')}" placeholder="${esc(tourTitle(Object.assign({}, t, { name: '' })))}" maxlength="60" enterkeyhint="done">
-            <div class="hint" style="margin-top:6px">Пустое поле: название по формату и дате</div>
-            <div class="btns"><button class="btn" data-act="saveName">Сохранить</button><button class="btn ghost" data-act="cancelName">Отмена</button></div></div>`
-          : `<div class="row" style="margin:4px 0;min-height:44px"><h2 class="grow" style="margin:0">${esc(tourTitle(t))}</h2>${manage ? '<button class="icon" data-act="renameTour" aria-label="Переименовать">✎</button>' : ''}</div>`}
-        ${edit ? `<div class="row" style="margin-top:4px"><span class="hint">Дата</span><input type="date" id="t-date" value="${esc(t.date)}" style="width:auto"></div>
-          <div class="row" style="margin-top:4px"><span class="hint">Номера кортов</span><input id="t-courtnos" inputmode="decimal" placeholder="${Array.from({ length: t.courts }, (_, i) => i + 1).join(', ')}" value="${esc((t.courtNos || []).join(', '))}" style="width:auto;max-width:140px"></div>`
-          : `<div class="hint">${esc(dateLabel(t.date))}</div>`}
-        ${timesHtml(t, manage)}
-        <div class="row"><div class="rules-line grow">${esc(E.rulesText(t))}</div>
-          ${edit && manage && !t.rounds.some(scored) && !rulesOpen ? '<button class="btn ghost small" data-act="editRules">Изменить</button>' : ''}</div>
-        ${rulesOpen ? rulesEditHtml(t) : ''}
-        ${t.finished ? '<div class="hint">Турнир завершён: счёт и расписание не меняются</div>' : ''}
-        <div class="hint row" style="gap:8px">Автор: ${esc(userName(t.owner))}${info(f.about[0].toUpperCase() + f.about.slice(1) + '. ' + (edit ? 'Поменять игроков в матче, например, кто играет, а кто ждёт: нажми на двух в этом матче' : 'Счёт вносят автор и те, кому он дал право, здесь он обновляется сам'))}</div>
-        ${f.pairs ? `<div style="margin-top:8px">${t.teams.map((team, i) => `${i + 1}. ${team.map((id) => esc(name(id))).join(' + ')}`).join('<br>')}</div>` : ''}
-        ${t.format === 'game' && t.mode === 'fixed' ? `<div style="margin-top:8px">${t.pairs.map((p, i) => `${i + 1}. ${p.map((id) => esc(name(id))).join(' + ')}`).join('<br>')}</div>` : ''}
-        ${t.format === 'game' ? '' : rulesHtml(t.format)}
-        ${scoringHelpHtml(t.scoring)}
-        ${manage ? rightsHtml(t) : ''}
-        ${edit ? `<div id="saved" class="saved ok">${lastSaved ? 'Сохранено в ' + lastSaved : 'Всё сохранено в таблице'}</div>
-          ${S.reshuffle || !manage || t.format === 'game' || t.format === 'rotation' ? '' : '<div class="btns"><button class="btn ghost" data-act="askReshuffle">Перемешать заново</button></div>'}` : ''}
-        ${S.reshuffle && manage ? reshuffleHtml(t) : ''}
-      </div>
+    return `${tourHead(t, edit, manage)}
       <div class="seg tvseg">${views.map(([k, l]) => `<button class="${tv === k ? 'on' : ''}" data-act="tvSeg" data-id="${k}">${l}</button>`).join('')}</div>
       ${tv === 'courts' ? `${rounds}
       ${(f.dynamic || t.format === 'americano' || t.format === 'rotation') && edit ? `<div class="card"><button class="btn wide" data-act="nextRound"${block ? ' disabled' : ''}>${t.format === 'game' || t.format === 'americano' || t.format === 'rotation' ? '+ Матч' : 'Следующий матч'}</button>
@@ -2623,7 +2635,7 @@
       if (open) open.outerHTML = themeSeg();
     },
     openPlayers: () => { S.view = { type: 'players' }; render(); },
-    tab: (id) => { S.tab = TAB_ALIAS[id] || id; S.view = null; S.reshuffle = false; S.rightsOpen = false; S.pick = null; render(); },
+    tab: (id) => { S.tab = TAB_ALIAS[id] || id; S.view = null; S.reshuffle = false; S.pick = null; render(); },
 
     // деньги: правят только организатор, сервер проверяет сам
     mGame: (id) => { S.view = { type: 'mgame', id, edit: false }; render(); scrollTo(0, 0); },
@@ -2986,7 +2998,6 @@
       const opened = byId(S.tournaments, id);
       if (opened) S.toursKind = isGame(opened) ? 'game' : 'tour';
       S.reshuffle = false;
-      S.rightsOpen = false;
       S.pick = null;
       S.view = { type: 'tour', t: byId(S.tournaments, id) };
       render();
@@ -3039,18 +3050,6 @@
       putTour((await api('finishTour', { id: S.view.t.id, finished: false })).tournament);
       render();
     }, 'Турнир снова открыт, счёт можно менять'),
-    renameTour: () => {
-      S.nameEdit = S.view.t.id;
-      render();
-      const el = document.getElementById('t-name');
-      if (el) el.focus();
-    },
-    cancelName: () => {
-      S.nameEdit = null;
-      render();
-    },
-    editTimes: () => { S.timesEdit = S.view.t.id; render(); },
-    cancelTimes: () => { S.timesEdit = null; render(); },
     saveTimes: () => run(async () => {
       const t = S.view.t, at = (id) => { const v = document.getElementById(id).value; return v ? new Date(`${t.date}T${v}`).toISOString() : ''; };
       const s0 = at('t-start');
@@ -3058,33 +3057,48 @@
       if (!s0 || !e) throw new Error('Укажи и начало, и конец');
       if (e <= s0) e = new Date(Date.parse(e) + 864e5).toISOString(); // закончили после полуночи
       putTour((await api('setTimes', { id: t.id, started: s0, ended: e })).tournament);
-      S.timesEdit = null;
+      mClose();
       render();
     }, 'Время сохранено'),
-    saveName: () => run(async () => {
-      putTour((await api('renameTour', { id: S.view.t.id, name: document.getElementById('t-name').value })).tournament);
-      S.nameEdit = null;
-      render();
-    }, 'Название сохранено'),
     editRules: () => {
       const t = S.view.t;
       // счёт мог появиться после отрисовки кнопки: ввод счёта перерисовывает только матч
       if (t.rounds.some(scored)) return render(), toast('Счёт уже вносили, правила поменять нельзя', true);
       S.rulesEdit = { id: t.id, scoring: Object.assign({ deuce: 'golden' }, t.scoring) };
-      render();
+      dSheetOpen('t:score');
     },
-    cancelRules: () => {
-      S.rulesEdit = null;
-      render();
+    tScore: (k) => { const r = S.rulesEdit; if (k !== r.scoring.type) r.scoring = { type: k, target: E.SCORING[k].target, deuce: r.scoring.deuce || 'golden' }; dSheetOpen('t:score'); },
+    tN: (k) => { const sc = S.rulesEdit.scoring; sc.target = Math.min(99, Math.max(1, sc.target + Number(k))); dSheetOpen('t:score'); },
+    tDeuce: (k) => { S.rulesEdit.scoring.deuce = k; dSheetOpen('t:score'); },
+    tSheet: (k) => { if (k === 'courts') S.tcourts = tourCourts(S.view.t); dSheetOpen('t:' + k); },
+    tCourt: (n) => {
+      const x = Number(n), on = S.tcourts;
+      if (on.includes(x)) S.tcourts = on.filter((c) => c !== x);
+      else if (on.length < S.view.t.courts) S.tcourts = on.concat(x).sort((a, b) => a - b);
+      else return toast('Сначала убери лишний корт');
+      dSheetOpen('t:courts');
     },
+    tCourtsSave: () => run(async () => {
+      const t = S.view.t, on = S.tcourts;
+      t.courtNos = on.every((c, i) => c === i + 1) ? [] : on.slice();
+      await saveTour(t);
+      mClose();
+      render();
+    }, 'Номера кортов сохранены'),
+    tEditor: (id) => run(async () => {
+      const t = S.view.t, e = (t.editors || []).map(String);
+      t.editors = e.includes(id) ? e.filter((x) => x !== id) : e.concat(id);
+      await saveTour(t);
+      render();
+      dSheetOpen('t:rights');
+    }),
     saveRules: () => run(async () => {
-      const r = S.rulesEdit, t = JSON.parse(JSON.stringify(S.view.t)), n = document.getElementById('r-target');
-      // N читаем с экрана: если сразу нажать «Сохранить», событие change от поля может не успеть
-      if (n) r.scoring.target = Math.min(99, Math.max(1, parseInt(n.value, 10) || 1));
+      const r = S.rulesEdit, t = JSON.parse(JSON.stringify(S.view.t));
       if (t.rounds.some(scored)) throw new Error('Счёт уже вносили, правила поменять нельзя');
       t.scoring = Object.assign({}, r.scoring);
       await saveTour(t);
       S.rulesEdit = null;
+      mClose();
       render();
     }, 'Правила сохранены'),
     mePick: (id) => {
@@ -3173,21 +3187,6 @@
       S.admins = (await api('setAdmin', { id, on: off !== '0' })).admins;
       render();
     }, 'Готово'),
-    addEditor: () => run(async () => {
-      const id = document.getElementById('t-editor').value, t = S.view.t;
-      if (!id) throw new Error('Выбери, кому дать право');
-      t.editors = (t.editors || []).concat(id);
-      S.rightsOpen = true;
-      await saveTour(t);
-      render();
-    }, 'Право выдано'),
-    dropEditor: (id) => run(async () => {
-      const t = S.view.t;
-      t.editors = (t.editors || []).filter((x) => x !== id);
-      S.rightsOpen = true;
-      await saveTour(t);
-      render();
-    }, 'Право забрано'),
     forgetChat: async (id) => {
       const c = S.chats.find((x) => x.id === id);
       if (!(await ask(`Отвязать «${c.title}»? Бот перестанет туда писать и пускать в «Падел» его участников. Сам из чата не выйдет, вернуть можно командой /here`))) return;
@@ -3328,6 +3327,7 @@
   ['pointerup', 'pointercancel'].forEach((ev) => document.addEventListener(ev, stopHold));
   document.addEventListener('contextmenu', (e) => e.target.closest('[data-hold]') && e.preventDefault());
 
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.closest && e.target.closest('.dname')) e.target.blur(); });
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act],[data-tab]');
     if (!b || b.disabled) return;
@@ -3385,10 +3385,9 @@
         if (x.value.trim() === x.dataset.auto) x.value = t;
         x.dataset.auto = t;
       });
-    } else if (el.id === 't-courtnos') {
+    } else if (el.id === 't-name' && S.view && S.view.t) {
       const t = S.view.t;
-      t.courtNos = nosOf(el.value).slice(0, t.courts);
-      run(async () => { await saveTour(t); render(); }, 'Номера кортов сохранены');
+      run(async () => { putTour((await api('renameTour', { id: t.id, name: el.value })).tournament); render(); }, 'Название сохранено');
     } else if (el.id === 't-date' && el.value) {
       const t = S.view.t;
       t.date = el.value;
@@ -3435,12 +3434,6 @@
     } else if (el.id && el.id.startsWith('d-')) {
       readDraft();
       render();
-    } else if (el.id && el.id.startsWith('r-') && S.rulesEdit) {
-      const r = S.rulesEdit, k = el.id.slice(2);
-      if (k === 'stype') r.scoring = { type: el.value, target: E.SCORING[el.value].target, deuce: r.scoring.deuce || 'golden' };
-      else if (k === 'target') r.scoring.target = Math.min(99, Math.max(1, parseInt(el.value, 10) || 1));
-      else if (k === 'deuce') r.scoring.deuce = el.value;
-      if (k !== 'target') render();
     } else if (el.id && el.id.startsWith('f-') && el.id !== 'f-add' && S.view && S.view.type === 'game') {
       S.view.ev = Object.assign(S.view.ev, readGame(S.view.ev));
       drawPreviews(S.view.ev);
