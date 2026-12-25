@@ -493,6 +493,19 @@ test('американо: «+ Матч» после расписания, отд
   checkRests(t);
 });
 
+test('американо: «+ Матч» учитывает прошлые матчи, напарник не повторяется третий раз, соперники ровнее (25.12)', () => {
+  for (const [n, courts, planned, add] of [[8, 2, 11, 2], [8, 2, 7, 7], [10, 2, 10, 5], [12, 3, 11, 3]]) {
+    for (let seed = 1; seed <= 5; seed++) {
+      const t = E.generate(tour('americano', n, courts, { roundsPlanned: planned }), seed);
+      for (let i = 0; i < add; i++) E.nextRound(t, seed * 10 + i);
+      checkRests(t);
+      const pc = partnerCounts(t), all = [];
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) all.push(pc[[t.players[i], t.players[j]].sort().join('|')] || 0);
+      assert.ok(Math.max(...all) - Math.min(...all) <= 1, `${n} игроков, ${planned}+${add}, seed ${seed}: напарники ${Math.min(...all)}..${Math.max(...all)}`);
+    }
+  }
+});
+
 test('первое место по очкам или по матчам: мексиканка 04.12, текст в чат и места в статистике', () => {
   const R = [
     [['Сева', 'Валя', 'Настя', 'Катя', 9, 5], ['Костя', 'Миша', 'Виталя', 'Макс', 8, 6]],

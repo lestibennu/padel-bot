@@ -10,7 +10,8 @@ const setProp = (k, v) => PROPS().setProperty(k, String(v));
 const SCHEMA = {
   // hidden: «не играет», зашёл только посмотреть. Его нет в выборе участников, бота он смотрит как все
   // seen: день, когда впервые заметили, что человек открыл «Падел». Голос в опросе не считается
-  players: ['id', 'name', 'tg_id', 'tg_name', 'username', 'avatar', 'hidden', 'seen'],
+  // guest: «не салокот», не коллега и не чей-то +1. Играет как все, в рейтинге виден только с фильтром «Все игроки»
+  players: ['id', 'name', 'tg_id', 'tg_name', 'username', 'avatar', 'hidden', 'seen', 'guest'],
   // on_card: номера вариантов опроса, выбравшие которые идут на карточку. Пусто у старых анонсов: первый вариант
   // remind_msgs: отправленные напоминания перед игрой [{ chat, msg, at }], чтобы их можно было удалить из чата
   // money: как считать деньги за эту игру { courts, hours, rate, total, own, add, drop }, правит только организатор (eventMoney)
@@ -799,7 +800,7 @@ const ACTIONS = {
     const players = list.map((name) => ({ id: newId('p'), name }));
     if (start + players.length - 1 > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), players.length + 200);
     sh.getRange(start, 1, players.length, SCHEMA.players.length).setNumberFormat('@').setValues(players.map((p) => toRow('players', p)));
-    return { players: players.map((p) => Object.assign({ tg_id: '', tg_name: '', username: '', avatar: '', hidden: '', seen: '' }, p)) };
+    return { players: players.map((p) => Object.assign({ tg_id: '', tg_name: '', username: '', avatar: '', hidden: '', seen: '', guest: '' }, p)) };
   },
   // username: @ник для игрока без Telegram, по нему бот узнает человека, когда тот проголосует или откроет «Падел»
   savePlayer: ({ player }) => {
@@ -815,6 +816,7 @@ const ACTIONS = {
       p.avatar = player.avatar;
     }
     if (player.hidden != null) p.hidden = player.hidden ? '1' : '';
+    if (player.guest != null) p.guest = player.guest ? '1' : '';
     upsert('players', p);
     return { player: p };
   },

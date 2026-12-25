@@ -135,6 +135,8 @@
   const name = (id) => (player(id) || { name: '?' }).name;
   // «Не играет» (галочка в «Игроках»): зашёл только посмотреть, в выбор участников не попадает
   const playing = (p) => !p.hidden;
+  // «Не салокот»: не коллега и не чей-то +1. В рейтинге только с фильтром «Все игроки», остальное как у всех
+  const salokot = (p) => !(p && p.guest);
   const byId = (list, id) => list.find((x) => String(x.id) === String(id));
   const todayIso = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
   // Даты в приложении короткие, как в гайде Сало: «1 дек», «Пн, 1 дек», время «09:30 – 11:00».
@@ -978,6 +980,7 @@
     <p><b>Играл</b>Был в составе хотя бы одного турнира или игры. До этого только смотрит</p>
     <p><b>Свои турниры</b>Где он автор или где автор дал право вносить счёт</p>
     <p><b>Назначать админов</b>Может только организатор</p>
+    <p><b>Не салокот</b>Не коллега и не чей-то +1, галочка в «Игроках». Права как у всех, в «Рейтинге» виден только с фильтром «Все игроки»</p>
     <p><b>Вышел из чата</b>Кто хоть раз открывал «Падел», остаётся в «Игроках» и доступ не теряет</p></div>`;
   const INFO = {
     tourrules: () => {
@@ -995,7 +998,7 @@
     },
     roles: rolesHtml,
     medals: ['Медаль за 1, 2 и 3 место в турнире, билетик за остальные места', 'По кругу медали дата и формат турнира', 'Стрелками листаешь турниры по порядку, новый падает на доску'].join('\n'),
-    rtable: ['Рейтинг: уровень игры по всем турнирам, шкала как в Playtomic. Игры не считаются', 'Сейчас: рейтинг на конец периода. Изм.: на сколько он сдвинулся от первого рейтинга в периоде. У новичка первый рейтинг тот, что получился после его первого турнира', '#: место на конец периода. «По турнирам»: под местом стрелка, на сколько мест сдвинул этот турнир. За период стрелок нет: у кого не было первого турнира периода, сдвиг не с чем сравнить', 'Т: сколько турниров сыграно в периоде. Кто не играл, бледный внизу: его рейтинг не менялся', 'Каждый сыгранный турнир, кроме первого, добавляет к рейтингу 0,01: так он растёт вместе с группой. Подробно в «Я», в расчёте рейтинга', 'WR матчи: доля выигранных матчей, ничья за половину. WR очки: доля набранных очков от всех разыгранных', 'По турнирам: то же за один турнир, стрелка и Изм. показывают, что он изменил', 'Нажми на заголовок столбца, чтобы отсортировать, на игрока, чтобы открыть его статистику'].join('\n'),
+    rtable: ['Рейтинг: уровень игры по всем турнирам, шкала как в Playtomic. Игры не считаются', 'Сейчас: рейтинг на конец периода. Изм.: на сколько он сдвинулся от первого рейтинга в периоде. У новичка первый рейтинг тот, что получился после его первого турнира', '#: место на конец периода. «По турнирам»: под местом стрелка, на сколько мест сдвинул этот турнир. За период стрелок нет: у кого не было первого турнира периода, сдвиг не с чем сравнить', 'Т: сколько турниров сыграно в периоде. Кто не играл, бледный внизу: его рейтинг не менялся', 'Каждый сыгранный турнир, кроме первого, добавляет к рейтингу 0,01: так он растёт вместе с группой. Подробно в «Я», в расчёте рейтинга', 'WR матчи: доля выигранных матчей, ничья за половину. WR очки: доля набранных очков от всех разыгранных', 'По турнирам: то же за один турнир, стрелка и Изм. показывают, что он изменил', 'Нажми на заголовок столбца, чтобы отсортировать, на игрока, чтобы открыть его статистику', 'Салокоты: коллеги и их +1. Кого позвали со стороны, видно, если выбрать «Все игроки». Его матчи считаются в рейтинге остальных при любом фильтре'].join('\n'),
     rplaces: 'Какое место каждый занял в каждом турнире периода: 1-3 медалью, дальше номером. Пусто: не играл. Нажми на дату, чтобы открыть турнир',
     admins: 'Админ может всё, что организатор: анонсы, деньги, игроки, чаты, правка любых турниров. Не может только назначать админов и писать команды боту в чате. Назначает организатор, из тех, у кого в таблице есть Telegram',
     chats: ['Чтобы привязать чат или тему, добавь туда бота админом и напиши /here@salo_padel_bot: этот чат станет основным', 'Новый анонс по умолчанию идёт в основной чат', 'Название видно только тебе: им подписан выбор, куда отправлять', 'Напоминание перед игрой отправляется кнопкой «Напомнить в чат» в анонсе, в любой из этих чатов и тем. Чтобы добавить тему, напиши в ней /remind@salo_padel_bot'].join('\n'),
@@ -1008,6 +1011,7 @@
       '«в боте»: человек хоть раз открывал «Падел». Голос в опросе не считается. Кто заходил до появления отметки, получит её при следующем входе',
       '@ник игроку без Telegram: когда человек проголосует или откроет «Падел», бот запишет его в этого игрока, а не создаст нового',
       '«не играет»: человек смотрит бота, но в выборе участников турниров и игр его нет',
+      '«не салокот»: не коллега и не чей-то +1, например, позвали один раз. Играет и считается как все, но в «Рейтинге» его видно, только если выбрать «Все игроки»',
       '«Объединить»: один человек записан дважды. Голоса и Telegram перейдут к выбранному'].join('\n'),
     options: ['На карточку: выбравшие этот вариант идут на карточку и в «Кто идёт»', 'Можно отметить несколько, например «2 часа» и «1,5 часа». Тогда в «Кто идёт» у каждого видно, что он выбрал', 'В опросе можно выбрать несколько вариантов. Игрок идёт на карточку, если среди них есть вариант с галочкой', 'После публикации опроса тексты вариантов не меняются: Telegram их не правит. Галочки можно менять всегда, голоса пересчитаются после «Сохранить»', 'Сменить ответ в Telegram можно только отменой голоса и новым голосом. Если новый голос пришёл в течение 5 минут после отмены, место в очереди сохраняется'].join('\n'),
     links: ['Часы игры считаются по анонсу: его длительность получает каждый, кто сыграл в привязанном турнире или игре', 'Турнир или игра, созданные с составом «из анонса», привязываются сами', 'Анонс без привязки часов не даёт, даже если опрос был'].join('\n'),
@@ -1838,7 +1842,7 @@
     let base = {};
     steps.slice(0, k0 < 0 ? steps.length : k0).forEach((x) => Object.entries(x.rows).forEach(([p, q]) => (base[p] = q.after)));
     if (!one && k0 >= 0 && Object.keys(base).length < 2) { base = {}; Object.entries(steps[k0].rows).forEach(([p, q]) => (base[p] = q.after)); }
-    const ids = Object.keys(now), lv = (x) => r2(E.levelOf(x));
+    const vis = (p) => rt.all || salokot(player(p)), ids = Object.keys(now).filter(vis), lv = (x) => r2(E.levelOf(x));
     const rank = (val, list) => { const o = {}; list.slice().sort((a, b) => val(b) - val(a)).forEach((p, i) => (o[p] = i + 1)); return o; };
     const endRank = rank((p) => now[p], ids), baseRank = rank((p) => base[p], ids.filter((p) => p in base));
     const tours = S.tournaments.map(E.statTour).filter((t) => t && t.kind === 'tour' && (one ? t.id === rt.tour : inRange(t.date, r))).sort((a, b) => (a.date < b.date ? -1 : 1));
@@ -1855,8 +1859,8 @@
       ${rows.map((x) => `<span class="n${x.few ? ' few' : ''}"><b>${endRank[x.p]}</b>${x.mv ? `<small class="mv ${x.mv > 0 ? 'up' : 'dn'}">${x.mv > 0 ? '↑' + x.mv : '↓' + -x.mv}</small>` : ''}</span><button class="trow${x.few ? ' few' : ''}" data-act="rtWho" data-id="${esc(x.p)}">
         <span class="tn row" style="gap:6px">${avaHtml(player(x.p), 24)}<b class="${x.p === me ? 'me' : ''}">${esc(name(x.p))}</b></span><span class="r pc">${n2(x.now)}</span>
         <span class="r ${x.d == null ? '' : toneCls(x.d)}">${x.d == null ? '' : sgn(x.d)}</span><span class="r">${x.n || ''}</span><span class="r">${x.win == null ? '' : pct(x.win)}</span><span class="r">${x.sh == null ? '' : pct(x.sh)}</span>${goCell}</button>`).join('')}</div>`;
-    const all = ratingAll().R, top = Object.keys(all).sort((a, b) => all[b] - all[a])[0];
-    const head = boardHead('Рейтинг', `${cnt(Object.keys(all).length, 'игрок', 'игрока', 'игроков')}, ${cnt(steps.length, 'турнир', 'турнира', 'турниров')}, лидер ${name(top)}\u00a0${n2(E.levelOf(all[top]))}`, 'rating', `<svg viewBox="0 0 120 198" aria-hidden="true">${medalBody(1, 'SALO ★ PADEL ★ SALO ★ PADEL ★')}</svg>`);
+    const all = ratingAll().R, keys = Object.keys(all).filter(vis), top = keys.slice().sort((a, b) => all[b] - all[a])[0];
+    const head = boardHead('Рейтинг', `${cnt(keys.length, 'игрок', 'игрока', 'игроков')}, ${cnt(steps.length, 'турнир', 'турнира', 'турниров')}, лидер ${name(top)}\u00a0${n2(E.levelOf(all[top]))}`, 'rating', `<svg viewBox="0 0 120 198" aria-hidden="true">${medalBody(1, 'SALO ★ PADEL ★ SALO ★ PADEL ★')}</svg>`);
     return `<div class="st">${head}${rtFilters(steps, k1)}<div class="card"><div class="row"><h3 class="grow">Рейтинг</h3>${info('rtable')}</div>${table}</div>${one ? '' : placesGrid(tours, rows, me)}</div>`;
   }
 
@@ -1875,12 +1879,14 @@
     const ms = [...new Set(steps.map((x) => 'm:' + x.date.slice(0, 7)).concat(curMonth(), month ? rt.period : []))].sort().reverse();
     const t = one ? steps[k1] : null, tn = (x) => { const f = byId(S.tournaments, x.id); return `${day(x.date)}, ${f ? f.name || E.FORMATS[f.format].title.toLowerCase() : 'турнир'}`; };
     const label = rt.period === 'custom' ? `С ${rt.from ? day(rt.from) : '…'} по ${day(rt.to || today)}` : month ? periodOf(rt.period).title : 'За всё время';
+    // фильтр только когда есть кого прятать: у кого стоит «не салокот»
+    const who = S.players.some((p) => p.guest) ? `<label class="dd${rt.all ? ' on' : ''}">${rt.all ? 'Все игроки' : 'Салокоты'} ${caret}<select id="rt-who" aria-label="Кого показывать"><option value="">Салокоты</option><option value="all"${rt.all ? ' selected' : ''}>Все игроки</option></select></label>` : '';
     const prev = month || (one && k1 > 0), next = (month && monthShift(rt.period, 1) <= curMonth()) || (one && k1 < steps.length - 1), arrs = month || one;
     const sel = one ? `<label class="dd on">${esc(tn(t))} ${caret}<select id="rt-tour" aria-label="Турнир">${steps.slice().reverse().map((x) => `<option value="${esc(x.id)}"${x === t ? ' selected' : ''}>${esc(tn(x))}</option>`).join('')}</select></label>`
       : `<label class="dd${rt.period !== curMonth() ? ' on' : ''}">${esc(label)} ${caret}<select id="rt-period" aria-label="Период"><optgroup label="По месяцам">${ms.map((k) => `<option value="${k}"${rt.period === k ? ' selected' : ''}>${esc(periodOf(k).title)}</option>`).join('')}</optgroup>
           <option value="all"${rt.period === 'all' ? ' selected' : ''}>За всё время</option><option value="custom"${rt.period === 'custom' ? ' selected' : ''}>Свои даты…</option></select></label>`;
     return `<div class="card"><div class="seg">${[['period', 'За период'], ['tour', 'По турнирам']].map(([k, l]) => `<button class="${(k === 'tour') === one ? 'on' : ''}" data-act="rtMode" data-id="${k}">${l}</button>`).join('')}</div>
-      <div class="filters"><div class="per">${arrs ? `<button class="arr" data-act="rtStep" data-id="-1" aria-label="${one ? 'Турнир раньше' : 'Месяц назад'}"${prev ? '' : ' disabled'}>‹</button>` : ''}${sel}${arrs ? `<button class="arr" data-act="rtStep" data-id="1" aria-label="${one ? 'Турнир позже' : 'Месяц вперёд'}"${next ? '' : ' disabled'}>›</button>` : ''}</div></div>
+      <div class="filters"><div class="per">${arrs ? `<button class="arr" data-act="rtStep" data-id="-1" aria-label="${one ? 'Турнир раньше' : 'Месяц назад'}"${prev ? '' : ' disabled'}>‹</button>` : ''}${sel}${arrs ? `<button class="arr" data-act="rtStep" data-id="1" aria-label="${one ? 'Турнир позже' : 'Месяц вперёд'}"${next ? '' : ' disabled'}>›</button>` : ''}</div>${who}</div>
       ${rt.period === 'custom' ? `<div class="grid2"><div><label for="rt-from">С</label><input type="date" id="rt-from" value="${esc(rt.from)}"></div><div><label for="rt-to">По</label><input type="date" id="rt-to" value="${esc(rt.to)}"></div></div>` : ''}</div>`;
   }
 
@@ -1934,15 +1940,16 @@
     }
     // по победам: жирным число побед, а если матчей сыграно не поровну, то WR матчи (доля побед).
     // Колонки «Очки» тут нет: седьмая колонка не влезает в телефон 375 px, очки видны в WR очки
-    // по силе игры: «На» из расчёта рейтинга, у кого меньше половины матчей, тот ниже и бледный; WR очки не влезают
+    // по силе игры: «На» из расчёта рейтинга, у кого меньше половины матчей, тот ниже и бледный. Сдвиг рейтинга не здесь, а в «Рейтинг за турнир»:
+    // вместо него сумма очков, о ней спрашивают (25.12)
     const lvl = table.by === 'level', ts = lvl || !compact ? tourStep(t) : null, on = (x) => (ts && ts.step && ts.step.rows[x.id] ? E.levelOf(ts.step.rows[x.id].res) : null);
     const wins = table.by === 'wins', avg = table.byAverage && !lvl, w = (x) => String(x.w).replace('.', ','), place = placesOf(table);
     const share = (x) => (x.pf + x.pa ? x.pf / (x.pf + x.pa) : -1);
+    const ptsHead = unit === 'games' ? 'Геймы' : 'Очки';
     // столбец: ключ сортировки, заголовок, ячейка, значение для сортировки, как назвать в «Отсортировано по …»
-    const dl = (x) => { const q = ts && ts.step && ts.step.rows[x.id]; return q && !q.isNew ? r2(E.levelOf(q.after)) - r2(E.levelOf(q.before)) : null; };
     const cols = lvl ? [['wdl', 'В-Н-П', wdl, (x) => x.wins * 1000 + x.draws, 'победам, ничьим, поражениям'], ['wr', wrHead('rounds'), (x) => (x.played ? pct(rate(x)) : ''), rate, 'WR матчи'],
-      ['wrp', wrHead(unit), (x) => (x.pf + x.pa ? pct(share(x)) : ''), share, `WR ${UNITS[unit].head}`], ['vk', 'На', (x) => (on(x) == null ? '' : `<b>${n2(on(x))}</b>`), (x) => x.vk, 'уровню игры'],
-      ['dl', 'Изм.', (x) => (dl(x) == null ? '' : `<span class="${toneCls(dl(x))}">${sgn(dl(x))}</span>`), (x) => (dl(x) == null ? -9 : dl(x)), 'изменению рейтинга']]
+      ['pf', ptsHead, (x) => x.pf, (x) => x.pf, unit === 'games' ? 'геймам' : 'очкам'], ['wrp', wrHead(unit), (x) => (x.pf + x.pa ? pct(share(x)) : ''), share, `WR ${UNITS[unit].head}`],
+      ['vk', 'На', (x) => (on(x) == null ? '' : `<b>${n2(on(x))}</b>`), (x) => x.vk, 'уровню игры']]
       : (wins ? [['w', 'Побед', (x) => (avg ? w(x) : `<b>${w(x)}</b>`), (x) => x.w, 'победам']]
       : avg ? [['avg', 'Сред.', (x) => `<b>${x.avg.toFixed(1)}</b>`, (x) => x.avg, 'среднему за матч'], ['pf', 'Очки', (x) => x.pf, (x) => x.pf, 'очкам']]
       : [['pf', 'Очки', (x) => `<b>${x.pf}</b>`, (x) => x.pf, 'очкам']]).concat([
@@ -1958,7 +1965,7 @@
     const num = (x) => (t.finished && place[x.id] <= 3 ? medalDisc(place[x.id], medalRing(t.format, t.date), 22, medalAria(place[x.id], t.format, t.date)) : place[x.id]);
     const avgNote = `Матчей сыграно не поровну, поэтому места ${wins ? 'по доле побед, WR матчи' : 'по среднему за матч'}`;
     const notes = [`Места ${E.rankText(t)}${wins ? ', ничья за половину победы' : ''}`, 'В-Н-П: победы, ничьи, поражения', 'WR матчи: доля выигранных матчей, ничья за половину', wrNote, (wins ? `При равных победах выше тот, у кого больше WR ${UNITS[unit].head}, а при равном WR тот, кто выиграл личные встречи` : 'При равных очках выше тот, у кого больше WR матчи, а при равном WR тот, кто выиграл личные встречи') + '. Личные встречи: матчи друг против друга. Не встречались или поровну: место общее', 'Нажми на заголовок, чтобы отсортировать: места от этого не меняются'];
-    if (lvl) notes.splice(0, 1, 'Места по уровню игры. «На»: на сколько сыгран турнир по шкале рейтинга, как в Playtomic: средний на турнире плюс результат по очкам и победам с поправкой на напарников и соперников. Расчёт каждого ниже, в «Рейтинг за турнир»', 'Изм.: как сдвинулся рейтинг после турнира', 'Место только у сыгравших хотя бы половину матчей от медианы: остальные ниже, бледные');
+    if (lvl) notes.splice(0, 1, 'Места по уровню игры. «На»: на сколько сыгран турнир по шкале рейтинга, как в Playtomic: средний на турнире плюс результат по очкам и победам с поправкой на напарников и соперников. Расчёт каждого ниже, в «Рейтинг за турнир»', `${ptsHead}: сколько набрал за все матчи. Как сдвинулся рейтинг, ниже в «Рейтинг за турнир»`, 'Место только у сыгравших хотя бы половину матчей от медианы: остальные ниже, бледные');
     if (lvl && t.format === 'mexicano') notes.splice(1, 0, 'Пары на следующий матч по очкам: за первые матчи уровень ещё неточный');
     if (lvl) notes.splice(notes.length - 2, 1);
     if (avg) notes.push(avgNote);
@@ -2078,18 +2085,23 @@
     el.onclick = (e) => { if (e.target === el) ACTIONS.scoreClose(); };
   }
 
-  // Кто с кем играл в паре: сколько раз, по всему расписанию. Нажатие на имя подсвечивает его строку и столбец
+  // Кто с кем играл в паре и кто против кого: сколько раз, по всему расписанию. Нажатие на аватарку подсвечивает строку и столбец в обеих
   const MX = ['var(--bg2)', '#dbe8ff', '#a9c8ff', '#5f9bff', '#0c73fe'];
   function matesHtml(t) {
-    const ids = t.players, n = {}, key = (a, b) => (a < b ? a + '|' + b : b + '|' + a), sel = S.mx && S.mx.id === t.id ? S.mx.p : '';
-    t.rounds.forEach((r) => r.matches.forEach((m) => [m.a, m.b].forEach((x) => x.length === 2 && (n[key(x[0], x[1])] = (n[key(x[0], x[1])] || 0) + 1))));
+    const key = (a, b) => (a < b ? a + '|' + b : b + '|' + a), sel = S.mx && S.mx.id === t.id ? S.mx.p : '', mates = {}, rivals = {};
+    const inc = (o, a, b) => (o[key(a, b)] = (o[key(a, b)] || 0) + 1);
+    t.rounds.forEach((r) => r.matches.forEach((m) => { [m.a, m.b].forEach((x) => x.length === 2 && inc(mates, x[0], x[1])); m.a.forEach((a) => m.b.forEach((b) => inc(rivals, a, b))); }));
+    return mxGrid(t, mates, sel, 'В паре', 'сколько раз в паре с каждым', 'с кем он играл') + mxGrid(t, rivals, sel, 'Друг против друга', 'сколько раз против каждого', 'против кого он играл');
+  }
+  function mxGrid(t, n, sel, title, what, tip) {
+    const ids = t.players, key = (a, b) => (a < b ? a + '|' + b : b + '|' + a), top = Math.max(4, ...Object.values(n));
     const cols = `grid-template-columns:40px repeat(${ids.length}, minmax(0, 1fr))`;
     const av = (id) => `<button class="mh${id === sel ? ' on' : ''}" data-act="mxSel" data-id="${esc(id)}" aria-label="${esc(name(id))}">${avaHtml(player(id), 30)}</button>`;
-    return `<div class="card mxc"><div class="mxn${sel ? '' : ' hint'}">${sel ? `${esc(name(sel))}: сколько раз в паре с каждым` : 'Нажми на аватарку: покажу имя и с кем он играл'}</div>
+    return `<div class="card mxc"><h3>${title}</h3><div class="mxn${sel ? '' : ' hint'}">${sel ? `${esc(name(sel))}: ${what}` : `Нажми на аватарку: покажу имя и ${tip}`}</div>
       <div class="mx" style="${cols}"><span></span>${ids.map(av).join('')}</div>
       ${ids.map((a) => `<div class="mx" style="${cols}">${av(a)}${ids.map((b) => {
-        const c = a === b ? 0 : n[key(a, b)] || 0, lit = !sel || a === sel || b === sel;
-        return a === b ? '<span></span>' : `<span class="mc${lit ? '' : ' dim'}" style="background:${MX[Math.min(c, 4)]};color:${c >= 3 ? '#fff' : '#0c131d'}">${c || ''}</span>`;
+        const c = a === b ? 0 : n[key(a, b)] || 0, k = Math.min(4, Math.round((c * 4) / top)), lit = !sel || a === sel || b === sel;
+        return a === b ? '<span></span>' : `<span class="mc${lit ? '' : ' dim'}" style="background:${MX[k]};color:${k >= 3 ? '#fff' : '#0c131d'}">${c || ''}</span>`;
       }).join('')}</div>`).join('')}</div>`;
   }
 
@@ -2200,7 +2212,7 @@
         ${block ? `<div class="hint" style="margin-top:6px">${esc(block)}</div>` : ''}
         ${t.format === 'game' ? `<div class="hint" style="margin-top:6px">${t.mode === 'fixed' ? 'Новый матч подставится сам: заходит пара, которая дольше ждала' : 'Новый матч повторит прошлый, поменять можно кнопкой «Состав»'}</div>` : ''}
         ${t.format === 'rotation' ? '<div class="hint" style="margin-top:6px">Лишний матч в конец расписания: отдыхают те, кто отдыхал меньше, пары по рейтингу, как в остальных матчах</div>' : ''}
-        ${t.format === 'americano' ? '<div class="hint" style="margin-top:6px">Лишний матч в конец расписания: отдыхают те, кто отдыхал меньше, четвёрки случайные. Поменять можно кнопкой «Состав», удалить кнопкой «Удалить», пока нет счёта</div>' : ''}</div>` : ''}
+        ${t.format === 'americano' ? '<div class="hint" style="margin-top:6px">Лишний матч в конец расписания: отдыхают те, кто отдыхал меньше, а пары и соперники с учётом всех прошлых матчей, чтобы повторялись как можно реже. Поменять можно кнопкой «Состав», удалить кнопкой «Удалить», пока нет счёта</div>' : ''}</div>` : ''}
       ${fairnessHtml(t)}` : tv === 'mates' ? matesHtml(t) : `${(t.finished || t.date < todayIso()) && t.rounds.some(scored) && !isGame(t) ? `<div class="card" id="podium">${podLine(t)}</div>` : ''}
       <div class="card"><div id="standings">${standingsHtml(t)}</div>${tourSendHtml(t)}</div>
       ${podiumHtml(t, manage)}`}`;
@@ -2505,7 +2517,8 @@
     const row = (p) => `<div class="pi">
         <label class="pava" aria-label="Фото с телефона для ${esc(p.name)}">${avaHtml(p, 36)}<input type="file" accept="image/*" data-photo="${esc(p.id)}" hidden></label>
         <div class="grow">
-          <div class="r1"><input data-rename="${esc(p.id)}" value="${esc(p.name)}" class="grow"><label class="off"><input type="checkbox" data-hidden="${esc(p.id)}"${p.hidden ? ' checked' : ''}>не играет</label></div>
+          <div class="r1"><input data-rename="${esc(p.id)}" value="${esc(p.name)}" class="grow"></div>
+          <div class="r2"><label class="off"><input type="checkbox" data-hidden="${esc(p.id)}"${p.hidden ? ' checked' : ''}>не играет</label><label class="off"><input type="checkbox" data-guest="${esc(p.id)}"${p.guest ? ' checked' : ''}>не салокот</label></div>
           ${p.tg_id ? `<div class="hint meta">${p.seen ? '<span class="tag">в боте</span>' : ''}${esc(p.tg_name) + (p.username ? ' @' + esc(p.username) : '')}</div>`
             : `<input data-nick="${esc(p.id)}" value="${p.username ? '@' + esc(p.username) : ''}" placeholder="@ник в Telegram, если знаешь">`}
           <div class="r3">${p.tg_id ? `<button class="btn ghost small" data-act="tgPhoto" data-id="${esc(p.id)}">Фото из TG</button>` : ''}
@@ -3360,6 +3373,11 @@
         Object.assign(player(el.dataset.hidden), (await api('savePlayer', { player: { id: el.dataset.hidden, hidden: el.checked } })).player);
         render();
       }, el.checked ? 'Убрал из выбора участников' : 'Вернул в выбор участников');
+    } else if (el.dataset.guest) {
+      run(async () => {
+        Object.assign(player(el.dataset.guest), (await api('savePlayer', { player: { id: el.dataset.guest, guest: el.checked } })).player);
+        render();
+      }, el.checked ? 'В рейтинге только с фильтром «Все игроки»' : 'Снова в рейтинге салокотов');
     } else if (el.dataset.merge && el.value) {
       const from = player(el.dataset.merge), into = player(el.value);
       if (!(await ask(`«${from.name}» и «${into.name}» один человек? Останется «${into.name}», голоса и Telegram перейдут к нему`))) return (el.value = '');
@@ -3394,6 +3412,9 @@
       run(async () => { await saveTour(t); render(); }, 'Дата сохранена');
     } else if (el.dataset.chatLabel != null) {
       run(async () => { S.chats = (await api('labelChat', { id: el.dataset.chatLabel, label: el.value })).chats; }, 'Название сохранено');
+    } else if (el.id === 'rt-who') {
+      S.rt.all = el.value === 'all';
+      render();
     } else if (['rt-period', 'rt-tour', 'rt-from', 'rt-to'].includes(el.id)) {
       const k = el.id.slice(3);
       S.rt[k] = el.value;

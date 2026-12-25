@@ -178,6 +178,10 @@ test('«не играет»: галочку ставит и снимает то�
   assert.equal(H('savePlayer', { player: { id: zoya.id, name: 'Зоя К.' } }).player.hidden, '1', 'смена имени галочку не снимает');
   assert.match(as(MISHA, 'savePlayer', { player: { id: zoya.id, hidden: false } }).error, /только организатор/);
   assert.equal(H('savePlayer', { player: { id: zoya.id, hidden: false } }).player.hidden, '');
+  assert.equal(H('savePlayer', { player: { id: zoya.id, guest: true } }).player.guest, '1');
+  assert.equal(H('state').players.find((p) => p.id === zoya.id).guest, '1', '«не салокот» хранится в таблице');
+  assert.equal(H('savePlayer', { player: { id: zoya.id, hidden: true } }).player.guest, '1', 'другая галочка эту не снимает');
+  assert.match(as(MISHA, 'savePlayer', { player: { id: zoya.id, guest: false } }).error, /только организатор/);
 });
 
 test('отметка «в боте»: новому сразу, проголосовавшему при входе один раз и без ожидания очереди', () => {

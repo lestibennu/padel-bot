@@ -388,11 +388,37 @@
     }
   }
 
+  // «+ Матч» в американо: отдых по очереди, четвёрки и пары перебором с наименьшим штрафом по всем прошлым матчам, как в cost:
+  // повтор напарника в 50 раз хуже лишней встречи с соперником. Раньше четвёрки были случайными, и напарники шли по третьему разу (25.12)
+  function americanoNext(t, rand) {
+    const C = courtsUsed(t), k = t.players.length - 4 * C, restCount = {}, part = {}, opp = {};
+    const inc = (o, x, y) => (o[key(x, y)] = (o[key(x, y)] || 0) + 1);
+    t.rounds.forEach((r) => {
+      r.rest.forEach((p) => (restCount[p] = (restCount[p] || 0) + 1));
+      r.matches.forEach((m) => { [m.a, m.b].forEach((s) => s.length === 2 && inc(part, s[0], s[1])); m.a.forEach((x) => m.b.forEach((y) => inc(opp, x, y))); });
+    });
+    const last = t.rounds.length ? t.rounds[t.rounds.length - 1].rest : [];
+    const rest = new Set(pickRest(t.players, k, restCount, last, rand));
+    const act = shuffle(t.players.filter((p) => !rest.has(p)), rand), ix = act.map((_, i) => i);
+    const P = act.map((x) => act.map((y) => part[key(x, y)] || 0)), O = act.map((x) => act.map((y) => opp[key(x, y)] || 0));
+    let best = null, low = Infinity, seen = 0;
+    // shortcut: с 4 кортов (16 человек на кортах) перебор обрезан на 20 000 разбиений, сделать отжиг, если столько придёт
+    for (const ps of pairings(ix)) {
+      if (++seen > 20000) break;
+      const base = ps.reduce((s, [x, y]) => s + 50 * P[x][y], 0);
+      if (base >= low) continue;
+      for (const ms of pairings(ps.map((_, i) => i))) {
+        const c = ms.reduce((s, [i, j]) => s + ps[i].reduce((s2, x) => s2 + ps[j].reduce((s3, y) => s3 + O[x][y], 0), 0), base);
+        if (c < low) { low = c; best = ms.map(([i, j]) => [ps[i], ps[j]]); }
+      }
+    }
+    return withRest(t, best.map(([a, b], c) => blank({ court: c + 1, a: a.map((i) => act[i]), b: b.map((i) => act[i]) })));
+  }
+
   // Мексиканка: первый матч случайный, дальше четвёрки по местам в таблице: 1-е и 3-е место против 2-го и 4-го.
   // Если такие напарники уже играли вместе, берём другую расстановку. Если повтор везде (из этих четверых любые двое
   // уже были в паре), берём ту, где напарники были вместе давнее всего: иначе тот же матч мог повториться подряд (04.12)
-  // shuffled: «+ Матч» в американо. Отдых так же по очереди, но четвёрки случайные, а не по таблице
-  function mexicanoNext(t, rand, shuffled) {
+  function mexicanoNext(t, rand) {
     const C = courtsUsed(t), k = t.players.length - 4 * C;
     const restCount = {}, partners = {}, lastTogether = {};
     t.rounds.forEach((r, ri) => {
@@ -405,7 +431,7 @@
     const last = t.rounds.length ? t.rounds[t.rounds.length - 1].rest : [];
     const rest = new Set(pickRest(t.players, k, restCount, last, rand));
     let act = t.players.filter((p) => !rest.has(p));
-    if (!t.rounds.length || shuffled) act = shuffle(act, rand);
+    if (!t.rounds.length) act = shuffle(act, rand);
     else {
       // При местах по уровню игры четвёрки всё равно по очкам: за первые матчи уровень почти случаен,
       // и корты по нему ставились хуже, чем по очкам (модель 18.12, research/mex_level_sim.js)
@@ -644,7 +670,7 @@
   function nextRound(t, seed) {
     const err = nextBlocker(t);
     if (err) throw new Error(err);
-    t.rounds.push(t.format === 'mexicano' ? mexicanoNext(t, rng(seed)) : t.format === 'americano' ? mexicanoNext(t, rng(seed), true) : t.format === 'rotation' ? rotationNext(t, rng(seed))
+    t.rounds.push(t.format === 'mexicano' ? mexicanoNext(t, rng(seed)) : t.format === 'americano' ? americanoNext(t, rng(seed)) : t.format === 'rotation' ? rotationNext(t, rng(seed))
       : t.format === 'game' ? gameNext(t) : kingNext(t, rng(seed)));
     if (t.roundsPlanned) t.roundsPlanned = t.rounds.length; // «Перемешать заново» составит столько же
     return t;
